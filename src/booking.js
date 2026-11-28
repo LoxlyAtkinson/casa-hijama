@@ -176,7 +176,7 @@ export function initBooking({ whatsapp }) {
     form.querySelector('.booking-date-next').disabled = visibleMonth >= maxDate.slice(0, 7);
   };
 
-  const fallbackMessage = fields => `Assalamu alaikum Casa Hijama, I would like to request an appointment.\n\nName: ${fields.get('name')}\nPhone / WhatsApp: ${fields.get('phone')}\nEmail: ${fields.get('email') || 'Not provided'}\nTreatment: ${enabled ? chosenService()?.name || fields.get('treatment') : fields.get('treatment')}\nPreferred date: ${fields.get('date')}\n${canReserve && people.value === '1' ? `Requested session time: ${liveSpan(String(fields.get('time')))}` : `Preferred arrival window (not treatment duration): ${fields.get('time')}`}\nPreferred therapist: ${enabled ? therapist.selectedOptions[0]?.textContent || 'No preference' : fields.get('therapist')}\nNumber of people: ${fields.get('people')}\nAdditional information: ${fields.get('notes') || 'None'}\n\nI understand this is a request until confirmed and no slot is held by this WhatsApp message.`;
+  const fallbackMessage = fields => `Assalamu alaikum Casa Hijama, I would like to request an appointment.\n\nName: ${fields.get('name')}\nPhone / WhatsApp: ${fields.get('phone')}\nEmail: ${fields.get('email') || 'Not provided'}\nTreatment: ${chosenService()?.name || fields.get('treatment')}\nPreferred date: ${fields.get('date')}\n${canReserve && people.value === '1' ? `Requested session time: ${liveSpan(String(fields.get('time')))}` : `Preferred arrival window (not treatment duration): ${fields.get('time')}`}\nPreferred therapist: ${therapist.selectedOptions[0]?.textContent || 'No preference'}\nNumber of people: ${fields.get('people')}\nAdditional information: ${fields.get('notes') || 'None'}\n\nI understand this is a request until confirmed and no slot is held by this WhatsApp message.`;
   const addStatusLink = (message, url, label) => {
     status.textContent = `${message} `;
     const link = document.createElement('a');
@@ -295,13 +295,15 @@ export function initBooking({ whatsapp }) {
     if (options?.maxDate) date.max = maxDate = options.maxDate;
     visibleMonth = minDate.slice(0, 7);
     renderDays();
-    if (!options?.enabled || !Array.isArray(options.services) || !options.services.length) {
+    services = Array.isArray(options?.services) ? options.services : [];
+    if (services.length) {
+      treatment.innerHTML = '<option value="">Select a treatment</option>' + services.map(service => `<option value="${escapeHtml(service.id)}">${escapeHtml(service.name)}${Number(service.durationMinutes) > 0 ? ` · ${Number(service.durationMinutes)} min` : ''}</option>`).join('') + (options?.enabled ? '' : '<option>Not sure — please advise</option>');
+    }
+    if (!options?.enabled || !services.length) {
       flowNote.textContent = 'Live booking is currently closed. Choose a preferred arrival window; it is not treatment duration and holds no slot.';
       return;
     }
     enabled = true;
-    services = options.services;
-    treatment.innerHTML = '<option value="">Select a treatment</option>' + services.map(service => `<option value="${escapeHtml(service.id)}">${escapeHtml(service.name)}${Number(service.durationMinutes) > 0 ? ` · ${Number(service.durationMinutes)} min` : ''}</option>`).join('');
     therapist.innerHTML = '<option value="any">No preference</option>' + (options.therapists || []).map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}${item.gender ? ` (${escapeHtml(item.gender)})` : ''}</option>`).join('');
     time.innerHTML = '<option value="">Choose treatment and date first</option>';
     time.disabled = true;
