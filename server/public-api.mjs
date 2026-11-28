@@ -42,6 +42,10 @@ export function windowsFor(config, date) {
   return Array.isArray(rows) ? rows.filter(row => Array.isArray(row) && row.length === 2).map(row => [minutes(row[0]), minutes(row[1])]) : [];
 }
 
+export function isClosedDate(config, date) {
+  return Array.isArray(config.closed_dates) && config.closed_dates.includes(date);
+}
+
 export function candidateTimes(config, date, service) {
   const length = serviceLength(service);
   const windows = windowsFor(config, date);
@@ -215,6 +219,10 @@ export async function bookingOptions(db) {
   return {
     enabled: Boolean(config.booking_enabled) && Object.values(config.opening_hours || {}).some(rows => Array.isArray(rows) && rows.length),
     timezone: zone,
+    closedDates: Array.isArray(config.closed_dates) ? config.closed_dates : [],
+    weeklyOffDays: Object.values(config.opening_hours || {}).some(rows => Array.isArray(rows) && rows.length)
+      ? Array.from({ length: 7 }, (_, day) => day).filter(day => !Array.isArray(config.opening_hours?.[day]) || config.opening_hours[day].length === 0)
+      : [],
     services: services.map(row => ({ id: row.id, name: row.name, durationMinutes: row.duration_minutes, bufferMinutes: row.buffer_minutes })),
     therapists,
     minDate: today,
@@ -227,6 +235,8 @@ export async function availability(db, query) {
   const serviceId = integer(query.get('serviceId'), 'Treatment', 1, 1000000);
   const therapistId = query.get('therapistId') === 'any' || !query.get('therapistId') ? 'any' : integer(query.get('therapistId'), 'Therapist', 1, 1000000);
   const config = await settings(db);
+  if (isClosedDate(config, date)) return { date, slots: [], closed: true, message: 'Casa Hijama is closed on this date. Choose another day.' };
+  if (!windowsFor(config.opening_hours, date).length) return { date, slots: [], closed: true, message: 'Casa Hijama is closed on this weekday. Choose another day.' };
   if (!config.booking_enabled) return { date, slots: [], message: 'Online times are not available yet. Please request a time on WhatsApp.' };
   const service = await activeService(db, serviceId);
   const therapists = await activeTherapists(db, therapistId);
@@ -255,7 +265,6 @@ export async function createBooking(db, input) {
   const notes = string(input.notes, 'Notes', 500, false) || null;
   const uniqueRequest = requestId(input.requestId);
   const config = await settings(db);
-  if (!config.booking_enabled) throw new HttpError(409, 'BOOKING_NOT_CONFIGURED', 'Online times are not available yet. Please contact Casa Hijama on WhatsApp.');
   const phoneNumber = config.whatsapp_phone || '27838738292';
   if (uniqueRequest) {
     const [existing] = await db.execute('SELECT id FROM bookings WHERE request_id = ?', [uniqueRequest]);
@@ -277,9 +286,13 @@ export async function createBooking(db, input) {
         return bookingResponse(db, repeat[0].id, phoneNumber);
       }
     }
+    const currentConfig = await settings(connection);
+    if (!currentConfig.booking_enabled) throw new HttpError(409, 'BOOKING_NOT_CONFIGURED', 'Online times are not available yet. Please contact Casa Hijama on WhatsApp.');
+    if (isClosedDate(currentConfig, date)) throw bad('Casa Hijama is closed on this date. Choose another day.');
+    if (!windowsFor(currentConfig.opening_hours, date).length) throw bad('Casa Hijama is closed on this weekday. Choose another day.');
     const service = await activeService(connection, serviceId);
     const therapists = await activeTherapists(connection, requestedTherapist);
-    if (!candidateTimes(config.opening_hours, date, service).includes(start)) throw bad('That time is outside available hours.');
+    if (!candidateTimes(currentConfig.opening_hours, date, service).includes(start)) throw bad('That time is outside available hours.');
     const indexes = slotIndexes(start, serviceLength(service));
     const occupied = await reserved(connection, date);
     const therapist = therapists.find(row => freeFor(occupied, row.id, indexes));

@@ -80,6 +80,7 @@ async function seed(connection) {
     whatsapp_phone: '27838738292',
     booking_enabled: false,
     opening_hours: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] },
+    closed_dates: [],
     home_hero_title: 'Feel at home.',
     home_hero_body: 'Thoughtful cupping and massage therapy. A space to pause, reconnect, and begin again.',
     shop_intro: 'Explore the collection, then ask our team about availability via WhatsApp.',

@@ -3,12 +3,13 @@ import { bad, checkOrigin, cookie, denied, email, hashToken, HttpError, integer,
 import { settings } from './db.mjs';
 import { rescheduleBooking, updateServiceSchedule } from './booking-admin.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
+import { clock, isClosedDate, localToday, validateDate, windowsFor } from './public-api.mjs';
 
 const cookieName = 'casa_admin_session';
 const oneDay = 24 * 60 * 60;
 const productCategories = new Set(['supplements', 'oils', 'skincare', 'tablets', 'soaps', 'zamzam', 'equipment']);
 const orderStates = new Set(['REQUESTED', 'CONFIRMED', 'AWAITING_PAYMENT', 'PAID', 'FULFILLED', 'CANCELLED']);
-const settingNames = new Set(['whatsapp_phone', 'booking_enabled', 'opening_hours', 'home_hero_title', 'home_hero_body', 'shop_intro', 'team_title', 'team_body', 'team_caption_1', 'team_caption_2', 'team_caption_3', 'team_caption_4', 'team_caption_5']);
+const settingNames = new Set(['whatsapp_phone', 'booking_enabled', 'opening_hours', 'closed_dates', 'home_hero_title', 'home_hero_body', 'shop_intro', 'team_title', 'team_body', 'team_caption_1', 'team_caption_2', 'team_caption_3', 'team_caption_4', 'team_caption_5']);
 const adminData = row => ({ id: row.id, email: row.email, displayName: row.display_name, role: row.role, mustChangePassword: Boolean(row.must_change_password) });
 const accountData = row => ({ ...adminData(row), active: Boolean(row.active), createdAt: row.created_at });
 function newPassword(value) {
@@ -79,6 +80,28 @@ function validHours(value) {
     });
   }
   return normalized;
+}
+
+function validClosedDates(value) {
+  if (!Array.isArray(value) || value.length > 60) throw bad('Choose no more than 60 closed dates.');
+  return [...new Set(value.map(validateDate))].sort();
+}
+
+async function protectFutureBookings(connection, next) {
+  const [bookings] = await connection.execute(`SELECT reference, booking_date, start_minute, end_minute
+    FROM bookings WHERE status IN ('REQUESTED','CONFIRMED') AND booking_date >= ?
+    ORDER BY booking_date, start_minute FOR UPDATE`, [localToday()]);
+  const now = Date.now();
+  const affected = bookings.filter(row => {
+    if (Date.parse(`${row.booking_date}T${clock(row.start_minute)}:00+02:00`) <= now) return false;
+    if (isClosedDate(next, row.booking_date)) return true;
+    return !windowsFor(next.opening_hours, row.booking_date)
+      .some(([start, end]) => row.start_minute >= start && row.end_minute <= end);
+  });
+  if (affected.length) {
+    const refs = affected.slice(0, 5).map(row => row.reference).join(', ');
+    throw new HttpError(409, 'SCHEDULE_CONFLICT', `${affected.length} future appointment${affected.length === 1 ? '' : 's'} would be outside the new schedule (${refs}). Contact and reschedule ${affected.length === 1 ? 'the client' : 'those clients'} first.`);
+  }
 }
 
 async function orders(db) {
@@ -368,17 +391,36 @@ export async function handleAdmin(db, request, response, path, input) {
   if (path === '/api/admin/settings' && method === 'PATCH') {
     const entries = Object.entries(input);
     if (!entries.length || entries.some(([key]) => !settingNames.has(key))) throw bad('Choose a valid setting.');
-    const current = await settings(db);
-    const next = { ...current };
-    for (const [key, value] of entries) {
-      if (key === 'whatsapp_phone') next[key] = phone(value).replace(/\D/g, '');
-      else if (key === 'booking_enabled') { if (typeof value !== 'boolean') throw bad('Booking enabled must be true or false.'); next[key] = value; }
-      else if (key === 'opening_hours') next[key] = validHours(value);
-      else next[key] = string(value, key, 500);
+    const connection = await db.getConnection();
+    let locked = false;
+    let inTransaction = false;
+    try {
+      await acquireScheduleLock(connection);
+      locked = true;
+      await connection.beginTransaction();
+      inTransaction = true;
+      const next = { ...await settings(connection) };
+      for (const [key, value] of entries) {
+        if (key === 'whatsapp_phone') next[key] = phone(value).replace(/\D/g, '');
+        else if (key === 'booking_enabled') { if (typeof value !== 'boolean') throw bad('Booking enabled must be true or false.'); next[key] = value; }
+        else if (key === 'opening_hours') next[key] = validHours(value);
+        else if (key === 'closed_dates') next[key] = validClosedDates(value);
+        else next[key] = string(value, key, 500);
+      }
+      if (next.booking_enabled && !Object.values(next.opening_hours || {}).some(rows => Array.isArray(rows) && rows.length)) throw bad('Set opening hours before enabling online booking.');
+      if (entries.some(([key]) => key === 'opening_hours' || key === 'closed_dates')) await protectFutureBookings(connection, next);
+      for (const [key] of entries) await connection.execute(`INSERT INTO site_settings (setting_key, setting_value)
+        VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`, [key, JSON.stringify(next[key])]);
+      await connection.commit();
+      inTransaction = false;
+      return json(response, 200, { data: { settings: next } });
+    } catch (error) {
+      if (inTransaction) await connection.rollback();
+      throw error;
+    } finally {
+      if (locked) await releaseScheduleLock(connection);
+      connection.release();
     }
-    if (next.booking_enabled && !Object.values(next.opening_hours || {}).some(rows => Array.isArray(rows) && rows.length)) throw bad('Set opening hours before enabling online booking.');
-    for (const [key] of entries) await db.execute('UPDATE site_settings SET setting_value = ? WHERE setting_key = ?', [JSON.stringify(next[key]), key]);
-    return json(response, 200, { data: { settings: next } });
   }
   throw new HttpError(404, 'NOT_FOUND', 'API route not found.');
 }

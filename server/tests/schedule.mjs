@@ -34,10 +34,10 @@ async function call(path, method = 'GET', payload, expected = 200, auth = false)
   const response = await fetch(base + path, { method, headers, body: payload === undefined ? undefined : JSON.stringify(payload) });
   const result = await response.json();
   assert.equal(response.status, expected, `${method} ${path}: ${JSON.stringify(result)}`);
-  return { response, result: result.data };
+  return { response, result: result.data ?? result };
 }
-function futureDate() {
-  const date = new Date(Date.now() + 4 * 86400000);
+function futureDate(days = 4) {
+  const date = new Date(Date.now() + days * 86400000);
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Johannesburg', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date).map(part => [part.type, part.value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
@@ -53,6 +53,9 @@ try {
   csrf = login.result.csrfToken;
   const services = (await call('/api/admin/services', 'GET', undefined, 200, true)).result.services;
   assert(services.every(item => item.bufferMinutes === 60), 'Fresh service default must be 60 minutes');
+  const unsetOptions = (await call('/api/booking/options')).result;
+  assert.deepEqual(unsetOptions.weeklyOffDays, [], 'Unconfigured live hours must not disable the preferred-date fallback');
+  assert.deepEqual(unsetOptions.closedDates, []);
   const hours = Object.fromEntries(Array.from({ length: 7 }, (_, day) => [day, [['09:00', '18:00']]]));
   await call('/api/admin/settings', 'PATCH', { opening_hours: hours, booking_enabled: true }, 200, true);
   const date = futureDate();
@@ -129,8 +132,46 @@ try {
     assert.equal(count60[0][0].n, 1);
     const held60 = await db.execute('SELECT start_minute, end_minute FROM bookings WHERE id=?', [booking45.id]);
     assert.deepEqual([held60[0][0].start_minute, held60[0][0].end_minute], [540, 645]);
+
+    // One-off closures must hide public slots, reject crafted requests and
+    // reschedules, and restore eligibility when removed.
+    const closedDate = futureDate(5);
+    await call('/api/admin/settings', 'PATCH', { closed_dates: [closedDate, closedDate] }, 200, true);
+    const optionsClosed = (await call('/api/booking/options')).result;
+    assert.deepEqual(optionsClosed.closedDates, [closedDate]);
+    const closedSlots = (await call(`/api/booking/availability?date=${closedDate}&serviceId=3&therapistId=2`)).result;
+    assert.equal(closedSlots.closed, true);
+    assert.deepEqual(closedSlots.slots, []);
+    await call('/api/booking/request', 'POST', { ...request45('09:00'), date: closedDate }, 400);
+    await call(`/api/admin/bookings/${booking45.id}/schedule`, 'PATCH', { serviceId: 3, therapistId: 2, date: closedDate, time: '09:00' }, 400, true);
+    await call('/api/admin/settings', 'PATCH', { closed_dates: [] }, 200, true);
+    const reopened = (await call(`/api/booking/availability?date=${closedDate}&serviceId=3&therapistId=2`)).result;
+    assert(reopened.slots.some(slot => slot.time === '09:00' && slot.available));
+    const bookingOnReopened = (await call('/api/booking/request', 'POST', { ...request45('09:00'), date: closedDate }, 201)).result;
+    const closureConflict = await call('/api/admin/settings', 'PATCH', { closed_dates: [closedDate] }, 409, true);
+    assert.equal(closureConflict.result.error.code, 'SCHEDULE_CONFLICT');
+    assert.match(closureConflict.result.error.message, new RegExp(bookingOnReopened.reference));
+    assert.deepEqual((await call('/api/admin/settings', 'GET', undefined, 200, true)).result.settings.closed_dates, []);
+
+    // An off day is the weekday's empty opening-hours array. Existing future
+    // appointments block that edit; an unbooked weekday can be closed.
+    const bookedDay = new Date(`${closedDate}T00:00:00Z`).getUTCDay();
+    const hoursClosingBookedDay = { ...hours, [bookedDay]: [] };
+    const weeklyConflict = await call('/api/admin/settings', 'PATCH', { opening_hours: hoursClosingBookedDay }, 409, true);
+    assert.equal(weeklyConflict.result.error.code, 'SCHEDULE_CONFLICT');
+    const offDate = futureDate(6);
+    const offDay = new Date(`${offDate}T00:00:00Z`).getUTCDay();
+    await call('/api/admin/settings', 'PATCH', { opening_hours: { ...hours, [offDay]: [] } }, 200, true);
+    assert((await call('/api/booking/options')).result.weeklyOffDays.includes(offDay));
+    const offSlots = (await call(`/api/booking/availability?date=${offDate}&serviceId=3&therapistId=2`)).result;
+    assert.equal(offSlots.closed, true);
+    await call('/api/booking/request', 'POST', { ...request45('09:00'), date: offDate }, 400);
+    await call(`/api/admin/bookings/${booking45.id}/schedule`, 'PATCH', { serviceId: 3, therapistId: 2, date: offDate, time: '09:00' }, 400, true);
+    const unchanged45 = await db.execute("SELECT DATE_FORMAT(booking_date,'%Y-%m-%d') AS booking_date, start_minute FROM bookings WHERE id=?", [booking45.id]);
+    assert.equal(unchanged45[0][0].booking_date, date);
+    assert.equal(unchanged45[0][0].start_minute, 540);
   } finally { await db.end(); }
-  console.log('Casa schedule integration: default, buffer rollback, reschedule and 45-minute occupancy with 30/60-minute gaps passed');
+  console.log('Casa schedule integration: gaps, 45-minute occupancy, closures, off days and conflict rollback passed');
 } finally {
   child.kill();
   await admin.query(`DROP DATABASE IF EXISTS \`${dbName}\``);

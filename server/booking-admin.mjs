@@ -1,6 +1,6 @@
 import { bad, HttpError, integer, string } from './api-utils.mjs';
 import { settings } from './db.mjs';
-import { candidateTimes, clock, localToday, minutes, serviceLength, slotIndexes, validateDate } from './public-api.mjs';
+import { candidateTimes, clock, isClosedDate, localToday, minutes, serviceLength, slotIndexes, validateDate, windowsFor } from './public-api.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
 
 const activeStatuses = ['REQUESTED', 'CONFIRMED'];
@@ -107,6 +107,8 @@ export async function rescheduleBooking(db, id, input) {
     const service = await activeService(connection, serviceId);
     const therapist = await activeTherapist(connection, therapistId);
     const config = await settings(connection);
+    if (isClosedDate(config, date)) throw bad('Casa Hijama is closed on this date. Choose another day.');
+    if (!windowsFor(config.opening_hours, date).length) throw bad('Casa Hijama is closed on this weekday. Choose another day.');
     if (!candidateTimes(config.opening_hours, date, service).includes(start)) throw bad('Choose a time inside current opening hours and at least 12 hours ahead.');
     const indexes = slotIndexes(start, serviceLength(service));
     const [conflicts] = await connection.query(`SELECT booking_id FROM booking_slots WHERE therapist_id = ? AND booking_date = ?
