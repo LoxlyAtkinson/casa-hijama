@@ -4,6 +4,7 @@ const sections = [
   ['dashboard', 'Overview', '◫'],
   ['orders', 'Orders', '◈'],
   ['enquiries', 'Enquiries', '✉'],
+  ['body-checkins', 'Body check-ins', '◉'],
   ['bookings', 'Appointments', '◷'],
   ['products', 'Products', '▦'],
   ['availability', 'Availability', '◌'],
@@ -121,6 +122,13 @@ export function initAdmin() {
     shell(`<section class="admin-page-heading"><div><span class="admin-kicker">WHATSAPP ENQUIRIES</span><h1>Every conversation<br><em>starts somewhere.</em></h1><p>Review saved enquiries, follow up with each person, and mark progress. WhatsApp opens only when you choose it; no message is sent automatically.</p></div><span class="admin-count-chip">${items.length} enquiries</span></section><div class="admin-record-list">${ordered.length ? ordered.map(item => `<article class="admin-record admin-enquiry"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(item.reference || `Enquiry #${item.id}`)} · ${escapeHtml(categories[item.category] || item.category || 'General')}</span><h2>${escapeHtml(item.name || 'Visitor')}</h2><p>${escapeHtml(item.email || 'No email')}${item.phone ? ` · ${escapeHtml(item.phone)}` : ''} · ${dateTime(item.createdAt)}</p></div><span class="admin-status admin-status--${escapeHtml((item.status || 'new').toLowerCase())}">${escapeHtml(item.status || 'NEW')}</span></div><p class="admin-enquiry-message">${escapeHtml(item.message || 'No additional message.')}</p><form data-admin-form="enquiry" data-id="${Number(item.id)}" class="admin-record-actions"><label>Follow-up status<select name="status" required>${statusOptions(item.status, [['NEW','New'],['CONTACTED','Contacted'],['RESOLVED','Resolved']])}</select></label><button class="admin-outline" type="submit">Save status</button>${item.phone ? `<a class="admin-soft-link" href="${escapeHtml(phoneLink(item.phone, `Assalamu alaikum, this is Casa Hijama about your enquiry ${item.reference || ''}.`))}" target="_blank" rel="noopener">Reply on WhatsApp ↗</a>` : ''}${item.email ? `<a class="admin-soft-link" href="mailto:${escapeHtml(item.email)}?subject=${encodeURIComponent(`Casa Hijama enquiry ${item.reference || ''}`)}">Reply by email ↗</a>` : ''}</form></article>`).join('') : empty('No enquiries yet.', 'Messages saved through the website will appear here for the Casa team.')}</div>`);
   }
 
+  function renderBodyCheckins(items) {
+    const areas = { neck: 'Neck & shoulders', upper_back: 'Upper back', lower_back: 'Lower back' };
+    const questions = [['duration', 'How long'], ['symptoms', 'What to discuss'], ['goal', 'Goal'], ['safety', 'Safety context']];
+    const ordered = [...items].sort((a, b) => ({ NEW: 0, CONTACTED: 1, RESOLVED: 2 }[a.status] ?? 3) - ({ NEW: 0, CONTACTED: 1, RESOLVED: 2 }[b.status] ?? 3));
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">PRIVATE BODY CHECK-INS</span><h1>Listen before<br><em>the visit.</em></h1><p>These notes contain personal health context. Use them only to respond to the visitor about their enquiry, and let a clinician assess persistent or worsening symptoms.</p></div><span class="admin-count-chip">${items.length} check-ins</span></section><div class="admin-record-list">${ordered.length ? ordered.map(item => `<article class="admin-record admin-body-checkin"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(item.reference || `Check-in #${item.id}`)} · ${escapeHtml(areas[item.region] || item.region || 'Body area')}</span><h2>${escapeHtml(`${item.firstName || ''} ${item.surname || ''}`.trim() || 'Visitor')}</h2><p>${escapeHtml(item.email || '')} · ${escapeHtml(item.phone || '')} · ${dateTime(item.createdAt)}</p></div><span class="admin-status admin-status--${escapeHtml((item.status || 'NEW').toLowerCase())}">${escapeHtml(item.status || 'NEW')}</span></div><dl class="admin-checkin-answers">${questions.map(([key, label]) => `<div><dt>${label}</dt><dd>${escapeHtml(item.answers?.[key] || 'Not provided')}</dd></div>`).join('')}</dl><form data-admin-form="body-checkin" data-id="${Number(item.id)}" class="admin-record-actions"><label>Follow-up status<select name="status" required>${statusOptions(item.status, [['NEW','New'],['CONTACTED','Contacted'],['RESOLVED','Resolved']])}</select></label><button class="admin-outline" type="submit">Save status</button><a class="admin-soft-link" href="${escapeHtml(phoneLink(item.phone, `Assalamu alaikum, this is Casa Hijama about your check-in ${item.reference || ''}. Please let us know a good time to talk.`))}" target="_blank" rel="noopener">Contact on WhatsApp ↗</a></form></article>`).join('') : empty('No body check-ins yet.', 'Visitors who send their body-area notes will appear here for follow-up.')}</div>`);
+  }
+
   function bookingMessage(booking) {
     const appointment = `${booking.serviceName || 'your treatment'} on ${booking.date || 'the agreed date'} at ${booking.time || 'the agreed time'}`;
     const reference = booking.reference ? ` (${booking.reference})` : '';
@@ -173,11 +181,17 @@ export function initAdmin() {
     shell(`<section class="admin-page-heading"><div><span class="admin-kicker">ACCOUNT SECURITY</span><h1>Your password.</h1><p>Update the password for ${escapeHtml(state.admin?.email || 'your account')}. For security, you will sign in again after saving.</p></div></section><section class="admin-panel admin-security-panel"><div class="admin-panel-heading"><span class="admin-kicker">CHANGE PASSWORD</span><h2>Keep your sign-in private.</h2></div><form class="admin-account-form" data-admin-form="change-password"><label>Current password<span class="admin-password-wrap"><input name="currentPassword" type="password" autocomplete="current-password" required><button type="button" data-admin-action="toggle-field" aria-label="Show current password">Show</button></span></label><label>New password<span class="admin-password-wrap"><input name="newPassword" type="password" autocomplete="new-password" minlength="12" required placeholder="At least 12 characters"><button type="button" data-admin-action="toggle-field" aria-label="Show new password">Show</button></span></label><label>Confirm new password<span class="admin-password-wrap"><input name="confirmPassword" type="password" autocomplete="new-password" minlength="12" required><button type="button" data-admin-action="toggle-field" aria-label="Show confirmed password">Show</button></span></label><p class="admin-schedule-feedback" role="alert" hidden></p><button class="admin-primary" type="submit">Update password <span aria-hidden="true">↗</span></button></form></section>`);
   }
 
+  function renderRequiredPasswordChange() {
+    root.innerHTML = `<section class="admin-required-password"><div class="admin-required-copy"><span class="admin-kicker">FIRST SIGN-IN / ACCOUNT SECURITY</span><h1>Make this<br><em>account yours.</em></h1><p>Replace the temporary password before entering the ${superPortal ? 'Super Admin' : 'staff'} workspace. You will sign in again with the new password.</p><div class="admin-login-note"><span aria-hidden="true">✳</span><span>Your workspace stays locked until this step is complete.</span></div></div><form class="admin-login-card admin-required-card" data-admin-form="change-password"><span class="admin-kicker">REQUIRED PASSWORD CHANGE</span><h2>Choose a new password.</h2><p>Use a unique password with at least 12 characters.</p><label>Temporary password<span class="admin-password-wrap"><input name="currentPassword" type="password" autocomplete="current-password" required><button type="button" data-admin-action="toggle-field" aria-label="Show temporary password">Show</button></span></label><label>New password<span class="admin-password-wrap"><input name="newPassword" type="password" autocomplete="new-password" minlength="12" required><button type="button" data-admin-action="toggle-field" aria-label="Show new password">Show</button></span></label><label>Confirm new password<span class="admin-password-wrap"><input name="confirmPassword" type="password" autocomplete="new-password" minlength="12" required><button type="button" data-admin-action="toggle-field" aria-label="Show confirmed password">Show</button></span></label><p class="admin-schedule-feedback" role="alert" hidden></p><button class="admin-primary" type="submit">Save new password <span aria-hidden="true">↗</span></button><button class="admin-setup-link" type="button" data-admin-action="logout">Sign out instead</button></form></section>`;
+    root.querySelector('input[name=currentPassword]')?.focus({ preventScroll: true });
+  }
+
   function renderError(message) {
     shell(`<section class="admin-page-heading"><div><span class="admin-kicker">TEMPORARY INTERRUPTION</span><h1>We could not load this view.</h1><p>${escapeHtml(message)}</p></div><button type="button" class="admin-outline" data-admin-action="retry">Try again ↗</button></section>`);
   }
 
   async function load(view) {
+    if (state.admin?.mustChangePassword) { renderRequiredPasswordChange(); return; }
     if (view === 'accounts' && !superPortal) return;
     state.view = view;
     state.notice = '';
@@ -190,6 +204,7 @@ export function initAdmin() {
       }
       else if (view === 'orders') renderOrders((await api('/api/admin/orders')).orders || []);
       else if (view === 'enquiries') renderEnquiries((await api('/api/admin/enquiries')).enquiries || []);
+      else if (view === 'body-checkins') renderBodyCheckins((await api('/api/admin/body-checkins')).checkins || []);
       else if (view === 'bookings') {
         const [bookings, services, therapists] = await Promise.all([api('/api/admin/bookings'), api('/api/admin/services'), api('/api/admin/therapists')]);
         renderBookings(bookings.bookings || [], services.services || [], therapists.therapists || []);
@@ -239,7 +254,8 @@ export function initAdmin() {
         const credentials = new FormData(form);
         const data = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ email: String(credentials.get('email') || '').trim(), password: String(credentials.get('password') || ''), expectedRole: portalRole }) });
         if (data.admin?.role !== portalRole) throw new Error(`This account cannot enter the ${superPortal ? 'Super Admin' : 'staff'} portal.`);
-        state.admin = data.admin; state.csrfToken = data.csrfToken; await load('dashboard');
+        state.admin = data.admin; state.csrfToken = data.csrfToken;
+        if (data.admin.mustChangePassword) renderRequiredPasswordChange(); else await load('dashboard');
       } else if (kind === 'bootstrap') {
         if (!superPortal) throw new Error('First account setup is only available in the Super Admin portal.');
         const credentials = new FormData(form);
@@ -247,7 +263,8 @@ export function initAdmin() {
         const password = String(credentials.get('password') || '');
         await api('/api/admin/bootstrap', { method: 'POST', body: JSON.stringify({ setupToken: String(credentials.get('setupToken') || ''), email, password, displayName: String(credentials.get('displayName') || '').trim() }) });
         const data = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ email, password, expectedRole: 'SUPER_ADMIN' }) });
-        state.admin = data.admin; state.csrfToken = data.csrfToken; await load('dashboard');
+        state.admin = data.admin; state.csrfToken = data.csrfToken;
+        if (data.admin.mustChangePassword) renderRequiredPasswordChange(); else await load('dashboard');
       } else if (kind === 'create-staff') {
         if (!superPortal) return;
         const data = new FormData(form);
@@ -283,6 +300,10 @@ export function initAdmin() {
         const status = String(new FormData(form).get('status') || '');
         await api(`/api/admin/enquiries/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
         await load('enquiries'); notice('Enquiry status saved. Please reply to the visitor directly; no message was sent automatically.');
+      } else if (kind === 'body-checkin') {
+        const status = String(new FormData(form).get('status') || '');
+        await api(`/api/admin/body-checkins/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
+        await load('body-checkins'); notice('Check-in status saved. Contact the visitor directly; no message was sent automatically.');
       } else if (kind === 'booking') {
         await api(`/api/admin/bookings/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status: new FormData(form).get('status') }) });
         state.rescheduledBookingId = null;
@@ -312,7 +333,7 @@ export function initAdmin() {
         notice(error.message, 'error');
         if (kind === 'booking-schedule' || kind === 'change-password') {
           const feedback = form.querySelector('.admin-schedule-feedback');
-          if (feedback) { feedback.textContent = error.status === 409 ? `That change conflicts with another appointment or the required gap. ${error.message}` : error.message; feedback.hidden = false; }
+          if (feedback) { feedback.textContent = kind === 'booking-schedule' && error.status === 409 ? `That change conflicts with another appointment or the required gap. ${error.message}` : error.message; feedback.hidden = false; }
         }
       }
     } finally {
@@ -325,7 +346,7 @@ export function initAdmin() {
       const data = await api('/api/admin/me');
       if (data.admin?.role !== portalRole) { await showLogin(`This account uses the ${superPortal ? 'staff' : 'Super Admin'} portal. Sign in with a ${superPortal ? 'Super Admin' : 'staff'} account here.`); return; }
       state.admin = data.admin; state.csrfToken = data.csrfToken;
-      await load('dashboard');
+      if (data.admin.mustChangePassword) renderRequiredPasswordChange(); else await load('dashboard');
     } catch (error) {
       await showLogin(error.status === 401 ? '' : 'The staff workspace is temporarily unavailable. Public booking and WhatsApp remain open.');
     }
