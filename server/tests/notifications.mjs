@@ -229,12 +229,52 @@ try {
     requestId: testSendRequestId, recipient: 'visitor@example.test', acknowledgeExternalSend: true,
   }, 201, true)).result;
   assert.equal(controlled.status, 'ACCEPTED');
+  assert(received.at(-1).subject.includes(`test #${controlled.id}`));
+  assert(received.at(-1).text.includes(`Test ID: ${controlled.id}`));
   assert.equal((await call('/api/admin/notifications/test-send', 'POST', {
     requestId: testSendRequestId, recipient: 'visitor@example.test', acknowledgeExternalSend: true,
   }, 201, true)).result.repeated, true);
+  assert.equal((await call('/api/admin/notifications/test-send', 'POST', {
+    requestId: randomUUID(), recipient: 'visitor@example.test', acknowledgeExternalSend: true,
+  }, 409, true)).result.error.code, 'ACTIVE_TEST_EXISTS');
   assert.equal(received.length, countBeforeTestSend + 1);
   assert(received.at(-1).text.includes('No appointment has been created'));
-  assert((await call('/api/admin/notifications', 'GET', undefined, 200, true)).result.testSends.some(row => row.id === controlled.id));
+  const receiptCode = /code within 30 minutes: ([A-F0-9]{12})/.exec(received.at(-1).text)?.[1];
+  assert(receiptCode, 'The approved inbox email contains a one-time receipt code');
+  const receiptPath = `/api/admin/notifications/test-sends/${controlled.id}/verify`;
+  await call(receiptPath, 'POST', { code: receiptCode }, 401);
+  await call(receiptPath, 'POST', { code: '000000000000' }, 400, true);
+  const proof = (await call(receiptPath, 'POST', { code: receiptCode }, 200, true)).result;
+  assert.equal(proof.verified, true);
+  assert.equal(proof.repeated, false);
+  assert.equal((await call(receiptPath, 'POST', { code: receiptCode }, 200, true)).result.repeated, true);
+  const [[storedProof]] = await db.execute('SELECT receipt_code_hash,receipt_attempts,receipt_verified_at FROM notification_test_sends WHERE id=?', [controlled.id]);
+  assert.equal(storedProof.receipt_code_hash, null);
+  assert.equal(Number(storedProof.receipt_attempts), 1);
+  assert(storedProof.receipt_verified_at);
+  const proofStatus = (await call('/api/admin/notifications', 'GET', undefined, 200, true)).result;
+  assert(proofStatus.testSends.some(row => row.id === controlled.id && row.receiptVerifiedAt));
+  assert(!JSON.stringify(proofStatus).includes(receiptCode));
+  const expiring = (await call('/api/admin/notifications/test-send', 'POST', {
+    requestId: randomUUID(), recipient: 'visitor@example.test', acknowledgeExternalSend: true,
+  }, 201, true)).result;
+  await db.execute('UPDATE notification_test_sends SET receipt_expires_at=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 SECOND) WHERE id=?', [expiring.id]);
+  assert.equal((await call(`/api/admin/notifications/test-sends/${expiring.id}/verify`, 'POST', {
+    code: /code within 30 minutes: ([A-F0-9]{12})/.exec(received.at(-1).text)[1],
+  }, 409, true)).result.error.code, 'RECEIPT_EXPIRED');
+  const staffTest = (await call('/api/admin/notifications/test-send', 'POST', {
+    requestId: randomUUID(), recipient: 'casahijama.cpt@gmail.com', acknowledgeExternalSend: true,
+  }, 201, true)).result;
+  assert.equal(staffTest.status, 'ACCEPTED');
+  for (let n = 0; n < 3; n++) {
+    const extra = (await call('/api/admin/notifications/test-send', 'POST', {
+      requestId: randomUUID(), recipient: 'visitor@example.test', acknowledgeExternalSend: true,
+    }, 201, true)).result;
+    await db.execute('UPDATE notification_test_sends SET receipt_expires_at=DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 SECOND) WHERE id=?', [extra.id]);
+  }
+  assert.equal((await call('/api/admin/notifications/test-send', 'POST', {
+    requestId: randomUUID(), recipient: 'visitor@example.test', acknowledgeExternalSend: true,
+  }, 429, true)).result.error.code, 'EMAIL_TEST_LIMIT');
   const enquiryRequestId = randomUUID();
   const enquiryPayload = { requestId: enquiryRequestId, name: 'Enquiry Guest', email: 'visitor@example.test',
     phone: '0712345678', category: 'bookings', message: 'Preferred date and private details', consent: true };

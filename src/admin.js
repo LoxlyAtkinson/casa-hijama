@@ -37,6 +37,7 @@ export function initAdmin() {
   const superPortal = portalRole === 'SUPER_ADMIN';
   const visibleSections = sections.filter(([id]) => !['accounts', 'operations'].includes(id) || superPortal);
   const state = { admin: null, csrfToken: '', view: 'dashboard', payload: {}, selectedProductId: null, rescheduledBookingId: null, closedDatesDraft: [], bootstrapAvailable: false, notice: '', noticeType: 'success' };
+  let loadSequence = 0;
 
   async function api(path, options = {}) {
     const response = await fetch(path, {
@@ -82,6 +83,7 @@ export function initAdmin() {
   }
 
   async function showLogin(message = '') {
+    loadSequence += 1;
     state.bootstrapAvailable = false;
     if (superPortal) {
       try { state.bootstrapAvailable = Boolean((await api('/api/admin/bootstrap-status')).available); }
@@ -226,6 +228,16 @@ export function initAdmin() {
     if (superPortal) {
       const testSends = Array.isArray(data.testSends) ? data.testSends : [];
       root.querySelector('.admin-notification-summary')?.insertAdjacentHTML('afterend', `<section class="admin-panel admin-email-test"><div class="admin-panel-heading"><span class="admin-kicker">SUPER ADMIN / CONTROLLED TEST</span><h2>Check the email path</h2><p>Send a real test email to the Casa inbox or an approved test address. The server checks the recipient allowlist. A gateway acceptance still needs an inbox check.</p></div><form data-admin-form="notification-test-send" class="admin-account-form"><label>Approved test recipient<input name="recipient" type="email" autocomplete="off" placeholder="casahijama.cpt@gmail.com" required></label><label class="admin-email-test-ack"><input name="acknowledgeExternalSend" type="checkbox" required> I understand this sends a real test email to the address above.</label><button class="admin-outline" type="submit">Send test email</button><p class="admin-section-feedback" role="alert" hidden></p></form><div class="admin-email-test-history"><strong>Recent test sends</strong>${testSends.length ? `<ul>${testSends.slice(0, 10).map(item => `<li><span>${escapeHtml(item.recipientEmail || '')} · ${notificationTime(item.createdAt)}</span><b>${escapeHtml(item.status === 'ACCEPTED' ? 'Gateway accepted' : item.status || 'UNKNOWN')}</b>${item.lastErrorCode ? `<small>${escapeHtml(item.lastErrorCode)}</small>` : ''}</li>`).join('')}</ul>` : '<p>No controlled test emails yet.</p>'}</div></section>`);
+      const expiredReceipt = item => {
+        const raw = String(item.receiptExpiresAt || '');
+        const utc = /(?:Z|[+-]\d\d:\d\d)$/.test(raw) ? raw : `${raw.replace(' ', 'T')}Z`;
+        return !raw || !Number.isFinite(Date.parse(utc)) || Date.parse(utc) <= Date.now();
+      };
+      const pendingProofs = testSends.filter(item => !item.receiptVerifiedAt && !expiredReceipt(item)).slice(0, 5);
+      const expiredProofs = testSends.filter(item => !item.receiptVerifiedAt && expiredReceipt(item)).slice(0, 5);
+      const verifiedProofs = testSends.filter(item => item.receiptVerifiedAt).slice(0, 5);
+      root.querySelector('.admin-email-test-history')?.insertAdjacentHTML('beforeend', `<div class="admin-inbox-proofs"><h3>Inbox receipt</h3><p>Gateway acceptance does not prove delivery. Open the approved inbox and enter the code from the test email within 30 minutes. The code is sent only to the approved inbox; this screen cannot retrieve it for you.</p>${verifiedProofs.length ? `<ul>${verifiedProofs.map(item => `<li><strong>${escapeHtml(item.recipientEmail)}</strong> · Inbox verified ${notificationTime(item.receiptVerifiedAt)}</li>`).join('')}</ul>` : '<p>No inbox receipt verified yet.</p>'}${pendingProofs.map(item => `<form data-admin-form="notification-inbox-verify" data-id="${Number(item.id)}" class="admin-account-form"><label>Code for test #${Number(item.id)} sent to ${escapeHtml(item.recipientEmail)}<input name="code" inputmode="text" autocomplete="one-time-code" maxlength="12" pattern="[A-Fa-f0-9]{12}" placeholder="12-character code" required></label><button class="admin-outline" type="submit">Verify inbox receipt</button><p class="admin-section-feedback" role="alert" hidden></p></form>`).join('')}</div>`);
+      if (expiredProofs.length) root.querySelector('.admin-inbox-proofs')?.insertAdjacentHTML('beforeend', `<p>${expiredProofs.length} test code${expiredProofs.length === 1 ? ' has' : 's have'} expired. Send a new controlled test email above to verify those inboxes.</p>`);
     }
   }
 
@@ -405,35 +417,43 @@ export function initAdmin() {
   async function load(view) {
     if (state.admin?.mustChangePassword) { renderRequiredPasswordChange(); return; }
     if (['accounts', 'operations'].includes(view) && !superPortal) return;
+    const sequence = ++loadSequence;
+    const stale = new Error('A newer admin view is loading.');
+    const current = async promise => {
+      const value = await promise;
+      if (sequence !== loadSequence) throw stale;
+      return value;
+    };
     state.view = view;
     state.notice = '';
     shell(`<div class="admin-loading" role="status"><span class="admin-loading-mark" aria-hidden="true">CH</span><p>Loading ${escapeHtml(sections.find(([id]) => id === view)?.[1].toLowerCase() || 'workspace')}…</p></div>`);
     try {
       if (view === 'dashboard') {
-        const [dashboard, settings, notifications] = await Promise.all([api('/api/admin/dashboard'), api('/api/admin/settings'), api('/api/admin/notifications').catch(error => ({ loadError: error.message }))]);
+        const [dashboard, settings, notifications] = await current(Promise.all([api('/api/admin/dashboard'), api('/api/admin/settings'), api('/api/admin/notifications').catch(error => ({ loadError: error.message }))]));
         renderDashboard(dashboard, settings.settings || {}, notifications);
       }
       else if (view === 'products') {
-        state.payload.products = (await api('/api/admin/products')).products || [];
+        state.payload.products = (await current(api('/api/admin/products'))).products || [];
         renderProducts(state.payload.products);
       }
-      else if (view === 'orders') renderOrders((await api('/api/admin/orders')).orders || []);
-      else if (view === 'enquiries') renderEnquiries((await api('/api/admin/enquiries')).enquiries || []);
-      else if (view === 'notifications') renderNotifications(await api('/api/admin/notifications'));
-      else if (view === 'body-checkins') renderBodyCheckins((await api('/api/admin/body-checkins')).checkins || []);
+      else if (view === 'orders') renderOrders((await current(api('/api/admin/orders'))).orders || []);
+      else if (view === 'enquiries') renderEnquiries((await current(api('/api/admin/enquiries'))).enquiries || []);
+      else if (view === 'notifications') renderNotifications(await current(api('/api/admin/notifications')));
+      else if (view === 'body-checkins') renderBodyCheckins((await current(api('/api/admin/body-checkins'))).checkins || []);
       else if (view === 'bookings') {
-        const [bookings, services, therapists] = await Promise.all([api('/api/admin/bookings'), api('/api/admin/services'), api('/api/admin/therapists')]);
+        const [bookings, services, therapists] = await current(Promise.all([api('/api/admin/bookings'), api('/api/admin/services'), api('/api/admin/therapists')]));
         renderBookings(bookings.bookings || [], services.services || [], therapists.therapists || []);
       }
       else if (view === 'availability') {
-        const [services, therapists, settings, notifications] = await Promise.all([api('/api/admin/services'), api('/api/admin/therapists'), api('/api/admin/settings'), api('/api/admin/notifications').catch(error => ({ enabled: false, loadError: error.message, jobs: [] }))]);
+        const [services, therapists, settings, notifications] = await current(Promise.all([api('/api/admin/services'), api('/api/admin/therapists'), api('/api/admin/settings'), api('/api/admin/notifications').catch(error => ({ enabled: false, loadError: error.message, jobs: [] }))]));
         renderAvailability(services.services || [], therapists.therapists || [], settings.settings || {}, notifications);
-      } else if (view === 'settings') renderSettings((await api('/api/admin/settings')).settings || {});
-      else if (view === 'content') await mountContentEditor(root, api, shell, notice);
-      else if (view === 'accounts') renderAccounts((await api('/api/admin/users')).users || []);
+      } else if (view === 'settings') renderSettings((await current(api('/api/admin/settings'))).settings || {});
+      else if (view === 'content') await mountContentEditor(root, (...args) => current(api(...args)), shell, notice);
+      else if (view === 'accounts') renderAccounts((await current(api('/api/admin/users'))).users || []);
       else if (view === 'operations') { shell(operationsPage()); mountOperations(root, state.csrfToken); }
       else if (view === 'security') renderSecurity();
     } catch (error) {
+      if (sequence !== loadSequence || error === stale) return;
       if (error.status === 401) { state.admin = null; await showLogin('Your session ended. Please sign in again.'); }
       else renderError(error.message);
     }
@@ -519,6 +539,7 @@ export function initAdmin() {
     if (action === 'show-login') await showLogin();
     if (action === 'retry') await load(state.view);
     if (action === 'logout') {
+      loadSequence += 1;
       try { await api('/api/admin/logout', { method: 'POST', body: '{}' }); } catch { /* Clear local state even if the server is unavailable. */ }
       state.admin = null; state.csrfToken = ''; await showLogin();
     }
@@ -614,6 +635,11 @@ export function initAdmin() {
         const recipient = String(new FormData(form).get('recipient') || '').trim();
         await api('/api/admin/notifications/test-send', { method: 'POST', body: JSON.stringify({ requestId, recipient, acknowledgeExternalSend: true }) });
         await load('notifications'); notice('Controlled test email submitted. Check the gateway status and the recipient inbox separately.');
+      } else if (kind === 'notification-inbox-verify') {
+        if (!superPortal) return;
+        const code = String(new FormData(form).get('code') || '').trim().toUpperCase();
+        await api(`/api/admin/notifications/test-sends/${form.dataset.id}/verify`, { method: 'POST', body: JSON.stringify({ code }) });
+        await load('notifications'); notice('Inbox receipt verified. This proves the test email reached that approved inbox; booking confirmations and reminders still need their own end-to-end check.');
       } else if (kind === 'body-checkin') {
         const status = String(new FormData(form).get('status') || '');
         await api(`/api/admin/body-checkins/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
@@ -686,7 +712,7 @@ export function initAdmin() {
       else {
         notice(error.message, 'error');
         if (['weekly-hours', 'closed-dates', 'live-booking', 'service', 'therapist'].includes(kind)) showBookingSectionError(form, error);
-        if (kind === 'notification-reissue' || kind === 'notification-test-send') { const feedback = form.querySelector('.admin-section-feedback'); if (feedback) { feedback.textContent = error.message; feedback.hidden = false; } }
+        if (kind === 'notification-reissue' || kind === 'notification-test-send' || kind === 'notification-inbox-verify') { const feedback = form.querySelector('.admin-section-feedback'); if (feedback) { feedback.textContent = error.message; feedback.hidden = false; } }
         if (kind === 'booking-schedule' || kind === 'change-password') {
           const feedback = form.querySelector('.admin-schedule-feedback');
           if (feedback) { feedback.textContent = kind === 'booking-schedule' && error.status === 409 ? `That change conflicts with another appointment or the required gap. ${error.message}` : error.message; feedback.hidden = false; }

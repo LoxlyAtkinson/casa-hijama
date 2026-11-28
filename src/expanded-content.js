@@ -46,6 +46,11 @@ export function applyExtendedContent(content, route, root = document) {
       const option = field.options.find(([path]) => path === value);
       const image = root.querySelector(mediaSelectors[field.key]);
       if ((option || uploadedImage(value)) && image) {
+        image.onerror = uploadedImage(value) ? () => {
+          image.onerror = null;
+          image.src = field.fallback;
+          image.alt = extendedContentFields.find(item => item.key === `${field.key}_alt`)?.fallback || 'Casa Hijama studio';
+        } : null;
         image.src = value;
         image.alt = String(content?.[`${field.key}_alt`] || option?.[1] || '').trim();
       }

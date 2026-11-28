@@ -1,0 +1,7 @@
+# Inbox receipt journey progress
+
+Active contract: `contract-and-section-map.md`; parent contract: `../casa-cms-buildout/contract-and-section-map.md` C6/C11.
+
+Status: IN PROGRESS. The source has a Super Admin code challenge, expiry, attempt cap and audit record. `scripts/verify-cms-inbox-receipt.mjs` passed its latest combined-build rerun against isolated MySQL and a fake local mail gateway (exit 0, nine desktop/phone states, keyboard 1280/390, test ID correlation, active same-address rejection, durable six-send cap, wrong and expired code, verified audit, Staff 403, no real email). The harness created six actual fake-gateway sends and six durable rows, then proved a seventh UI request returned 429 without a seventh gateway handoff. Captures and source/build hashes are in `evidence/browser-log.json`. Builder visually inspected pending, active-test, throttled-send and verified/expired phone captures. Independent re-review and real Casa/customer inbox receipts remain open.
+
+The independent r1/r2 reviews in `reviews/` found ambiguous same-address tests, unbounded sends, stale copy, and an in-memory send cap weaker than the advertised hourly bound. The current DB-backed quota and corresponding nine-state rerun address those local findings. `owner-send-throttled-1280.png` visibly gives the one-hour recovery after six stored attempts. Exact next step: obtain independent re-review of the durable cap and final evidence, then verify real controlled staff and customer inbox delivery. Production has not been changed.

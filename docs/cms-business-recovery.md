@@ -4,11 +4,11 @@ The Super Admin **Export business data** JSON can rebuild Casa business records 
 
 ## Scope
 
-The restore imports products, services, therapists, orders and items, bookings and occupied slots, enquiries, body check-ins, site settings and content history, notification history, staff account identities, and admin audit events. It preserves IDs and relationships. Unsent or retryable email jobs become `UNKNOWN` with `RESTORED_NEEDS_REVIEW`, so a recovered app cannot automatically send old confirmations or reminders. A new Super Admin credential is required; all other staff accounts are disabled until their passwords are reset. The recovery account must change its password on first sign-in.
+The restore imports products, services, therapists, orders and items, bookings and occupied slots, enquiries, body check-ins, site settings and content history, uploaded CMS images, notification history, staff account identities, and admin audit events. It preserves IDs and relationships. Image bytes and hashes are checked before import. Unsent or retryable email jobs become `UNKNOWN` with `RESTORED_NEEDS_REVIEW`, so a recovered app cannot automatically send old confirmations or reminders. Old inbox receipt codes and verified receipt flags are cleared; email delivery must be verified again. A new Super Admin credential is required; all other staff accounts are disabled until their passwords are reset. The recovery account must change its password on first sign-in.
 
 The restored `booking_enabled` setting is forced off even if it was on in the export. The owner must review business hours, therapists, future bookings, email delivery and client notices before intentionally reopening live slots.
 
-The export does **not** contain admin password hashes, login sessions, image or video files, hosting configuration, database users, SMTP/API credentials, or a full database snapshot. Those require separate backups or fresh setup. If the export itself is missing, this tool cannot reconstruct those records.
+The export does **not** contain admin password hashes, login sessions, built-in site assets or video files, hosting configuration, database users, email gateway credentials, or a full database snapshot. Those require separate backups or fresh setup. If the export itself is missing, this tool cannot reconstruct those records.
 
 ## Local rehearsal only
 
@@ -20,4 +20,4 @@ The operator should review the JSON success summary, compare row counts to the e
 
 `server/tests/business-restore.mjs` creates two uniquely named local databases, exports from one, restores into the other, verifies booking relationships, password reset behavior and mail hold, rejects a remote host and repeat import, then opens the restored app in a local headless browser. The browser verifies that the former admin cannot enter, the recovery Super Admin must change the temporary password, the dashboard shows live booking off, and a recovered appointment and product appear. The test removes both databases. It requires `TEST_DB_PASSWORD` for the isolated local MySQL test container and writes no export fixture to the repository. Browser screenshots with fictional test data are under `.experience/casa-cms-recovery/evidence/`.
 
-The local browser run writes `browser-log.json` beside its screenshots with route, state, viewport, timestamp, source revision and build hash. It does not prove a complete hosting or media recovery.
+The local browser run writes `browser-log.json` beside its screenshots with route, state, viewport, timestamp, source revision and build hash. It does not prove a complete hosting recovery or restoration of built-in site assets and videos.

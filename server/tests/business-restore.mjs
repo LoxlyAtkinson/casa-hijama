@@ -66,6 +66,10 @@ try {
     const oldHash = passwordHash(oldPassword);
     await connection.execute(`INSERT INTO admin_users (email,password_hash,display_name,role)
       VALUES ('owner@example.test',?,'Owner','SUPER_ADMIN')`, [oldHash]);
+    await connection.execute(`INSERT INTO notification_test_sends
+      (request_id,admin_id,recipient_email,status,receipt_code_hash,receipt_expires_at,receipt_verified_at)
+      VALUES (?,1,'owner@example.test','ACCEPTED',?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 HOUR),UTC_TIMESTAMP())`,
+    [randomUUID(), 'a'.repeat(64)]);
     await connection.execute(`INSERT INTO products (name,category,description,price_cents,price_label,image)
       VALUES ('Recovery Balm','skincare','Local recovery fixture',19000,'R190','/assets/product-1.jpg')`);
     await connection.execute(`INSERT INTO services (name,duration_minutes,buffer_minutes) VALUES ('Recovery Cupping',45,60)`);
@@ -133,6 +137,10 @@ try {
   const [[job]] = await target.query('SELECT status,last_error_code FROM notification_outbox');
   assert.equal(job.status, 'UNKNOWN');
   assert.equal(job.last_error_code, 'RESTORED_NEEDS_REVIEW');
+  const [[restoredReceipt]] = await target.query('SELECT receipt_code_hash,receipt_expires_at,receipt_verified_at FROM notification_test_sends LIMIT 1');
+  assert.equal(restoredReceipt.receipt_code_hash, null);
+  assert.equal(restoredReceipt.receipt_expires_at, null);
+  assert.equal(restoredReceipt.receipt_verified_at, null);
   const [[bookingState]] = await target.query("SELECT setting_value FROM site_settings WHERE setting_key='booking_enabled'");
   assert.equal(JSON.parse(bookingState.setting_value), false, 'restored booking must remain closed until the owner reviews operations');
   const [admins] = await target.query('SELECT email,password_hash,active,must_change_password FROM admin_users ORDER BY id');

@@ -119,7 +119,7 @@ export async function saveMedia(db, image, actor) {
     await connection.beginTransaction();
     const [[usage]] = await connection.query('SELECT COUNT(*) AS count, COALESCE(SUM(bytes),0) AS bytes FROM site_media');
     if (Number(usage.count) >= maxLibraryItems || Number(usage.bytes) + image.bytes > maxLibraryBytes) {
-      throw new HttpError(409, 'MEDIA_LIBRARY_FULL', 'The media library is full. Choose an existing image or ask the site administrator to increase storage capacity.');
+      throw new HttpError(409, 'MEDIA_LIBRARY_FULL', 'The media library is full. Delete an unused image here or choose an existing one. Images used by saved versions cannot be deleted.');
     }
     const [result] = await connection.execute(`INSERT INTO site_media
       (name,alt_text,mime_type,width,height,bytes,sha256,data_base64,created_by) VALUES (?,?,?,?,?,?,?,?,?)`,
@@ -128,6 +128,51 @@ export async function saveMedia(db, image, actor) {
     await connection.commit();
     return { id: Number(result.insertId), url: mediaPath(result.insertId, image.sha256), name: image.name, alt: image.alt,
       width: image.width, height: image.height, bytes: image.bytes };
+  } catch (error) { await connection.rollback(); throw error; }
+  finally {
+    if (locked) await connection.query("SELECT RELEASE_LOCK('casa_site_media_quota')").catch(() => {});
+    connection.release();
+  }
+}
+
+function referencesPath(value, path) {
+  if (value === path) return true;
+  if (Array.isArray(value)) return value.some(item => referencesPath(item, path));
+  return value !== null && typeof value === 'object' && Object.values(value).some(item => referencesPath(item, path));
+}
+
+function parsedReference(value) {
+  try { return JSON.parse(value); }
+  catch { throw new HttpError(409, 'MEDIA_REFERENCE_UNKNOWN', 'The saved content could not be checked. Nothing was deleted. Ask the site administrator to inspect the content data.'); }
+}
+
+export async function deleteUnusedMedia(db, id, actor) {
+  const connection = await db.getConnection();
+  let locked = false;
+  try {
+    const [[quotaLock]] = await connection.query("SELECT GET_LOCK('casa_site_media_quota',5) AS acquired");
+    if (Number(quotaLock.acquired) !== 1) throw new HttpError(503, 'MEDIA_BUSY', 'The media library is busy. Try again shortly.');
+    locked = true;
+    await connection.beginTransaction();
+    const [[media]] = await connection.execute('SELECT id,sha256 FROM site_media WHERE id=? FOR UPDATE', [id]);
+    if (!media) throw new HttpError(404, 'MEDIA_NOT_FOUND', 'That image is no longer in the library. Refresh the editor.');
+    const path = mediaPath(media.id, media.sha256);
+    // Content writes lock the draft before the latest version. Taking the same
+    // locks here prevents a concurrent save/publish from racing this check.
+    const [drafts] = await connection.query('SELECT draft_json FROM site_content_drafts ORDER BY id FOR UPDATE');
+    const [versions] = await connection.query('SELECT snapshot_json FROM site_content_versions ORDER BY id FOR UPDATE');
+    const [settings] = await connection.query('SELECT setting_value FROM site_settings ORDER BY setting_key FOR UPDATE');
+    const [products] = await connection.query('SELECT image FROM products ORDER BY id FOR UPDATE');
+    if (drafts.some(row => referencesPath(parsedReference(row.draft_json), path))
+      || versions.some(row => referencesPath(parsedReference(row.snapshot_json), path))
+      || settings.some(row => referencesPath(parsedReference(row.setting_value), path))
+      || products.some(row => row.image === path)) {
+      throw new HttpError(409, 'MEDIA_IN_USE', 'This image is used by saved content, an earlier version, a site setting or a product. Choose another image there before removing it.');
+    }
+    await connection.execute('DELETE FROM site_media WHERE id=?', [id]);
+    await recordAdminAudit(connection, { actor, action: 'MEDIA_DELETED', subjectType: 'SITE_MEDIA', subjectId: id, details: { reason: 'Unused image removed' } });
+    await connection.commit();
+    return { id, deleted: true };
   } catch (error) { await connection.rollback(); throw error; }
   finally {
     if (locked) await connection.query("SELECT RELEASE_LOCK('casa_site_media_quota')").catch(() => {});

@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { HttpError, bad, email, requestId } from './api-utils.mjs';
+import { recordAdminAudit } from './operations.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
 
 const staffAddress = 'casahijama.cpt@gmail.com';
@@ -227,14 +228,17 @@ export async function notificationStatus(db) {
     (SELECT TIMESTAMPDIFF(SECOND,MIN(due_at),UTC_TIMESTAMP()) FROM notification_outbox
      WHERE status IN ('PENDING','FAILED') AND due_at < UTC_TIMESTAMP()) AS oldest_due_age_seconds
     FROM notification_worker_state w WHERE w.id=1`);
-  const [testSends] = await db.query(`SELECT id,recipient_email,status,gateway_message_id,last_error_code,created_at,updated_at
+  const [testSends] = await db.query(`SELECT id,recipient_email,status,gateway_message_id,last_error_code,
+    receipt_expires_at,receipt_verified_at,receipt_attempts,created_at,updated_at
     FROM notification_test_sends ORDER BY id DESC LIMIT 20`);
   return { enabled: process.env.CASA_EMAIL_ENABLED === 'true', gateway: 'GoDaddy local transactional gateway',
     lastRunAt: health?.last_run_at ?? null, lastErrorCode: health?.last_error_code ?? null,
     oldestDueAgeSeconds: health?.oldest_due_age_seconds ?? null,
     late: Number(health?.oldest_due_age_seconds || 0) > 300,
     testSends: testSends.map(row => ({ id: row.id, recipientEmail: row.recipient_email, status: row.status,
-      gatewayMessageId: row.gateway_message_id, lastErrorCode: row.last_error_code, createdAt: row.created_at, updatedAt: row.updated_at })),
+      gatewayMessageId: row.gateway_message_id, lastErrorCode: row.last_error_code,
+      receiptExpiresAt: row.receipt_expires_at, receiptVerifiedAt: row.receipt_verified_at,
+      receiptAttempts: row.receipt_attempts, createdAt: row.created_at, updatedAt: row.updated_at })),
     jobs: jobs.map(row => ({ id: row.id, bookingId: row.booking_id, enquiryId: row.enquiry_id, event: row.event_type, recipientRole: row.recipient_role,
       recipientEmail: row.recipient_email, scheduleVersion: row.schedule_version, status: row.status,
       dueAt: row.due_at, nextAttemptAt: row.next_attempt_at, attempts: row.attempts,
@@ -248,10 +252,34 @@ export async function sendControlledTestEmail(db, input, adminId) {
   const recipient = email(input.recipient, true);
   const allowed = new Set([staffAddress, ...(process.env.CASA_EMAIL_TEST_RECIPIENTS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean)]);
   if (!allowed.has(recipient)) throw new HttpError(403, 'RECIPIENT_NOT_ALLOWED', 'Choose an allowlisted controlled inbox.');
+  const receiptCode = randomBytes(6).toString('hex').toUpperCase();
+  const receiptHash = createHash('sha256').update(receiptCode).digest('hex');
   let id;
+  const connection = await db.getConnection();
+  // Serialise all controlled test sends so the durable hourly quota and
+  // per-recipient active-code check cannot race across app workers.
+  const lockName = 'casa_email_test_sends';
+  let locked = false;
   try {
-    const [created] = await db.execute(`INSERT INTO notification_test_sends (request_id,admin_id,recipient_email)
-      VALUES (?,?,?)`, [unique, adminId, recipient]);
+    const [[lock]] = await connection.query('SELECT GET_LOCK(?,5) AS acquired', [lockName]);
+    if (Number(lock.acquired) !== 1) throw new HttpError(503, 'EMAIL_TEST_BUSY', 'Another test is starting. Try again shortly.');
+    locked = true;
+    const [[existing]] = await connection.execute('SELECT id,recipient_email,status,gateway_message_id,last_error_code FROM notification_test_sends WHERE request_id=?', [unique]);
+    if (existing) {
+      if (existing.recipient_email !== recipient) throw new HttpError(409, 'REQUEST_ID_REUSED', 'This request ID belongs to another recipient.');
+      return { id: existing.id, recipientEmail: recipient, status: existing.status,
+        gatewayMessageId: existing.gateway_message_id, lastErrorCode: existing.last_error_code, repeated: true };
+    }
+    const [[active]] = await connection.execute(`SELECT id FROM notification_test_sends
+      WHERE recipient_email=? AND receipt_verified_at IS NULL AND receipt_expires_at > UTC_TIMESTAMP()
+      ORDER BY id DESC LIMIT 1`, [recipient]);
+    if (active) throw new HttpError(409, 'ACTIVE_TEST_EXISTS', `Test #${active.id} is still active for this inbox. Enter its code or wait for it to expire before sending another.`);
+    const [[hour]] = await connection.execute(`SELECT COUNT(*) AS attempted FROM notification_test_sends
+      WHERE created_at > DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 HOUR)`);
+    if (Number(hour.attempted) >= 6) throw new HttpError(429, 'EMAIL_TEST_LIMIT', 'Test email limit reached. Try again in about an hour.');
+    const [created] = await connection.execute(`INSERT INTO notification_test_sends
+      (request_id,admin_id,recipient_email,receipt_code_hash,receipt_expires_at)
+      VALUES (?,?,?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 MINUTE))`, [unique, adminId, recipient, receiptHash]);
     id = created.insertId;
   } catch (error) {
     if (error.code !== 'ER_DUP_ENTRY') throw error;
@@ -259,14 +287,17 @@ export async function sendControlledTestEmail(db, input, adminId) {
     if (!existing || existing.recipient_email !== recipient) throw new HttpError(409, 'REQUEST_ID_REUSED', 'This request ID belongs to another recipient.');
     return { id: existing.id, recipientEmail: recipient, status: existing.status,
       gatewayMessageId: existing.gateway_message_id, lastErrorCode: existing.last_error_code, repeated: true };
+  } finally {
+    if (locked) await connection.query('SELECT RELEASE_LOCK(?)', [lockName]).catch(() => {});
+    connection.release();
   }
   let status;
   let code = null;
   let messageId = null;
   try {
     const response = await fetch(gatewayUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: [recipient], subject: 'Casa Hijama email delivery test',
-        text: 'This is a controlled delivery test from Casa Hijama. No appointment has been created. Please reply to confirm the reply-to address works.',
+      body: JSON.stringify({ to: [recipient], subject: `Casa Hijama email delivery test #${id}`,
+        text: `This is a controlled delivery test from Casa Hijama. No appointment has been created.\nTest ID: ${id}\n\nTo verify this inbox in the Casa CMS, enter this one-time code within 30 minutes: ${receiptCode}\n\nDo not forward the code. You may reply separately to confirm the reply-to address works.`,
         replyTo: staffAddress }), signal: AbortSignal.timeout(5000) });
     if (!response.ok) { status = 'FAILED'; code = `GATEWAY_${response.status}`; }
     else {
@@ -283,6 +314,40 @@ export async function sendControlledTestEmail(db, input, adminId) {
   }
   await db.execute('UPDATE notification_test_sends SET status=?,gateway_message_id=?,last_error_code=? WHERE id=?', [status, messageId, code, id]);
   return { id, recipientEmail: recipient, status, gatewayMessageId: messageId, lastErrorCode: code, repeated: false };
+}
+
+export async function verifyInboxReceipt(db, id, input, actor) {
+  const code = String(input?.code || '').trim().toUpperCase();
+  if (!/^[A-F0-9]{12}$/.test(code)) throw bad('Enter the 12-character code from the test email.');
+  const connection = await db.getConnection();
+  let inTransaction = false;
+  try {
+    await connection.beginTransaction();
+    inTransaction = true;
+    const [[row]] = await connection.execute(`SELECT id,recipient_email,status,receipt_code_hash,receipt_verified_at,
+      receipt_attempts,receipt_expires_at > UTC_TIMESTAMP() AS within_time
+      FROM notification_test_sends WHERE id=? FOR UPDATE`, [id]);
+    if (!row) throw new HttpError(404, 'NOT_FOUND', 'Test email not found.');
+    if (row.receipt_verified_at) { await connection.rollback(); inTransaction = false; return { id, recipientEmail: row.recipient_email, verified: true, repeated: true }; }
+    if (!row.receipt_code_hash || !row.within_time || Number(row.receipt_attempts) >= 5) {
+      throw new HttpError(409, 'RECEIPT_EXPIRED', 'This code expired or reached its attempt limit. Send a new controlled test email.');
+    }
+    const supplied = Buffer.from(createHash('sha256').update(code).digest('hex'), 'hex');
+    const expected = Buffer.from(row.receipt_code_hash, 'hex');
+    if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
+      await connection.execute('UPDATE notification_test_sends SET receipt_attempts=receipt_attempts+1 WHERE id=?', [id]);
+      await connection.commit();
+      inTransaction = false;
+      throw new HttpError(400, 'INCORRECT_CODE', 'That code did not match the test email. Check the inbox and try again.');
+    }
+    await connection.execute(`UPDATE notification_test_sends SET receipt_verified_at=UTC_TIMESTAMP(),
+      receipt_code_hash=NULL WHERE id=?`, [id]);
+    await recordAdminAudit(connection, { actor, action: 'INBOX_RECEIPT_VERIFIED', subjectType: 'NOTIFICATION_TEST', subjectId: id });
+    await connection.commit();
+    inTransaction = false;
+    return { id, recipientEmail: row.recipient_email, verified: true, repeated: false };
+  } catch (error) { if (inTransaction) await connection.rollback(); throw error; }
+  finally { connection.release(); }
 }
 
 export async function reissueNotification(db, id, input, adminId) {

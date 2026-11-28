@@ -59,6 +59,7 @@ async function initialize(db) {
     await migrateForcedPasswordChange(connection);
     await migrateBookingNotifications(connection);
     await migrateEnquiryNotifications(connection);
+    await migrateInboxReceipts(connection);
     await bootstrapAdmin(connection);
     await ensureMediaSchema(connection);
     await ensureContentCmsSchema(connection);
@@ -185,6 +186,25 @@ async function migrateEnquiryNotifications(connection) {
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notification_outbox' AND COLUMN_NAME = 'enquiry_id'
       AND REFERENCED_TABLE_NAME = 'enquiries'`);
   if (!foreignKeys.length) await connection.query('ALTER TABLE notification_outbox ADD CONSTRAINT fk_notification_enquiry FOREIGN KEY (enquiry_id) REFERENCES enquiries(id) ON DELETE CASCADE');
+  await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
+async function migrateInboxReceipts(connection) {
+  const migration = '007-inbox-receipts';
+  const [applied] = await connection.execute('SELECT version FROM schema_migrations WHERE version = ?', [migration]);
+  if (applied.length) return;
+  const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notification_test_sends'`);
+  const present = new Set(columns.map(row => row.COLUMN_NAME));
+  const missing = [
+    ['receipt_code_hash', 'CHAR(64) NULL'],
+    ['receipt_expires_at', 'DATETIME NULL'],
+    ['receipt_verified_at', 'DATETIME NULL'],
+    ['receipt_attempts', 'TINYINT NOT NULL DEFAULT 0'],
+  ];
+  for (const [name, definition] of missing) {
+    if (!present.has(name)) await connection.query(`ALTER TABLE notification_test_sends ADD COLUMN ${name} ${definition}`);
+  }
   await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
 }
 

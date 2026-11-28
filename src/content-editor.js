@@ -94,7 +94,7 @@ function markup(status, media) {
     <form class="content-editor-form" data-content-action="save"><div class="content-editor-fields"><fieldset><legend>Home and shop</legend>${originalFields.slice(0, 3).map(field => fieldMarkup(field, draft.content[field[0]])).join('')}${extendedContentFields.filter(field => field.group === 'Home').map(field => fieldMarkup([field.key, field.label, field.limit, field.kind, field.options], draft.content[field.key], media)).join('')}</fieldset><fieldset><legend>Treatments</legend>${extendedContentFields.filter(field => field.group === 'Treatments').map(field => fieldMarkup([field.key, field.label, field.limit, field.kind, field.options], draft.content[field.key], media)).join('')}</fieldset><fieldset><legend>More information</legend>${extendedContentFields.filter(field => field.group === 'More information').map(field => fieldMarkup([field.key, field.label, field.limit, field.kind, field.options], draft.content[field.key])).join('')}</fieldset><fieldset><legend>Footer</legend>${extendedContentFields.filter(field => field.group === 'Footer').map(field => fieldMarkup([field.key, field.label, field.limit, field.kind, field.options], draft.content[field.key])).join('')}</fieldset><fieldset><legend>The people you talk to</legend>${originalFields.slice(3).map(field => fieldMarkup(field, draft.content[field[0]])).join('')}</fieldset></div>
     <div class="content-editor-actions"><button class="admin-primary" type="submit">Save draft <span aria-hidden="true">↗</span></button><a class="admin-outline" href="/?cms-preview=1" target="_blank" rel="noopener">Preview Home ↗</a><a class="admin-outline" href="/cupping-therapy?cms-preview=1" target="_blank" rel="noopener">Preview Treatments ↗</a><a class="admin-outline" href="/more-information?cms-preview=1" target="_blank" rel="noopener">Preview Information ↗</a><a class="admin-outline" href="/products?cms-preview=1" target="_blank" rel="noopener">Preview Shop ↗</a><button class="admin-outline" type="button" data-content-publish ${stale ? 'disabled' : ''}>Publish draft</button></div>
     <p class="content-editor-unsaved" role="status" hidden>Unsaved edits are on this page. Save draft before previewing or publishing.</p></form></section>
-    <aside class="content-editor-side"><section class="admin-panel content-media-panel"><div class="admin-panel-heading"><span class="admin-kicker">IMAGE LIBRARY</span><h2>Images for your pages</h2><p>Upload a JPG, PNG or WebP. Casa converts it to a still WebP and removes camera metadata before saving it. Add a useful image description.</p></div><form class="content-media-upload"><label>Choose image<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><label>Image description<input name="alt" maxlength="160" required placeholder="What the image shows"></label><button class="admin-outline" type="submit">Upload image</button><p class="content-media-feedback" role="status" aria-live="polite"></p></form><label class="content-media-search">Find saved image<input type="search" placeholder="Search name or description" aria-label="Search saved images"></label><div class="content-media-list" aria-label="Uploaded images">${media.map(image => `<article class="content-media-item"><img src="${escapeHtml(image.url)}" alt=""><span><strong>${escapeHtml(image.name)}</strong><small>${escapeHtml(image.alt)}</small></span></article>`).join('') || '<p>No uploaded images yet. The built-in choices remain available.</p>'}</div><p class="content-editor-meta">${media.length} saved image${media.length === 1 ? '' : 's'}. Uploaded images remain available for earlier content versions.</p></section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">LIVE VERSION ${published.versionId}</span><h2>What is published</h2></div><p>The live site uses version ${published.versionId}. Your draft does not change it until you publish.</p><p class="content-editor-meta">Draft updated ${escapeHtml(dateLabel(draft.updatedAt))}</p><button class="admin-outline" type="button" data-content-reset>Discard draft and reload live words</button></section>
+    <aside class="content-editor-side"><section class="admin-panel content-media-panel"><div class="admin-panel-heading"><span class="admin-kicker">IMAGE LIBRARY</span><h2>Images for your pages</h2><p>Upload a JPG, PNG or WebP. Casa converts it to a still WebP and removes camera metadata before saving it. Add a useful image description.</p></div><form class="content-media-upload"><label>Choose image<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><label>Image description<input name="alt" maxlength="160" required placeholder="What the image shows"></label><button class="admin-outline" type="submit">Upload image</button><p class="content-media-feedback" role="status" aria-live="polite"></p></form><label class="content-media-search">Find saved image<input type="search" placeholder="Search name or description" aria-label="Search saved images"></label><div class="content-media-list" aria-label="Uploaded images">${media.map(image => `<article class="content-media-item"><img src="${escapeHtml(image.url)}" alt=""><span><strong>${escapeHtml(image.name)}</strong><small>${escapeHtml(image.alt)}</small></span></article>`).join('') || '<p>No uploaded images yet. The built-in choices remain available.</p>'}</div><p class="content-media-empty" role="status" hidden>No saved images match this search. Clear it to see the library.</p><p class="content-editor-meta">${media.length} saved image${media.length === 1 ? '' : 's'}. Uploaded images remain available for earlier content versions.</p></section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">LIVE VERSION ${published.versionId}</span><h2>What is published</h2></div><p>The live site uses version ${published.versionId}. Your draft does not change it until you publish.</p><p class="content-editor-meta">Draft updated ${escapeHtml(dateLabel(draft.updatedAt))}</p><button class="admin-outline" type="button" data-content-reset>Discard draft and reload live words</button></section>
     <section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">VERSION HISTORY</span><h2>Restore an earlier version</h2></div><p>Restoring publishes a new version and replaces the current draft. Review before confirming.</p><ul class="content-version-list">${history.map(item => `<li><div><strong>Version ${item.id}</strong><small>${escapeHtml(item.reason.replaceAll('_', ' ').toLowerCase())} · ${escapeHtml(dateLabel(item.createdAt))} · ${escapeHtml(item.actor)}</small></div>${item.id !== published.versionId ? `<button class="admin-outline" type="button" data-content-rollback="${item.id}">Restore</button>` : '<span class="content-live-chip">LIVE</span>'}</li>`).join('')}</ul></section></aside></div>`;
 }
 
@@ -103,6 +103,16 @@ export async function mountContentEditor(root, api, shell, notice) {
   let media = (await api('/api/admin/media')).images;
   const render = () => {
     shell(markup(status, media));
+    const addDeleteControl = (item, image) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'content-media-delete';
+      button.dataset.mediaDelete = String(image.id);
+      button.setAttribute('aria-label', `Delete unused image ${image.name}`);
+      button.textContent = 'Delete';
+      item.append(button);
+    };
+    root.querySelectorAll('.content-media-item').forEach((item, index) => addDeleteControl(item, media[index]));
     const form = root.querySelector('.content-editor-form');
     const unsaved = root.querySelector('.content-editor-unsaved');
     const publish = root.querySelector('[data-content-publish]');
@@ -117,15 +127,49 @@ export async function mountContentEditor(root, api, shell, notice) {
       });
     }
     const upload = root.querySelector('.content-media-upload');
-    root.querySelector('.content-media-search input').addEventListener('input', event => {
-      const query = event.target.value.trim().toLocaleLowerCase();
+    const list = root.querySelector('.content-media-list');
+    const feedback = upload.querySelector('.content-media-feedback');
+    const mediaSearch = root.querySelector('.content-media-search input');
+    const filterMedia = () => {
+      const query = mediaSearch.value.trim().toLocaleLowerCase();
+      let visible = 0;
       root.querySelectorAll('.content-media-item').forEach(item => {
         item.hidden = !item.textContent.toLocaleLowerCase().includes(query);
+        if (!item.hidden) visible++;
       });
+      root.querySelector('.content-media-empty').hidden = !query || visible > 0;
+    };
+    mediaSearch.addEventListener('input', filterMedia);
+    list.addEventListener('click', async event => {
+      const button = event.target.closest('[data-media-delete]');
+      if (!button) return;
+      const image = media.find(item => item.id === Number(button.dataset.mediaDelete));
+      if (!image) { feedback.textContent = 'That image is no longer listed. Reload the editor.'; return; }
+      if (['home_intro_image', 'treatment_hero_image'].some(key => form.elements[key].value === image.url)) {
+        feedback.textContent = 'This image is selected in the editor. Choose another image before deleting it.';
+        return;
+      }
+      if (!window.confirm(`Permanently delete unused image “${image.name}”?`)) return;
+      button.disabled = true;
+      feedback.textContent = 'Checking and deleting image…';
+      try {
+        await api(`/api/admin/media/${image.id}`, { method: 'DELETE' });
+        media = media.filter(item => item.id !== image.id);
+        button.closest('.content-media-item').remove();
+        for (const key of ['home_intro_image', 'treatment_hero_image']) {
+          [...form.elements[key].options].find(option => option.value === image.url)?.remove();
+        }
+        if (!media.length) list.innerHTML = '<p>No uploaded images yet. The built-in choices remain available.</p>';
+        root.querySelector('.content-media-panel > .content-editor-meta').textContent = `${media.length} saved image${media.length === 1 ? '' : 's'}. Uploaded images remain available for earlier content versions.`;
+        filterMedia();
+        feedback.textContent = 'Unused image deleted. Space is available for another upload.';
+      } catch (error) {
+        button.disabled = false;
+        feedback.textContent = error.message || 'The image could not be deleted.';
+      }
     });
     upload.addEventListener('submit', async event => {
       event.preventDefault();
-      const feedback = upload.querySelector('.content-media-feedback');
       const button = upload.querySelector('button[type=submit]');
       const file = upload.elements.image.files?.[0];
       button.disabled = true;
@@ -139,12 +183,13 @@ export async function mountContentEditor(root, api, shell, notice) {
           option.value = saved.url; option.textContent = `Uploaded: ${saved.name}`; option.dataset.alt = saved.alt;
           form.elements[key].append(option);
         }
-        const list = root.querySelector('.content-media-list');
         if (list.querySelector('p')) list.innerHTML = '';
         const item = document.createElement('article');
         item.className = 'content-media-item';
         item.innerHTML = `<img src="${escapeHtml(saved.url)}" alt=""><span><strong>${escapeHtml(saved.name)}</strong><small>${escapeHtml(saved.alt)}</small></span>`;
+        addDeleteControl(item, saved);
         list.prepend(item);
+        filterMedia();
         root.querySelector('.content-media-panel > .content-editor-meta').textContent = `${media.length} saved images. Uploaded images remain available for earlier content versions.`;
         upload.reset();
         feedback.textContent = 'Image saved. Choose it in a page image field, then save your draft.';

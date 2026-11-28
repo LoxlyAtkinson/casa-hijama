@@ -4,11 +4,11 @@ import { settings } from './db.mjs';
 import { rescheduleBooking, updateServiceSchedule } from './booking-admin.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
 import { clock, isClosedDate, localToday, validateDate, windowsFor } from './public-api.mjs';
-import { enqueueConfirmationNotices, invalidateStateBoundNotices, notificationReadiness, notificationStatus, reissueNotification, sendControlledTestEmail } from './notifications.mjs';
+import { enqueueConfirmationNotices, invalidateStateBoundNotices, notificationReadiness, notificationStatus, reissueNotification, sendControlledTestEmail, verifyInboxReceipt } from './notifications.mjs';
 import { handleContentCms, recordImmediateContentSettings } from './content-cms.mjs';
 import { listAdminAudit, recordAdminAudit, sendBusinessExport } from './operations.mjs';
 import { validateOrderTransition } from './order-lifecycle.mjs';
-import { listMedia, readMediaUploadBody, saveMedia } from './media-cms.mjs';
+import { deleteUnusedMedia, listMedia, readMediaUploadBody, saveMedia } from './media-cms.mjs';
 
 const cookieName = 'casa_admin_session';
 const oneDay = 24 * 60 * 60;
@@ -244,6 +244,11 @@ export async function handleAdmin(db, request, response, path, input) {
     const image = await readMediaUploadBody(request);
     return json(response, 201, { data: await saveMedia(db, image, { id: auth.id, email: auth.email }) });
   }
+  const mediaDelete = /^\/api\/admin\/media\/([1-9]\d*)$/.exec(path);
+  if (mediaDelete && method === 'DELETE') {
+    const id = integer(mediaDelete[1], 'Image', 1, Number.MAX_SAFE_INTEGER);
+    return json(response, 200, { data: await deleteUnusedMedia(db, id, { id: auth.id, email: auth.email }) });
+  }
   if (await handleContentCms(db, request, response, path, input, auth)) return;
   if (path === '/api/admin/audit' && method === 'GET') {
     if (auth.role !== 'SUPER_ADMIN') throw denied();
@@ -417,6 +422,13 @@ export async function handleAdmin(db, request, response, path, input) {
   if (path === '/api/admin/notifications/test-send' && method === 'POST') {
     if (auth.role !== 'SUPER_ADMIN') throw denied();
     return json(response, 201, { data: await sendControlledTestEmail(db, input, auth.id) });
+  }
+  const receiptMatch = /^\/api\/admin\/notifications\/test-sends\/(\d+)\/verify$/.exec(path);
+  if (receiptMatch && method === 'POST') {
+    if (auth.role !== 'SUPER_ADMIN') throw denied();
+    rateLimit(request, 'admin-inbox-receipt', 12, 15 * 60 * 1000);
+    const id = integer(receiptMatch[1], 'Test email', 1, Number.MAX_SAFE_INTEGER);
+    return json(response, 200, { data: await verifyInboxReceipt(db, id, input, { id: auth.id, email: auth.email }) });
   }
   const reissueMatch = /^\/api\/admin\/notifications\/(\d+)\/reissue$/.exec(path);
   if (reissueMatch && method === 'POST') {

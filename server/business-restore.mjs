@@ -75,8 +75,10 @@ function safeNotification(row) {
 }
 
 function safeTestSend(row) {
-  if (row.status !== 'CLAIMED') return row;
-  return { ...row, status: 'UNKNOWN', last_error_code: 'RESTORED_NEEDS_REVIEW' };
+  return { ...row,
+    status: row.status === 'CLAIMED' ? 'UNKNOWN' : row.status,
+    last_error_code: row.status === 'CLAIMED' ? 'RESTORED_NEEDS_REVIEW' : row.last_error_code,
+    receipt_code_hash: null, receipt_expires_at: null, receipt_verified_at: null, receipt_attempts: 0 };
 }
 
 function safeSetting(row) {

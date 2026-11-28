@@ -203,6 +203,10 @@ export const statements = [
     status ENUM('CLAIMED','ACCEPTED','FAILED','UNKNOWN') NOT NULL DEFAULT 'CLAIMED',
     gateway_message_id VARCHAR(180) NULL,
     last_error_code VARCHAR(80) NULL,
+    receipt_code_hash CHAR(64) NULL,
+    receipt_expires_at DATETIME NULL,
+    receipt_verified_at DATETIME NULL,
+    receipt_attempts TINYINT NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (admin_id) REFERENCES admin_users(id)
