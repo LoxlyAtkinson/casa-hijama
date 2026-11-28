@@ -1,0 +1,50 @@
+[
+  {
+    "route": "/super-admin",
+    "state": "order-requested",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:37:02.050Z",
+    "action": "Open Orders after request",
+    "expected": "order-requested",
+    "actual": "Reference CHO-000001; PAID disabled",
+    "result": "PASS",
+    "screenshot": "order-requested-1280.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "payment-evidence-open",
+    "viewport": {
+      "width": 390,
+      "height": 800
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:37:04.025Z",
+    "action": "Choose Paid",
+    "expected": "payment-evidence-open",
+    "actual": "Method, amount and reference inputs visible; staff-only warning present",
+    "result": "PASS",
+    "screenshot": "payment-evidence-open-390.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "payment-recorded",
+    "viewport": {
+      "width": 390,
+      "height": 800
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:37:05.089Z",
+    "action": "Save manual payment",
+    "expected": "payment-recorded",
+    "actual": "PAID staff-managed warning and payment method, amount and reference visible",
+    "result": "PASS",
+    "screenshot": "payment-recorded-390.png"
+  }
+]

@@ -55,6 +55,9 @@ try {
   try { await page.locator('form[data-admin-form=order]').first().waitFor({ timeout: 10000 }); }
   catch (error) { throw new Error(`Orders view did not render: ${(await page.locator('#admin-root').innerText()).slice(0, 900)}`, { cause: error }); }
   const orderForm = page.locator('form[data-admin-form=order]').first();
+  if (await orderForm.locator('select[name=status] option[value=PAID]').count() === 0) {
+    throw new Error(`Paid status option missing from order form: ${(await orderForm.innerHTML()).slice(0, 900)}`);
+  }
   assert.equal(await orderForm.locator('select[name=status] option[value=PAID]').evaluate(option => option.disabled), true);
   const evidenceDir = resolve('.experience/casa-commerce-cms/evidence');
   await mkdir(evidenceDir, { recursive: true });

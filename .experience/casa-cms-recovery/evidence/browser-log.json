@@ -1,0 +1,82 @@
+[
+  {
+    "route": "/super-admin",
+    "state": "former-admin-denied",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:43:28.146Z",
+    "action": "Sign in with exported former owner password",
+    "expected": "former-admin-denied",
+    "actual": "Access denied; workspace not rendered",
+    "result": "PASS",
+    "screenshot": "recovery-former-admin-denied.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "first-login-password-change",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:43:28.703Z",
+    "action": "Sign in as recovery Super Admin",
+    "expected": "first-login-password-change",
+    "actual": "Password change required before workspace access",
+    "result": "PASS",
+    "screenshot": "recovery-first-login.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "booking-off-dashboard",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:43:32.667Z",
+    "action": "Change password and sign in again",
+    "expected": "booking-off-dashboard",
+    "actual": "Recovered overview shows Live booking is off",
+    "result": "PASS",
+    "screenshot": "recovery-dashboard.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "recovered-appointment",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:43:33.552Z",
+    "action": "Open Appointments",
+    "expected": "recovered-appointment",
+    "actual": "Guest and Recovery Cupping are visible",
+    "result": "PASS",
+    "screenshot": "recovery-appointments.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "recovered-product",
+    "viewport": {
+      "width": 1440,
+      "height": 900
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:43:34.340Z",
+    "action": "Open Products",
+    "expected": "recovered-product",
+    "actual": "Recovery Balm is visible",
+    "result": "PASS",
+    "screenshot": "recovery-products.png"
+  }
+]

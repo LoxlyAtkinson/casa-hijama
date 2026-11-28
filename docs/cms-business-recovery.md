@@ -19,3 +19,5 @@ The operator should review the JSON success summary, compare row counts to the e
 ## Automated proof
 
 `server/tests/business-restore.mjs` creates two uniquely named local databases, exports from one, restores into the other, verifies booking relationships, password reset behavior and mail hold, rejects a remote host and repeat import, then opens the restored app in a local headless browser. The browser verifies that the former admin cannot enter, the recovery Super Admin must change the temporary password, the dashboard shows live booking off, and a recovered appointment and product appear. The test removes both databases. It requires `TEST_DB_PASSWORD` for the isolated local MySQL test container and writes no export fixture to the repository. Browser screenshots with fictional test data are under `.experience/casa-cms-recovery/evidence/`.
+
+The local browser run writes `browser-log.json` beside its screenshots with route, state, viewport, timestamp, source revision and build hash. It does not prove a complete hosting or media recovery.

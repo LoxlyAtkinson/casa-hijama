@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import mysql from 'mysql2/promise';
 import { chromium } from 'playwright';
@@ -135,6 +135,14 @@ try {
   page.setDefaultTimeout(10000);
   const evidence = fileURLToPath(new URL('../../.experience/casa-cms-recovery/evidence/', import.meta.url));
   await mkdir(evidence, { recursive: true });
+  const sourceRevision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: fileURLToPath(new URL('../..', import.meta.url)), encoding: 'utf8' }).trim();
+  const buildSha256 = createHash('sha256').update(await readFile(new URL('../../dist/index.html', import.meta.url))).digest('hex');
+  const observations = [];
+  const capture = async (filename, state, action, actual) => {
+    await page.screenshot({ path: join(evidence, filename), fullPage: true });
+    observations.push({ route: '/super-admin', state, viewport: { width: 1440, height: 900 }, sourceRevision,
+      buildSha256, timestamp: new Date().toISOString(), action, expected: state, actual, result: 'PASS', screenshot: filename });
+  };
   await page.goto(`${base}/super-admin`, { waitUntil: 'domcontentloaded' });
   const login = page.locator('form[data-admin-form="login"]');
   await login.waitFor();
@@ -143,6 +151,7 @@ try {
   await login.locator('button[type="submit"]').click();
   await assert.doesNotReject(() => page.locator('.admin-login-error').getByText(/incorrect/i).waitFor());
   assert.equal(await page.locator('.admin-shell').count(), 0, 'former owner must not enter the restored workspace');
+  await capture('recovery-former-admin-denied.png', 'former-admin-denied', 'Sign in with exported former owner password', 'Access denied; workspace not rendered');
   await login.locator('input[name="email"]').fill(recoveryEmail);
   await login.locator('input[name="password"]').fill(recoveryPassword);
   await login.locator('button[type="submit"]').click();
@@ -150,7 +159,7 @@ try {
   await change.waitFor();
   await page.getByRole('heading', { name: /make this account yours/i }).waitFor();
   assert.equal(await page.locator('.admin-shell').count(), 0, 'workspace stays locked before password change');
-  await page.screenshot({ path: join(evidence, 'recovery-first-login.png'), fullPage: true });
+  await capture('recovery-first-login.png', 'first-login-password-change', 'Sign in as recovery Super Admin', 'Password change required before workspace access');
   await change.locator('input[name="currentPassword"]').fill(recoveryPassword);
   await change.locator('input[name="newPassword"]').fill(changedPassword);
   await change.locator('input[name="confirmPassword"]').fill(changedPassword);
@@ -160,14 +169,15 @@ try {
   await login.locator('input[name="password"]').fill(changedPassword);
   await login.locator('button[type="submit"]').click();
   await page.getByRole('heading', { name: 'Live booking is off.' }).waitFor();
-  await page.screenshot({ path: join(evidence, 'recovery-dashboard.png'), fullPage: true });
+  await capture('recovery-dashboard.png', 'booking-off-dashboard', 'Change password and sign in again', 'Recovered overview shows Live booking is off');
   await page.locator('button[data-admin-view="bookings"]').first().click();
   await page.getByText('Guest', { exact: true }).first().waitFor();
   await page.getByText('Recovery Cupping').first().waitFor();
-  await page.screenshot({ path: join(evidence, 'recovery-appointments.png'), fullPage: true });
+  await capture('recovery-appointments.png', 'recovered-appointment', 'Open Appointments', 'Guest and Recovery Cupping are visible');
   await page.locator('button[data-admin-view="products"]').first().click();
   await page.getByText('Recovery Balm').first().waitFor();
-  await page.screenshot({ path: join(evidence, 'recovery-products.png'), fullPage: true });
+  await capture('recovery-products.png', 'recovered-product', 'Open Products', 'Recovery Balm is visible');
+  await writeFile(join(evidence, 'browser-log.json'), JSON.stringify(observations, null, 2));
   console.log('Business recovery: local guards, relational import, rollback, first-login password change, former-admin denial, booking off, and recovered booking/product browser checks passed.');
 } finally {
   if (browser) await browser.close();
