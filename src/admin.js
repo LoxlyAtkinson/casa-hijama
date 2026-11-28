@@ -1,4 +1,6 @@
 import './admin.css';
+import { mountContentEditor } from './content-editor.js';
+import { mountOperations, operationsPage } from './admin-operations.js';
 
 const sections = [
   ['dashboard', 'Overview', '◫'],
@@ -9,8 +11,10 @@ const sections = [
   ['notifications', 'Notifications', '✉'],
   ['products', 'Products', '▦'],
   ['availability', 'Booking setup', '◌'],
+  ['content', 'Website content', '▤'],
   ['settings', 'Site settings', '⚙'],
   ['accounts', 'Team accounts', '♙'],
+  ['operations', 'Records & activity', '≡'],
   ['security', 'My password', '◇'],
 ];
 
@@ -31,7 +35,7 @@ export function initAdmin() {
   if (!root) return;
   const portalRole = location.pathname.replace(/\/$/, '') === '/super-admin' ? 'SUPER_ADMIN' : 'STAFF';
   const superPortal = portalRole === 'SUPER_ADMIN';
-  const visibleSections = sections.filter(([id]) => id !== 'accounts' || superPortal);
+  const visibleSections = sections.filter(([id]) => !['accounts', 'operations'].includes(id) || superPortal);
   const state = { admin: null, csrfToken: '', view: 'dashboard', payload: {}, selectedProductId: null, rescheduledBookingId: null, closedDatesDraft: [], bootstrapAvailable: false, notice: '', noticeType: 'success' };
 
   async function api(path, options = {}) {
@@ -174,7 +178,7 @@ export function initAdmin() {
       const utcDue = /(?:Z|[+-]\d\d:\d\d)$/.test(due) ? due : `${due.replace(' ', 'T')}Z`;
       return Date.now() - new Date(utcDue).getTime() > 5 * 60 * 1000;
     }).length;
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">BOOKING EMAILS</span><h1>Notifications.</h1><p>See whether appointment emails were handed to the gateway and review failures before they are reissued.</p></div><button type="button" class="admin-outline" data-admin-view="availability">Booking setup ↗</button></section><section class="admin-worker-state ${health.ready ? 'is-ready' : 'is-warning'}"><div><span class="admin-kicker">EMAIL WORKER</span><h2>${health.ready ? 'Running' : 'Action needed'}</h2><p>${escapeHtml(health.reason)}</p><p>Last run: ${notificationTime(data.lastRunAt)}${data.oldestDueAgeSeconds != null ? ` · Oldest due job: ${Math.max(0, Math.round(Number(data.oldestDueAgeSeconds) / 60))} minutes` : ''}</p></div><span class="admin-status ${health.ready ? 'admin-status--confirmed' : 'admin-status--cancelled'}">${data.enabled ? 'ENABLED' : 'OFF'}</span></section><div class="admin-notification-summary"><strong>${attention.length}</strong><span>Failed or uncertain jobs in the latest ${jobs.length} shown</span></div><div class="admin-record-list">${jobs.length ? jobs.map(job => `<article class="admin-record admin-notification-record"><div class="admin-record-top"><div><span class="admin-reference">EMAIL JOB ${Number(job.id)} · ${escapeHtml(job.event || '')}</span><h2>${escapeHtml(job.recipientRole === 'STAFF' ? 'Casa team' : 'Visitor')} ${escapeHtml(job.event === 'REQUEST' ? 'request notice' : job.event === 'CONFIRM' ? 'confirmation' : 'reminder')}</h2><p>${escapeHtml(job.recipientEmail || '')} · Due ${notificationTime(job.dueAt)}</p></div><span class="admin-status admin-status--${escapeHtml(String(job.status || '').toLowerCase())}">${escapeHtml(job.status === 'ACCEPTED' ? 'GATEWAY ACCEPTED' : job.status || 'UNKNOWN')}</span></div><div class="admin-notification-meta"><span>Attempts: ${Number(job.attempts) || 0}</span>${job.lastErrorCode ? `<span>Issue: ${escapeHtml(job.lastErrorCode)}</span>` : ''}${job.gatewayMessageId ? `<span>Gateway ID: ${escapeHtml(job.gatewayMessageId)}</span>` : ''}</div><button type="button" class="admin-soft-link admin-booking-detail-trigger" data-admin-action="view-notification-booking" data-id="${Number(job.bookingId)}">View linked appointment ↗</button><div class="admin-notification-booking-detail" role="status"></div>${job.status === 'FAILED' || job.status === 'UNKNOWN' ? `<form class="admin-notification-reissue" data-admin-form="notification-reissue" data-id="${Number(job.id)}" data-status="${escapeHtml(job.status)}">${job.status === 'UNKNOWN' ? '<label><input type="checkbox" name="acknowledgeDuplicateRisk" required> This email may already have been accepted. I understand reissuing it may send a duplicate.</label>' : '<p>A definite failure can be reissued after reviewing the linked appointment.</p>'}<button type="submit" class="admin-outline">Reissue email</button><p class="admin-section-feedback" role="alert" hidden></p></form>` : ''}</article>`).join('') : empty('No booking emails yet.', 'Notification jobs will appear here after online appointment requests are saved.')}</div>`);
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">CASA EMAILS</span><h1>Notifications.</h1><p>See whether appointment and booking-enquiry emails were handed to the gateway and review failures before they are reissued.</p></div><button type="button" class="admin-outline" data-admin-view="availability">Booking setup ↗</button></section><section class="admin-worker-state ${health.ready ? 'is-ready' : 'is-warning'}"><div><span class="admin-kicker">EMAIL WORKER</span><h2>${health.ready ? 'Running' : 'Action needed'}</h2><p>${escapeHtml(health.reason)}</p><p>Last run: ${notificationTime(data.lastRunAt)}${data.oldestDueAgeSeconds != null ? ` · Oldest due job: ${Math.max(0, Math.round(Number(data.oldestDueAgeSeconds) / 60))} minutes` : ''}</p></div><span class="admin-status ${health.ready ? 'admin-status--confirmed' : 'admin-status--cancelled'}">${data.enabled ? 'ENABLED' : 'OFF'}</span></section><div class="admin-notification-summary"><strong>${attention.length}</strong><span>Failed or uncertain jobs in the latest ${jobs.length} shown</span></div><div class="admin-record-list">${jobs.length ? jobs.map(job => `<article class="admin-record admin-notification-record"><div class="admin-record-top"><div><span class="admin-reference">EMAIL JOB ${Number(job.id)} · ${escapeHtml(job.event || '')}</span><h2>${escapeHtml(job.recipientRole === 'STAFF' ? 'Casa team' : 'Visitor')} ${escapeHtml(job.event === 'REQUEST' ? 'request notice' : job.event === 'CONFIRM' ? 'confirmation' : job.event === 'ENQUIRY' ? 'booking enquiry notice' : 'reminder')}</h2><p>${escapeHtml(job.recipientEmail || '')} · Due ${notificationTime(job.dueAt)}</p></div><span class="admin-status admin-status--${escapeHtml(String(job.status || '').toLowerCase())}">${escapeHtml(job.status === 'ACCEPTED' ? 'GATEWAY ACCEPTED' : job.status || 'UNKNOWN')}</span></div><div class="admin-notification-meta"><span>Attempts: ${Number(job.attempts) || 0}</span>${job.lastErrorCode ? `<span>Issue: ${escapeHtml(job.lastErrorCode)}</span>` : ''}${job.gatewayMessageId ? `<span>Gateway ID: ${escapeHtml(job.gatewayMessageId)}</span>` : ''}</div>${job.event === 'ENQUIRY' ? '<button type="button" class="admin-soft-link" data-admin-view="enquiries">View enquiries ↗</button>' : `<button type="button" class="admin-soft-link admin-booking-detail-trigger" data-admin-action="view-notification-booking" data-id="${Number(job.bookingId)}">View linked appointment ↗</button>`}<div class="admin-notification-booking-detail" role="status"></div>${job.status === 'FAILED' || job.status === 'UNKNOWN' ? `<form class="admin-notification-reissue" data-admin-form="notification-reissue" data-id="${Number(job.id)}" data-status="${escapeHtml(job.status)}">${job.status === 'UNKNOWN' ? '<label><input type="checkbox" name="acknowledgeDuplicateRisk" required> This email may already have been accepted. I understand reissuing it may send a duplicate.</label>' : '<p>A definite failure can be reissued after reviewing the linked appointment.</p>'}<button type="submit" class="admin-outline">Reissue email</button><p class="admin-section-feedback" role="alert" hidden></p></form>` : ''}</article>`).join('') : empty('No booking emails yet.', 'Notification jobs will appear here after online appointment requests are saved.')}</div>`);
     root.querySelector('.admin-notification-summary')?.insertAdjacentHTML('beforeend', `<strong>${lateShown}</strong><span>Late due jobs in the latest ${jobs.length} shown</span>`);
     if (superPortal) {
       const testSends = Array.isArray(data.testSends) ? data.testSends : [];
@@ -357,7 +361,7 @@ export function initAdmin() {
 
   async function load(view) {
     if (state.admin?.mustChangePassword) { renderRequiredPasswordChange(); return; }
-    if (view === 'accounts' && !superPortal) return;
+    if (['accounts', 'operations'].includes(view) && !superPortal) return;
     state.view = view;
     state.notice = '';
     shell(`<div class="admin-loading" role="status"><span class="admin-loading-mark" aria-hidden="true">CH</span><p>Loading ${escapeHtml(sections.find(([id]) => id === view)?.[1].toLowerCase() || 'workspace')}…</p></div>`);
@@ -382,7 +386,9 @@ export function initAdmin() {
         const [services, therapists, settings, notifications] = await Promise.all([api('/api/admin/services'), api('/api/admin/therapists'), api('/api/admin/settings'), api('/api/admin/notifications').catch(error => ({ enabled: false, loadError: error.message, jobs: [] }))]);
         renderAvailability(services.services || [], therapists.therapists || [], settings.settings || {}, notifications);
       } else if (view === 'settings') renderSettings((await api('/api/admin/settings')).settings || {});
+      else if (view === 'content') await mountContentEditor(root, api, shell, notice);
       else if (view === 'accounts') renderAccounts((await api('/api/admin/users')).users || []);
+      else if (view === 'operations') { shell(operationsPage()); mountOperations(root, state.csrfToken); }
       else if (view === 'security') renderSecurity();
     } catch (error) {
       if (error.status === 401) { state.admin = null; await showLogin('Your session ended. Please sign in again.'); }

@@ -47,14 +47,17 @@
       "id": "CMS-08",
       "phase": "Operations",
       "task": "Complete access audit, dashboard, backup, migrations and recovery exercise",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "owner": "Codex",
       "skill": "build-custom-cms; defense-in-depth; database-verification",
       "dependencies": [
         "CMS-02"
       ],
-      "evidence": [],
-      "receipt": "",
+      "evidence": [
+        "evidence-ledger.md#E15",
+        ".experience/casa-cms-operations/evidence/browser-log.json"
+      ],
+      "receipt": "Activity log and private business export integrated; isolated DB/browser and role denial pass. Restore-ready backup, full action coverage, and final independent acceptance remain open.",
       "critic": "",
       "blocker": "",
       "next_action": "Audit existing operational controls and implement missing recovery paths.",
@@ -95,10 +98,10 @@
         "CMS-02"
       ],
       "evidence": [
-        "evidence-ledger.md#E9",
-        "reviews/2026-11-28-incremental-source-review.md"
+        "evidence-ledger.md#E13",
+        "server/tests/notifications.mjs"
       ],
-      "receipt": "Manual booking enquiries persist in CMS, but staff email for preferred-time enquiries is not enqueued. Existing live-booking outbox has no verified inbox receipt. See incremental review.",
+      "receipt": "Preferred-time booking enquiries now enqueue one durable staff notice atomically; isolated fake-gateway/idempotency/reissue passes. Actual Casa inbox and customer confirmation/reminders acceptance remain open.",
       "critic": "",
       "blocker": "",
       "next_action": "Audit privacy, notification worker and external delivery; test only with authorized recipients.",
@@ -139,10 +142,10 @@
         "CMS-02"
       ],
       "evidence": [
-        "evidence-ledger.md#E11",
-        "server/tests/admin-roles.mjs"
+        "evidence-ledger.md#E14",
+        ".experience/casa-content-cms/evidence/browser-log.json"
       ],
-      "receipt": "CMS public contact email persists to DB and public API; footer/booking links updated in source. Preview/publish/rollback and browser proof owed.",
+      "receipt": "Versioned text draft, private Home/Shop previews, publish and rollback integrated; isolated DB/browser pass. Broader page/media controls and final independent acceptance remain open.",
       "critic": "",
       "blocker": "",
       "next_action": "Audit editable content and add missing public-connected controls with versioning.",

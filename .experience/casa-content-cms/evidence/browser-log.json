@@ -1,0 +1,142 @@
+[
+  {
+    "route": "/products?cms-preview=1",
+    "state": "draft-shop-banner",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T17:25:30.030Z",
+    "action": "Open Shop draft preview",
+    "expected": "Private banner identifies draft state",
+    "actual": "PRIVATE DRAFT PREVIEW · Revision 2. Visitors still see the published version.",
+    "result": "PASS",
+    "screenshot": "draft-shop-desktop.png"
+  },
+  {
+    "route": "/products?cms-preview=1",
+    "state": "draft-shop-intro",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T17:25:30.241Z",
+    "action": "Scroll to Shop introduction",
+    "expected": "Saved draft introduction appears",
+    "actual": "A private collection preview.",
+    "result": "PASS",
+    "screenshot": "draft-shop-intro-desktop.png"
+  },
+  {
+    "route": "/?cms-preview=1",
+    "state": "draft-preview",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T17:25:31.032Z",
+    "action": "Save draft and open private preview",
+    "expected": "Draft headline appears only in signed-in preview",
+    "actual": "A private Casa preview.",
+    "result": "PASS",
+    "screenshot": "draft-desktop.png"
+  },
+  {
+    "route": "/products",
+    "state": "published-shop-intro",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T17:25:32.171Z",
+    "action": "Publish saved draft",
+    "expected": "Live Shop introduction changes",
+    "actual": "A private collection preview.",
+    "result": "PASS",
+    "screenshot": "published-shop-intro-desktop.png"
+  },
+  {
+    "route": "/",
+    "state": "published",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T17:25:32.964Z",
+    "action": "Publish saved draft",
+    "expected": "Live headline changes to saved draft",
+    "actual": "A private Casa preview.",
+    "result": "PASS",
+    "screenshot": "published-desktop.png"
+  },
+  {
+    "route": "/products",
+    "state": "rolled-back-shop-intro",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T17:25:33.995Z",
+    "action": "Restore initial version",
+    "expected": "Live Shop introduction returns to published original",
+    "actual": "Explore the collection, then ask our team about availability via WhatsApp.",
+    "result": "PASS",
+    "screenshot": "rolled-back-shop-intro-desktop.png"
+  },
+  {
+    "route": "/",
+    "state": "rolled-back",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T17:25:34.798Z",
+    "action": "Restore initial version",
+    "expected": "Live headline returns to original",
+    "actual": "Feel at home.",
+    "result": "PASS",
+    "screenshot": "rolled-back-desktop.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "content-editor-mobile",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T17:25:35.508Z",
+    "action": "Open content editor on narrow viewport",
+    "expected": "Fields and actions fit width",
+    "actual": "Visible without horizontal overflow",
+    "result": "PASS",
+    "screenshot": "editor-mobile.png"
+  },
+  {
+    "route": "/?cms-preview=1",
+    "state": "unsigned-preview-fallback",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T17:25:37.730Z",
+    "action": "Open draft preview without CMS sign-in",
+    "expected": "Only published copy and unavailable banner appear",
+    "actual": "Draft preview is unavailable. This is the published website; sign in to the CMS to review your draft.",
+    "result": "PASS",
+    "screenshot": "unsigned-preview-mobile.png"
+  },
+  {
+    "route": "/admin",
+    "state": "staff-content-editor",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T17:25:39.715Z",
+    "action": "Staff signs in and opens Website content",
+    "expected": "Content editor opens without team-account controls",
+    "actual": "Editor visible; team accounts hidden",
+    "result": "PASS",
+    "screenshot": "staff-editor-desktop.png"
+  }
+]

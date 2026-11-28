@@ -83,7 +83,7 @@ try {
   await call('/api/admin/change-password', 'POST', { currentPassword: 'wrong', newPassword: 'NewClientSecret123!' }, 401, resetSession);
   await call('/api/admin/change-password', 'POST', { currentPassword: 'ResetSecret123!', newPassword: 'NewClientSecret123!' }, 200, resetSession);
   await call('/api/admin/me', 'GET', undefined, 401, resetSession);
-  await login(staffEmail, 'NewClientSecret123!', 'STAFF');
+  const activeStaffSession = await login(staffEmail, 'NewClientSecret123!', 'STAFF');
   const enquiry = (await call('/api/enquiries', 'POST', { requestId: randomUUID(), name: 'Lead Tester', email: 'lead@example.test', category: 'products', consent: true }, 201)).data;
   assert((await call('/api/admin/enquiries', 'GET', undefined, 200, superSession)).data.enquiries.some(row => row.reference === enquiry.reference));
   await call(`/api/admin/enquiries/${enquiry.id}`, 'PATCH', { status: 'CONTACTED' }, 200, superSession);
@@ -97,6 +97,13 @@ try {
   assert.equal(replayedBooking.savedMessage, savedBookingMessage);
   assert.equal(replayedBooking.savedContact.email, 'booking@example.test');
   assert((await call('/api/admin/enquiries', 'GET', undefined, 200, superSession)).data.enquiries.some(row => row.id === bookingEnquiry.id && row.category === 'bookings'));
+  await call('/api/admin/audit', 'GET', undefined, 403, activeStaffSession);
+  const audit = (await call('/api/admin/audit', 'GET', undefined, 200, superSession)).data.events;
+  assert(audit.some(event => event.action === 'STAFF_CREATED' && event.subjectId === String(staffId)));
+  assert(audit.some(event => event.action === 'STAFF_PASSWORD_RESET' && event.subjectId === String(staffId)));
+  assert(audit.some(event => event.action === 'ENQUIRY_STATUS_CHANGED' && event.subjectId === String(enquiry.id)));
+  await call('/api/admin/export', 'POST', { confirmSensitive: true }, 403, activeStaffSession);
+  await call('/api/admin/export', 'POST', { confirmSensitive: false }, 400, superSession);
   console.log('Admin roles: separate login, CSRF, staff denial, reset/session revocation, own password and enquiries passed.');
 } finally {
   child.kill();

@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { version, statements } from './migrations/001-init.mjs';
+import { ensureContentCmsSchema } from './content-cms.mjs';
+import { ensureOperationsSchema } from './operations.mjs';
 
 const base = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const required = ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
@@ -55,7 +57,10 @@ async function initialize(db) {
     await migrateAdminRoles(connection);
     await migrateForcedPasswordChange(connection);
     await migrateBookingNotifications(connection);
+    await migrateEnquiryNotifications(connection);
     await bootstrapAdmin(connection);
+    await ensureContentCmsSchema(connection);
+    await ensureOperationsSchema(connection);
   } finally {
     try { await connection.query('SELECT RELEASE_LOCK(?)', ['casa_cms_schema']); } catch { /* Connection may have failed. */ }
     connection.release();
@@ -162,6 +167,22 @@ async function migrateBookingNotifications(connection) {
   const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings' AND COLUMN_NAME = 'notification_version'`);
   if (!columns.length) await connection.query('ALTER TABLE bookings ADD COLUMN notification_version INT NOT NULL DEFAULT 1');
+  await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
+async function migrateEnquiryNotifications(connection) {
+  const migration = '006-enquiry-notifications';
+  const [applied] = await connection.execute('SELECT version FROM schema_migrations WHERE version = ?', [migration]);
+  if (applied.length) return;
+  await connection.query('ALTER TABLE notification_outbox MODIFY booking_id BIGINT NULL');
+  const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notification_outbox' AND COLUMN_NAME = 'enquiry_id'`);
+  if (!columns.length) await connection.query('ALTER TABLE notification_outbox ADD COLUMN enquiry_id BIGINT NULL');
+  await connection.query("ALTER TABLE notification_outbox MODIFY event_type ENUM('REQUEST','CONFIRM','REMINDER','ENQUIRY') NOT NULL");
+  const [foreignKeys] = await connection.execute(`SELECT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notification_outbox' AND COLUMN_NAME = 'enquiry_id'
+      AND REFERENCED_TABLE_NAME = 'enquiries'`);
+  if (!foreignKeys.length) await connection.query('ALTER TABLE notification_outbox ADD CONSTRAINT fk_notification_enquiry FOREIGN KEY (enquiry_id) REFERENCES enquiries(id) ON DELETE CASCADE');
   await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
 }
 

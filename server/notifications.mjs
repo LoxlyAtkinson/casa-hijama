@@ -28,6 +28,15 @@ export async function enqueueRequestNotice(connection, row) {
     Date.now(), { ...snapshot(row), submittedAt: new Date().toISOString() });
 }
 
+export async function enqueueEnquiryNotice(connection, row) {
+  const due = utcSql(Date.now());
+  await connection.execute(`INSERT INTO notification_outbox
+    (booking_id,enquiry_id,logical_key,event_type,recipient_role,recipient_email,schedule_version,snapshot_json,due_at,next_attempt_at)
+    VALUES (NULL,?,?,?,?,?,?,?, ?,?) ON DUPLICATE KEY UPDATE id=id`,
+  [row.id, `enquiry:${row.id}:staff`, 'ENQUIRY', 'STAFF', staffAddress, 1,
+    JSON.stringify({ reference: row.reference, name: row.customer_name, category: row.category, submittedAt: new Date().toISOString() }), due, due]);
+}
+
 export async function invalidateStateBoundNotices(connection, bookingId) {
   await connection.execute(`UPDATE notification_outbox SET status='SKIPPED', last_error_code='SCHEDULE_CHANGED'
     WHERE booking_id=? AND event_type IN ('CONFIRM','REMINDER') AND status IN ('PENDING','FAILED','CLAIMED')`, [bookingId]);
@@ -48,8 +57,14 @@ export async function enqueueConfirmationNotices(connection, row) {
 
 function mailFor(job) {
   const content = JSON.parse(job.snapshot_json);
-  const when = `${content.date} at ${content.time} (Africa/Johannesburg)`;
   const cms = `https://casahijema.com/admin`; // Staff sign-in is required.
+  if (job.event_type === 'ENQUIRY') return {
+    to: [job.recipient_email],
+    subject: `Casa Hijama preferred-time enquiry ${content.reference}`,
+    text: `A preferred-time booking enquiry was sent to Casa Hijama.\nReference: ${content.reference}\nSubmitted: ${content.submittedAt}\nVisitor: ${content.name}\n\nNo appointment slot is held. Sign in at ${cms} to read the current enquiry and contact the visitor.`,
+    replyTo: staffAddress,
+  };
+  const when = `${content.date} at ${content.time} (Africa/Johannesburg)`;
   let subject;
   let text;
   if (job.event_type === 'REQUEST') {
@@ -97,13 +112,20 @@ async function sendClaimed(db, job) {
     locked = true;
     const [[currentJob]] = await connection.execute('SELECT * FROM notification_outbox WHERE id=?', [job.id]);
     if (!currentJob || currentJob.status !== 'CLAIMED' || currentJob.claim_token !== job.claim_token) return;
-    const [[booking]] = await connection.execute('SELECT status,notification_version,customer_email,booking_date,start_minute FROM bookings WHERE id=?', [job.booking_id]);
-    const start = booking ? instant(booking.booking_date, booking.start_minute) : 0;
-    if (!booking || (job.event_type !== 'REQUEST' && (
-      booking.status !== 'CONFIRMED' || Number(booking.notification_version) !== Number(job.schedule_version)
-      || (job.recipient_role === 'CUSTOMER' && booking.customer_email !== job.recipient_email)
-      || start <= Date.now()
-    ))) {
+    let obsolete = false;
+    if (job.event_type === 'ENQUIRY') {
+      const [[enquiry]] = await connection.execute('SELECT id FROM enquiries WHERE id=?', [job.enquiry_id]);
+      obsolete = !enquiry;
+    } else {
+      const [[booking]] = await connection.execute('SELECT status,notification_version,customer_email,booking_date,start_minute FROM bookings WHERE id=?', [job.booking_id]);
+      const start = booking ? instant(booking.booking_date, booking.start_minute) : 0;
+      obsolete = !booking || (job.event_type !== 'REQUEST' && (
+        booking.status !== 'CONFIRMED' || Number(booking.notification_version) !== Number(job.schedule_version)
+        || (job.recipient_role === 'CUSTOMER' && booking.customer_email !== job.recipient_email)
+        || start <= Date.now()
+      ));
+    }
+    if (obsolete) {
       await mark(connection, job.id, 'SKIPPED', 'OBSOLETE');
       return;
     }
@@ -198,7 +220,7 @@ export async function notificationReadiness(db) {
 }
 
 export async function notificationStatus(db) {
-  const [jobs] = await db.query(`SELECT id,booking_id,event_type,recipient_role,recipient_email,schedule_version,status,
+  const [jobs] = await db.query(`SELECT id,booking_id,enquiry_id,event_type,recipient_role,recipient_email,schedule_version,status,
     due_at,next_attempt_at,attempts,gateway_message_id,last_error_code,created_at,updated_at
     FROM notification_outbox ORDER BY id DESC LIMIT 200`);
   const [[health]] = await db.query(`SELECT w.last_run_at,w.last_error_code,
@@ -213,7 +235,7 @@ export async function notificationStatus(db) {
     late: Number(health?.oldest_due_age_seconds || 0) > 300,
     testSends: testSends.map(row => ({ id: row.id, recipientEmail: row.recipient_email, status: row.status,
       gatewayMessageId: row.gateway_message_id, lastErrorCode: row.last_error_code, createdAt: row.created_at, updatedAt: row.updated_at })),
-    jobs: jobs.map(row => ({ id: row.id, bookingId: row.booking_id, event: row.event_type, recipientRole: row.recipient_role,
+    jobs: jobs.map(row => ({ id: row.id, bookingId: row.booking_id, enquiryId: row.enquiry_id, event: row.event_type, recipientRole: row.recipient_role,
       recipientEmail: row.recipient_email, scheduleVersion: row.schedule_version, status: row.status,
       dueAt: row.due_at, nextAttemptAt: row.next_attempt_at, attempts: row.attempts,
       gatewayMessageId: row.gateway_message_id, lastErrorCode: row.last_error_code, createdAt: row.created_at, updatedAt: row.updated_at })) };
@@ -276,7 +298,7 @@ export async function reissueNotification(db, id, input, adminId) {
     const job = rows[0];
     if (!['FAILED','UNKNOWN'].includes(job.status)) throw new HttpError(409, 'INVALID_STATE', 'Only failed or uncertain email jobs can be reissued.');
     if (job.status === 'UNKNOWN' && input.acknowledgeDuplicateRisk !== true) throw bad('Acknowledge that an uncertain email may already have been accepted.');
-    if (job.event_type !== 'REQUEST') {
+    if (!['REQUEST','ENQUIRY'].includes(job.event_type)) {
       const [[booking]] = await connection.execute('SELECT status,notification_version,customer_email,booking_date,start_minute FROM bookings WHERE id=?', [job.booking_id]);
       if (!booking || booking.status !== 'CONFIRMED' || Number(booking.notification_version) !== Number(job.schedule_version)
         || (job.recipient_role === 'CUSTOMER' && booking.customer_email !== job.recipient_email)
@@ -286,8 +308,8 @@ export async function reissueNotification(db, id, input, adminId) {
     }
     if (job.status === 'FAILED') await connection.execute("UPDATE notification_outbox SET status='SKIPPED',last_error_code='MANUAL_REISSUE' WHERE id=?", [id]);
     const [created] = await connection.execute(`INSERT INTO notification_outbox
-      (booking_id,logical_key,event_type,recipient_role,recipient_email,schedule_version,snapshot_json,due_at,next_attempt_at)
-      VALUES (?,?,?,?,?,?,?,?,?)`, [job.booking_id, `${job.logical_key}:reissue:${unique}`, job.event_type,
+      (booking_id,enquiry_id,logical_key,event_type,recipient_role,recipient_email,schedule_version,snapshot_json,due_at,next_attempt_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`, [job.booking_id, job.enquiry_id, `${job.logical_key}:reissue:${unique}`, job.event_type,
       job.recipient_role, job.recipient_email, job.schedule_version, job.snapshot_json, utcSql(Date.now()), utcSql(Date.now())]);
     await connection.execute(`INSERT INTO notification_reissues
       (request_id,original_job_id,new_job_id,admin_id,acknowledged_duplicate_risk) VALUES (?,?,?,?,?)`,

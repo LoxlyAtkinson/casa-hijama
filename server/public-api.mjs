@@ -1,7 +1,7 @@
 import { bad, email, HttpError, integer, phone, requestId, string, whatsapp } from './api-utils.mjs';
 import { settings } from './db.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
-import { enqueueRequestNotice, notificationReadiness } from './notifications.mjs';
+import { enqueueEnquiryNotice, enqueueRequestNotice, notificationReadiness } from './notifications.mjs';
 
 const zone = 'Africa/Johannesburg';
 const displayMoney = cents => `R${(cents / 100).toLocaleString('en-ZA', { maximumFractionDigits: 2 })}`;
@@ -357,18 +357,27 @@ export async function createEnquiry(db, input) {
     const [existing] = await db.execute('SELECT id FROM enquiries WHERE request_id = ?', [uniqueRequest]);
     if (existing.length) return enquiryResponse(db, existing[0].id, phoneNumber);
   }
+  const connection = await db.getConnection();
+  let createdId;
   try {
-    const [created] = await db.execute(`INSERT INTO enquiries
+    await connection.beginTransaction();
+    const [created] = await connection.execute(`INSERT INTO enquiries
       (request_id, customer_name, customer_email, customer_phone, category, message)
       VALUES (?, ?, ?, ?, ?, ?)`, [uniqueRequest, name, contactEmail, contactPhone, category, message]);
     const reference = `CHE-${String(created.insertId).padStart(6, '0')}`;
-    await db.execute('UPDATE enquiries SET reference = ? WHERE id = ?', [reference, created.insertId]);
-    return enquiryResponse(db, created.insertId, phoneNumber);
+    await connection.execute('UPDATE enquiries SET reference = ? WHERE id = ?', [reference, created.insertId]);
+    if (category === 'bookings') await enqueueEnquiryNotice(connection, { id: created.insertId, reference, customer_name: name, category });
+    await connection.commit();
+    createdId = created.insertId;
   } catch (error) {
+    await connection.rollback();
     if (uniqueRequest && error.code === 'ER_DUP_ENTRY') {
       const [existing] = await db.execute('SELECT id FROM enquiries WHERE request_id = ?', [uniqueRequest]);
       if (existing.length) return enquiryResponse(db, existing[0].id, phoneNumber);
     }
     throw error;
+  } finally {
+    connection.release();
   }
+  return enquiryResponse(db, createdId, phoneNumber);
 }

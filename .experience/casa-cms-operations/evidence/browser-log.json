@@ -1,0 +1,100 @@
+[
+  {
+    "route": "/super-admin",
+    "state": "records-and-activity",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T17:27:48.541Z",
+    "action": "Open audit view after site setting save",
+    "expected": "Settings update visible and export available",
+    "actual": "Audit entries: 1; export button visible: true; layout: {\"scrollY\":0,\"headingTop\":198.6875,\"headingBottom\":325.546875,\"topbarTop\":0}",
+    "result": "PASS",
+    "screenshot": "operations-1280.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "records-and-activity",
+    "viewport": {
+      "width": 390,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T17:27:48.664Z",
+    "action": "Open audit view after site setting save",
+    "expected": "Settings update visible and export available",
+    "actual": "Audit entries: 1; export button visible: true; layout: {\"scrollY\":0,\"headingTop\":434.71875,\"headingBottom\":610.390625,\"topbarTop\":0}",
+    "result": "PASS",
+    "screenshot": "operations-390.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "export-panel-light",
+    "viewport": {
+      "width": 390,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T17:27:48.794Z",
+    "action": "Scroll to private export",
+    "expected": "Sensitive-data warning and confirmation are readable",
+    "actual": "Warning visible: true; button visible: true",
+    "result": "PASS",
+    "screenshot": "operations-390-export.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "export-panel-dark",
+    "viewport": {
+      "width": 390,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T17:27:48.955Z",
+    "action": "Switch to dark mode",
+    "expected": "Export panel remains readable",
+    "actual": "Theme: dark; warning visible: true",
+    "result": "PASS",
+    "screenshot": "operations-390-dark.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "private-export-downloaded",
+    "viewport": {
+      "width": 390,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T17:27:50.042Z",
+    "action": "Press Space to acknowledge, Enter to download",
+    "expected": "Download starts; settings and audit included, passwords/sessions excluded",
+    "actual": "Downloaded casa-business-data-2026-11-28.json; settings=15; audit=2; adminSessions=false; passwordHash=false",
+    "result": "PASS",
+    "screenshot": "operations-390-downloaded.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "anonymous-login-required",
+    "viewport": {
+      "width": 390,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T17:27:51.324Z",
+    "action": "Open Super Admin without sign-in and request audit API",
+    "expected": "Login shown; audit API returns 401",
+    "actual": "Login visible: true; audit HTTP 401",
+    "result": "PASS",
+    "screenshot": "operations-anonymous.png"
+  },
+  {
+    "route": "/admin",
+    "state": "staff-no-operations-access",
+    "viewport": {
+      "width": 390,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T17:27:53.706Z",
+    "action": "Sign in as Staff and request audit/export APIs",
+    "expected": "Operations navigation absent; audit and export return 403",
+    "actual": "Operations nav count 0; audit HTTP 403; export HTTP 403",
+    "result": "PASS",
+    "screenshot": "operations-staff-denied.png"
+  }
+]

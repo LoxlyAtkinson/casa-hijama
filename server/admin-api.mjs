@@ -5,6 +5,8 @@ import { rescheduleBooking, updateServiceSchedule } from './booking-admin.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
 import { clock, isClosedDate, localToday, validateDate, windowsFor } from './public-api.mjs';
 import { enqueueConfirmationNotices, invalidateStateBoundNotices, notificationReadiness, notificationStatus, reissueNotification, sendControlledTestEmail } from './notifications.mjs';
+import { handleContentCms, recordImmediateContentSettings } from './content-cms.mjs';
+import { listAdminAudit, recordAdminAudit, sendBusinessExport } from './operations.mjs';
 
 const cookieName = 'casa_admin_session';
 const oneDay = 24 * 60 * 60;
@@ -21,6 +23,18 @@ function newPassword(value) {
 const secureCookie = request => request.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production';
 const sessionCookie = (request, token, age) => `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secureCookie(request) ? '; Secure' : ''}`;
 const cents = value => value == null || value === '' ? null : Math.round(Number(value) * 100);
+
+async function auditedWrite(db, auth, action, subjectType, mutate) {
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const { data, subjectId, details = {} } = await mutate(connection);
+    await recordAdminAudit(connection, { actor: { id: auth.id, email: auth.email }, action, subjectType, subjectId, details });
+    await connection.commit();
+    return data;
+  } catch (error) { await connection.rollback(); throw error; }
+  finally { connection.release(); }
+}
 
 async function session(db, request) {
   const raw = cookie(request, cookieName);
@@ -213,6 +227,18 @@ export async function handleAdmin(db, request, response, path, input) {
     return json(response, 200, { data: { changed: true, signedOut: true } }, { 'Set-Cookie': sessionCookie(request, '', 0) });
   }
   if (auth.must_change_password) throw new HttpError(403, 'PASSWORD_CHANGE_REQUIRED', 'Change your temporary password before opening the workspace.');
+  if (await handleContentCms(db, request, response, path, input, auth)) return;
+  if (path === '/api/admin/audit' && method === 'GET') {
+    if (auth.role !== 'SUPER_ADMIN') throw denied();
+    const beforeId = new URL(request.url, 'http://localhost').searchParams.get('beforeId');
+    return json(response, 200, { data: await listAdminAudit(db, { beforeId }) });
+  }
+  if (path === '/api/admin/export' && method === 'POST') {
+    if (auth.role !== 'SUPER_ADMIN') throw denied();
+    if (input?.confirmSensitive !== true) throw bad('Confirm that the export contains private client information.');
+    await recordAdminAudit(db, { actor: { id: auth.id, email: auth.email }, action: 'EXPORT_REQUESTED', subjectType: 'BUSINESS_DATA' });
+    return sendBusinessExport(db, response);
+  }
   if (path === '/api/admin/users' || /^\/api\/admin\/users\/\d+$/.test(path)) {
     if (auth.role !== 'SUPER_ADMIN') throw denied();
     if (path === '/api/admin/users' && method === 'GET') {
@@ -224,13 +250,18 @@ export async function handleAdmin(db, request, response, path, input) {
       const loginEmail = email(input.email, true);
       const displayName = string(input.displayName, 'Display name', 140);
       const password = newPassword(input.password);
+      const connection = await db.getConnection();
       try {
-        const [created] = await db.execute("INSERT INTO admin_users (email, password_hash, display_name, role, active, must_change_password) VALUES (?, ?, ?, 'STAFF', 1, 1)", [loginEmail, passwordHash(password), displayName]);
+        await connection.beginTransaction();
+        const [created] = await connection.execute("INSERT INTO admin_users (email, password_hash, display_name, role, active, must_change_password) VALUES (?, ?, ?, 'STAFF', 1, 1)", [loginEmail, passwordHash(password), displayName]);
+        await recordAdminAudit(connection, { actor: { id: auth.id, email: auth.email }, action: 'STAFF_CREATED', subjectType: 'ADMIN_USER', subjectId: created.insertId });
+        await connection.commit();
         return json(response, 201, { data: { id: created.insertId, created: true } });
       } catch (error) {
+        await connection.rollback();
         if (error.code === 'ER_DUP_ENTRY') throw new HttpError(409, 'ACCOUNT_EXISTS', 'An account with this email already exists.');
         throw error;
-      }
+      } finally { connection.release(); }
     }
     const match = /^\/api\/admin\/users\/(\d+)$/.exec(path);
     if (match && method === 'PATCH') {
@@ -255,6 +286,7 @@ export async function handleAdmin(db, request, response, path, input) {
         const hash = replacingPassword ? passwordHash(newPassword(input.password)) : row.password_hash;
         await connection.execute('UPDATE admin_users SET email = ?, display_name = ?, active = ?, password_hash = ?, must_change_password = ? WHERE id = ?', [loginEmail, displayName, active ? 1 : 0, hash, replacingPassword ? 1 : row.must_change_password, id]);
         if (replacingPassword || !active) await connection.execute('DELETE FROM admin_sessions WHERE admin_id = ?', [id]);
+        await recordAdminAudit(connection, { actor: { id: auth.id, email: auth.email }, action: replacingPassword ? 'STAFF_PASSWORD_RESET' : 'STAFF_UPDATED', subjectType: 'ADMIN_USER', subjectId: id, details: { changedFields: Object.keys(input).filter(key => key !== 'password'), active } });
         await connection.commit();
         return json(response, 200, { data: { id, saved: true, sessionsRevoked: replacingPassword || !active } });
       } catch (error) {
@@ -280,9 +312,13 @@ export async function handleAdmin(db, request, response, path, input) {
     const id = integer(checkinMatch[1], 'Check-in', 1, Number.MAX_SAFE_INTEGER);
     const status = string(input.status, 'Status', 32);
     if (!['NEW', 'CONTACTED', 'RESOLVED'].includes(status)) throw bad('Choose a valid check-in status.');
-    const [result] = await db.execute('UPDATE body_checkins SET status = ? WHERE id = ?', [status, id]);
-    if (!result.affectedRows) throw new HttpError(404, 'NOT_FOUND', 'Check-in not found.');
-    return json(response, 200, { data: { id, status } });
+    const data = await auditedWrite(db, auth, 'CHECKIN_STATUS_CHANGED', 'BODY_CHECKIN', async connection => {
+      const [[row]] = await connection.execute('SELECT status FROM body_checkins WHERE id = ? FOR UPDATE', [id]);
+      if (!row) throw new HttpError(404, 'NOT_FOUND', 'Check-in not found.');
+      await connection.execute('UPDATE body_checkins SET status = ? WHERE id = ?', [status, id]);
+      return { subjectId: id, details: { fromStatus: row.status, toStatus: status }, data: { id, status } };
+    });
+    return json(response, 200, { data });
   }
   if (path === '/api/admin/enquiries' && method === 'GET') {
     const [rows] = await db.query('SELECT id, reference, customer_name, customer_email, customer_phone, category, message, status, created_at, updated_at FROM enquiries ORDER BY created_at DESC LIMIT 200');
@@ -293,9 +329,13 @@ export async function handleAdmin(db, request, response, path, input) {
     const id = integer(enquiryMatch[1], 'Enquiry', 1, Number.MAX_SAFE_INTEGER);
     const status = string(input.status, 'Status', 20);
     if (!['NEW', 'CONTACTED', 'RESOLVED'].includes(status)) throw bad('Choose a valid enquiry status.');
-    const [result] = await db.execute('UPDATE enquiries SET status = ? WHERE id = ?', [status, id]);
-    if (!result.affectedRows) throw new HttpError(404, 'NOT_FOUND', 'Enquiry not found.');
-    return json(response, 200, { data: { id, status } });
+    const data = await auditedWrite(db, auth, 'ENQUIRY_STATUS_CHANGED', 'ENQUIRY', async connection => {
+      const [[row]] = await connection.execute('SELECT status FROM enquiries WHERE id = ? FOR UPDATE', [id]);
+      if (!row) throw new HttpError(404, 'NOT_FOUND', 'Enquiry not found.');
+      await connection.execute('UPDATE enquiries SET status = ? WHERE id = ?', [status, id]);
+      return { subjectId: id, details: { fromStatus: row.status, toStatus: status }, data: { id, status } };
+    });
+    return json(response, 200, { data });
   }
   if (path === '/api/admin/dashboard' && method === 'GET') {
     const [[o]] = await db.query("SELECT COUNT(*) AS n FROM orders WHERE status = 'REQUESTED'");
@@ -309,37 +349,46 @@ export async function handleAdmin(db, request, response, path, input) {
   }
   if (path === '/api/admin/products' && method === 'POST') {
     const p = productPayload(input);
-    const [result] = await db.execute(`INSERT INTO products (name, category, description, price_cents, price_label, image, stock_status, stock_quantity, active, featured)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [p.name, p.cat, p.desc, p.priceCents, p.priceLabel, p.image, p.stockStatus, p.stockQuantity, p.active ? 1 : 0, p.featured ? 1 : 0]);
-    return json(response, 201, { data: { id: result.insertId } });
+    const data = await auditedWrite(db, auth, 'PRODUCT_CREATED', 'PRODUCT', async connection => {
+      const [result] = await connection.execute(`INSERT INTO products (name, category, description, price_cents, price_label, image, stock_status, stock_quantity, active, featured)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [p.name, p.cat, p.desc, p.priceCents, p.priceLabel, p.image, p.stockStatus, p.stockQuantity, p.active ? 1 : 0, p.featured ? 1 : 0]);
+      return { subjectId: result.insertId, data: { id: result.insertId } };
+    });
+    return json(response, 201, { data });
   }
   const productMatch = /^\/api\/admin\/products\/(\d+)$/.exec(path);
   if (productMatch && method === 'PATCH') {
     const id = integer(productMatch[1], 'Product', 1, 1000000);
-    const [rows] = await db.execute('SELECT * FROM products WHERE id = ?', [id]);
-    if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Product not found.');
-    const p = productPayload(input, rows[0]);
-    await db.execute(`UPDATE products SET name=?, category=?, description=?, price_cents=?, price_label=?, image=?, stock_status=?, stock_quantity=?, active=?, featured=? WHERE id=?`,
-      [p.name, p.cat, p.desc, p.priceCents, p.priceLabel, p.image, p.stockStatus, p.stockQuantity, p.active ? 1 : 0, p.featured ? 1 : 0, id]);
-    return json(response, 200, { data: { id, saved: true } });
+    const data = await auditedWrite(db, auth, 'PRODUCT_UPDATED', 'PRODUCT', async connection => {
+      const [rows] = await connection.execute('SELECT * FROM products WHERE id = ? FOR UPDATE', [id]);
+      if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Product not found.');
+      const p = productPayload(input, rows[0]);
+      await connection.execute(`UPDATE products SET name=?, category=?, description=?, price_cents=?, price_label=?, image=?, stock_status=?, stock_quantity=?, active=?, featured=? WHERE id=?`,
+        [p.name, p.cat, p.desc, p.priceCents, p.priceLabel, p.image, p.stockStatus, p.stockQuantity, p.active ? 1 : 0, p.featured ? 1 : 0, id]);
+      return { subjectId: id, details: { changedFields: Object.keys(input) }, data: { id, saved: true } };
+    });
+    return json(response, 200, { data });
   }
   if (path === '/api/admin/orders' && method === 'GET') return json(response, 200, { data: { orders: await orders(db) } });
   const orderMatch = /^\/api\/admin\/orders\/(\d+)$/.exec(path);
   if (orderMatch && method === 'PATCH') {
     const id = integer(orderMatch[1], 'Order', 1, Number.MAX_SAFE_INTEGER);
-    const [rows] = await db.execute('SELECT status, payment_link FROM orders WHERE id = ?', [id]);
-    if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Order not found.');
-    const status = input.status === undefined ? rows[0].status : string(input.status, 'Status', 32);
-    if (!orderStates.has(status)) throw bad('Choose a valid order status.');
-    let paymentLink = input.paymentLink === undefined ? rows[0].payment_link : string(input.paymentLink, 'Payment link', 1000, false) || null;
-    if (paymentLink) {
-      let parsed;
-      try { parsed = new URL(paymentLink); } catch { throw bad('Enter a valid payment link.'); }
-      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw bad('Payment link must use HTTPS.');
-      paymentLink = parsed.toString();
-    }
-    await db.execute('UPDATE orders SET status = ?, payment_link = ? WHERE id = ?', [status, paymentLink, id]);
-    return json(response, 200, { data: { id, status, paymentLink } });
+    const data = await auditedWrite(db, auth, 'ORDER_UPDATED', 'ORDER', async connection => {
+      const [rows] = await connection.execute('SELECT status, payment_link FROM orders WHERE id = ? FOR UPDATE', [id]);
+      if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Order not found.');
+      const status = input.status === undefined ? rows[0].status : string(input.status, 'Status', 32);
+      if (!orderStates.has(status)) throw bad('Choose a valid order status.');
+      let paymentLink = input.paymentLink === undefined ? rows[0].payment_link : string(input.paymentLink, 'Payment link', 1000, false) || null;
+      if (paymentLink) {
+        let parsed;
+        try { parsed = new URL(paymentLink); } catch { throw bad('Enter a valid payment link.'); }
+        if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw bad('Payment link must use HTTPS.');
+        paymentLink = parsed.toString();
+      }
+      await connection.execute('UPDATE orders SET status = ?, payment_link = ? WHERE id = ?', [status, paymentLink, id]);
+      return { subjectId: id, details: { changedFields: Object.keys(input), fromStatus: rows[0].status, toStatus: status }, data: { id, status, paymentLink } };
+    });
+    return json(response, 200, { data });
   }
   if (path === '/api/admin/bookings' && method === 'GET') return json(response, 200, { data: { bookings: await bookings(db) } });
   if (path === '/api/admin/notifications' && method === 'GET') return json(response, 200, { data: await notificationStatus(db) });
@@ -362,7 +411,7 @@ export async function handleAdmin(db, request, response, path, input) {
   const scheduleMatch = /^\/api\/admin\/bookings\/(\d+)\/schedule$/.exec(path);
   if (scheduleMatch && method === 'PATCH') {
     const id = integer(scheduleMatch[1], 'Booking', 1, Number.MAX_SAFE_INTEGER);
-    return json(response, 200, { data: await rescheduleBooking(db, id, input) });
+    return json(response, 200, { data: await rescheduleBooking(db, id, input, { id: auth.id, email: auth.email }) });
   }
   const bookingMatch = /^\/api\/admin\/bookings\/(\d+)$/.exec(path);
   if (bookingMatch && method === 'PATCH') {
@@ -385,6 +434,7 @@ export async function handleAdmin(db, request, response, path, input) {
         await invalidateStateBoundNotices(connection, id);
         if (status === 'REJECTED' || status === 'CANCELLED') await connection.execute('DELETE FROM booking_slots WHERE booking_id = ?', [id]);
         if (status === 'CONFIRMED') await enqueueConfirmationNotices(connection, { ...rows[0], status, notification_version: notificationVersion });
+        await recordAdminAudit(connection, { actor: { id: auth.id, email: auth.email }, action: 'BOOKING_STATUS_CHANGED', subjectType: 'BOOKING', subjectId: id, details: { fromStatus: previous, toStatus: status } });
       }
       await connection.commit();
     } catch (error) { await connection.rollback(); throw error; }
@@ -401,7 +451,7 @@ export async function handleAdmin(db, request, response, path, input) {
   const serviceMatch = /^\/api\/admin\/services\/(\d+)$/.exec(path);
   if (serviceMatch && method === 'PATCH') {
     const id = integer(serviceMatch[1], 'Treatment', 1, 1000000);
-    return json(response, 200, { data: await updateServiceSchedule(db, id, input) });
+    return json(response, 200, { data: await updateServiceSchedule(db, id, input, { id: auth.id, email: auth.email }) });
   }
   if (path === '/api/admin/therapists' && method === 'GET') {
     const [rows] = await db.query('SELECT * FROM therapists ORDER BY sort_order, id');
@@ -427,6 +477,8 @@ export async function handleAdmin(db, request, response, path, input) {
         if (!Number(other.n)) throw new HttpError(409, 'LAST_ACTIVE_THERAPIST', 'Keep at least one active therapist while live booking is enabled. Turn live booking off first.');
       }
       await connection.execute('UPDATE therapists SET name=?, active=? WHERE id=?', [name, active ? 1 : 0, id]);
+      await recordAdminAudit(connection, { actor: { id: auth.id, email: auth.email }, action: 'THERAPIST_UPDATED', subjectType: 'THERAPIST', subjectId: id,
+        details: { changedFields: Object.keys(input), active } });
       await connection.commit();
       inTransaction = false;
       return json(response, 200, { data: { id, saved: true } });
@@ -474,6 +526,8 @@ export async function handleAdmin(db, request, response, path, input) {
       if (entries.some(([key]) => key === 'opening_hours' || key === 'closed_dates')) await protectFutureBookings(connection, next);
       for (const [key] of entries) await connection.execute(`INSERT INTO site_settings (setting_key, setting_value)
         VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`, [key, JSON.stringify(next[key])]);
+      await recordImmediateContentSettings(connection, next, entries.map(([key]) => key), auth.id);
+      await recordAdminAudit(connection, { actor: { id: auth.id, email: auth.email }, action: 'SETTINGS_UPDATED', subjectType: 'SITE_SETTINGS', details: { changedFields: entries.map(([key]) => key) } });
       await connection.commit();
       inTransaction = false;
       return json(response, 200, { data: { settings: next } });

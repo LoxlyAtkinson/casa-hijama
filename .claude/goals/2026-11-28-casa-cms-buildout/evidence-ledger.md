@@ -15,5 +15,9 @@
 | E10 | CMS additions and stock appear in shop | Commerce agent's isolated browser fixture in `.experience/casa-shop-new-products/`; build passed | SUPPORTING; final rendered/independent proof owed |
 | E11 | Public contact email persists | Isolated MySQL admin PATCH, public `/api/site-content` read and invalid-email rejection in `server/tests/admin-roles.mjs`; build passed | SUPPORTING; browser footer/booking links owed |
 | E12 | Independent incremental source review | `reviews/2026-11-28-incremental-source-review.md` | Open manual-enquiry staff email and final experience gates |
+| E13 | Preferred-time booking enquiry creates one durable staff notice | Isolated MySQL/fake-gateway `server/tests/notifications.mjs`: atomic enquiry plus ENQUIRY outbox, idempotent replay, gateway acceptance, failed send and audited reissue | SUPPORTING; actual Casa inbox receipt owed |
+| E14 | Content draft/preview/publish/rollback works | Isolated MySQL `server/tests/content-cms.mjs`; browser evidence `.experience/casa-content-cms/evidence/` for Home/Shop, mobile, publish and rollback | SUPPORTING; broader content/media and final independent acceptance owed |
+| E15 | Super Admin can review activity and export records | Isolated MySQL `server/tests/operations.mjs`; inspected desktop/mobile/browser evidence `.experience/casa-cms-operations/evidence/`; staff denied audit/export | SUPPORTING; restore-ready backup and final independent acceptance owed |
+| E16 | Incremental adversarial review | `reviews/2026-11-28-cms-increment-r2.md`; reviewer closed preview, export-history, audit and visual evidence findings after repair | INCREMENT PASS for checked paths; full goal remains open |
 
 Code, compilation, HTTP 200, database rows, screenshots without interaction logs, and an agent's assertion are support evidence, never sole proof of a user-facing claim.

@@ -63,7 +63,7 @@ async function count(table) { const [[row]] = await db.query(`SELECT COUNT(*) AS
 try {
   let ready = false;
   for (let n = 0; n < 80; n++) {
-    try { const response = await fetch(base + '/api/health'); if (response.ok) { ready = true; break; } } catch { /* Startup. */ }
+    try { const response = await fetch(base + '/api/health'); if (response.ok && (await response.json()).data.database === 'ready') { ready = true; break; } } catch { /* Startup. */ }
     await new Promise(resolve => setTimeout(resolve, 250));
   }
   assert(ready, 'Local test server did not start');
@@ -235,6 +235,27 @@ try {
   assert.equal(received.length, countBeforeTestSend + 1);
   assert(received.at(-1).text.includes('No appointment has been created'));
   assert((await call('/api/admin/notifications', 'GET', undefined, 200, true)).result.testSends.some(row => row.id === controlled.id));
+  const enquiryRequestId = randomUUID();
+  const enquiryPayload = { requestId: enquiryRequestId, name: 'Enquiry Guest', email: 'visitor@example.test',
+    phone: '0712345678', category: 'bookings', message: 'Preferred date and private details', consent: true };
+  const enquiry = (await call('/api/enquiries', 'POST', enquiryPayload, 201)).result;
+  assert.equal((await call('/api/enquiries', 'POST', enquiryPayload, 201)).result.reference, enquiry.reference);
+  const [enquiryJobs] = await db.execute("SELECT id,status FROM notification_outbox WHERE enquiry_id=? AND event_type='ENQUIRY'", [enquiry.id]);
+  assert.equal(enquiryJobs.length, 1, 'Idempotent booking enquiry must enqueue one staff notice');
+  await processOutboxOnce(db);
+  assert(received.some(mail => mail.to[0] === 'casahijama.cpt@gmail.com' && mail.subject.includes(enquiry.reference)));
+  assert(received.some(mail => mail.subject.includes(enquiry.reference) && !mail.text.includes('private details') && !mail.text.includes('0712345678')));
+  assert((await call('/api/admin/notifications', 'GET', undefined, 200, true)).result.jobs.some(job => job.enquiryId === enquiry.id && job.event === 'ENQUIRY'));
+  mode = 'reject';
+  const failedEnquiry = (await call('/api/enquiries', 'POST', { ...enquiryPayload, requestId: randomUUID() }, 201)).result;
+  await processOutboxOnce(db);
+  const [[failedJob]] = await db.execute("SELECT id,status FROM notification_outbox WHERE enquiry_id=? AND event_type='ENQUIRY'", [failedEnquiry.id]);
+  assert.equal(failedJob.status, 'FAILED');
+  const reissuedEnquiry = (await call(`/api/admin/notifications/${failedJob.id}/reissue`, 'POST', { requestId: randomUUID() }, 201, true)).result;
+  mode = 'accept';
+  await processOutboxOnce(db);
+  const [[reissuedJob]] = await db.execute('SELECT status FROM notification_outbox WHERE id=?', [reissuedEnquiry.id]);
+  assert.equal(reissuedJob.status, 'ACCEPTED');
   console.log('Casa notifications integration: request, confirmation, reminders, cancellation, versioning, worker race/restart, retry, unknown/reissue passed');
 } finally {
   child.kill();

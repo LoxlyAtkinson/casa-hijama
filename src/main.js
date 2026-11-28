@@ -9,6 +9,7 @@ import { bodyJourney, initBodyJourney } from './body-journey.js';
 import { initBooking, mountBookingDialog } from './booking.js';
 import { initWhatsappEnquiry } from './whatsapp-enquiry.js';
 import { adminPage, initAdmin } from './admin.js';
+import { loadSiteContent, showContentPreviewStatus } from './content-preview.js';
 import { teamSection, initTeamSection } from './team.js';
 
 const app = document.querySelector('#app');
@@ -77,11 +78,9 @@ function init(){const route=(location.pathname.startsWith(BASE)?location.pathnam
  initBooking({ whatsapp });
  initWhatsappEnquiry(route);
  initShop();
- fetch('/api/site-content', { headers: { Accept: 'application/json' } }).then(async response => {
-  if (!response.ok) return null;
-  return (await response.json()).data;
- }).then(content => {
+ loadSiteContent().then(content => {
   if (!content) return;
+  showContentPreviewStatus(content);
   if (/^\d{8,15}$/.test(String(content.whatsapp_phone || ''))) { phone = String(content.whatsapp_phone); setShopWhatsappPhone(phone); }
   if (route === '/' && content.home_hero_title) document.querySelector('.hero-copy h1').textContent = content.home_hero_title;
   if (route === '/' && content.home_hero_body) document.querySelector('.hero-copy>p').textContent = content.home_hero_body;

@@ -3,6 +3,7 @@ import { settings } from './db.mjs';
 import { candidateTimes, clock, isClosedDate, localToday, minutes, serviceLength, slotIndexes, validateDate, windowsFor } from './public-api.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
 import { enqueueConfirmationNotices, invalidateStateBoundNotices } from './notifications.mjs';
+import { recordAdminAudit } from './operations.mjs';
 
 const activeStatuses = ['REQUESTED', 'CONFIRMED'];
 
@@ -47,7 +48,7 @@ async function activeTherapist(connection, id) {
   return rows[0];
 }
 
-export async function updateServiceSchedule(db, id, input) {
+export async function updateServiceSchedule(db, id, input, actor) {
   return lockedTransaction(db, async connection => {
     const [rows] = await connection.execute('SELECT * FROM services WHERE id = ? FOR UPDATE', [id]);
     if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Treatment not found.');
@@ -113,13 +114,15 @@ export async function updateServiceSchedule(db, id, input) {
       for (const index of booking.indexes) await connection.execute('INSERT INTO booking_slots (therapist_id, booking_date, slot_index, booking_id) VALUES (?, ?, ?, ?)', [booking.therapist_id, booking.booking_date, index, booking.id]);
       if (booking.status === 'CONFIRMED') await enqueueConfirmationNotices(connection, { ...booking, notification_version: notificationVersion });
     }
+    await recordAdminAudit(connection, { actor, action: 'SERVICE_UPDATED', subjectType: 'SERVICE', subjectId: id,
+      details: { changedFields: Object.keys(input).filter(key => key !== 'reviewedBookingIds') } });
     return { id, saved: true, durationMinutes: duration, bufferMinutes: buffer, adjustedFutureBookings: affected.length,
       affectedBookings: affected.map(row => ({ id: row.id, reference: row.reference, date: row.booking_date, time: clock(row.start_minute) })),
       clientUpdateNeeded: lengthChanged && affected.length > 0 };
   });
 }
 
-export async function rescheduleBooking(db, id, input) {
+export async function rescheduleBooking(db, id, input, actor) {
   const serviceId = integer(input.serviceId, 'Treatment', 1, 1000000);
   const therapistId = integer(input.therapistId, 'Therapist', 1, 1000000);
   const date = validateDate(input.date);
@@ -146,6 +149,8 @@ export async function rescheduleBooking(db, id, input) {
       [service.id, service.name, therapist.id, therapist.name, date, start, start + serviceLength(service), id]);
     await invalidateStateBoundNotices(connection, id);
     for (const index of indexes) await connection.execute('INSERT INTO booking_slots (therapist_id, booking_date, slot_index, booking_id) VALUES (?, ?, ?, ?)', [therapistId, date, index, id]);
+    await recordAdminAudit(connection, { actor, action: 'BOOKING_RESCHEDULED', subjectType: 'BOOKING', subjectId: id,
+      details: { bookingDate: date, startMinute: start } });
     return { id, changed: true, reference: previous.reference, status: 'REQUESTED', serviceId, serviceName: service.name, therapistId, therapistName: therapist.name, date, time: clock(start), needsClientConfirmation: true };
   });
 }
