@@ -2,6 +2,7 @@ import { body, checkOrigin, HttpError, json, rateLimit, unavailable } from './ap
 import { readyDb, databaseConfigured, settings } from './db.mjs';
 import { handleAdmin } from './admin-api.mjs';
 import { availability, bookingOptions, catalog, createBooking, createEnquiry, createOrder, quoteOrder } from './public-api.mjs';
+import { createBodyCheckin } from './body-checkins.mjs';
 
 export async function handleApi(request, response, url) {
   const path = url.pathname;
@@ -44,6 +45,11 @@ export async function handleApi(request, response, url) {
       checkOrigin(request);
       rateLimit(request, 'enquiry-request', 8, 60 * 60 * 1000);
       return json(response, 201, { data: await createEnquiry(db, input) });
+    }
+    if (request.method === 'POST' && path === '/api/body-checkins') {
+      checkOrigin(request);
+      rateLimit(request, 'body-checkin', 5, 60 * 60 * 1000);
+      return json(response, 201, { data: await createBodyCheckin(db, input) });
     }
     if (request.method === 'GET' && path === '/api/booking/options') return json(response, 200, { data: await bookingOptions(db) });
     if (request.method === 'GET' && path === '/api/booking/availability') return json(response, 200, { data: await availability(db, url.searchParams) });

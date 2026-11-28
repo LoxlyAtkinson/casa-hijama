@@ -232,6 +232,26 @@ export async function handleAdmin(db, request, response, path, input) {
       } finally { connection.release(); }
     }
   }
+  if (path === '/api/admin/body-checkins' && method === 'GET') {
+    const [rows] = await db.query(`SELECT id, reference, status, region, duration, symptoms, goal, safety,
+      first_name, surname, email, phone, consent_health_at, created_at, updated_at
+      FROM body_checkins ORDER BY created_at DESC, id DESC LIMIT 200`);
+    return json(response, 200, { data: { checkins: rows.map(row => ({
+      id: row.id, reference: row.reference, status: row.status, region: row.region,
+      answers: { duration: row.duration, symptoms: row.symptoms, goal: row.goal, safety: row.safety },
+      firstName: row.first_name, surname: row.surname, email: row.email, phone: row.phone,
+      consentHealthAt: row.consent_health_at, createdAt: row.created_at, updatedAt: row.updated_at,
+    })) } });
+  }
+  const checkinMatch = /^\/api\/admin\/body-checkins\/(\d+)$/.exec(path);
+  if (checkinMatch && method === 'PATCH') {
+    const id = integer(checkinMatch[1], 'Check-in', 1, Number.MAX_SAFE_INTEGER);
+    const status = string(input.status, 'Status', 32);
+    if (!['NEW', 'CONTACTED', 'RESOLVED'].includes(status)) throw bad('Choose a valid check-in status.');
+    const [result] = await db.execute('UPDATE body_checkins SET status = ? WHERE id = ?', [status, id]);
+    if (!result.affectedRows) throw new HttpError(404, 'NOT_FOUND', 'Check-in not found.');
+    return json(response, 200, { data: { id, status } });
+  }
   if (path === '/api/admin/enquiries' && method === 'GET') {
     const [rows] = await db.query('SELECT id, reference, customer_name, customer_email, customer_phone, category, message, status, created_at, updated_at FROM enquiries ORDER BY created_at DESC LIMIT 200');
     return json(response, 200, { data: { enquiries: rows.map(row => ({ id: row.id, reference: row.reference, name: row.customer_name, email: row.customer_email, phone: row.customer_phone, category: row.category, message: row.message, status: row.status, createdAt: row.created_at, updatedAt: row.updated_at })) } });

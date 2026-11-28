@@ -110,6 +110,25 @@ export const statements = [
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_enquiries_status_created (status, created_at)
   ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS body_checkins (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    request_id CHAR(36) NULL UNIQUE,
+    reference VARCHAR(32) NULL UNIQUE,
+    status ENUM('NEW','CONTACTED','RESOLVED') NOT NULL DEFAULT 'NEW',
+    region ENUM('neck','upper_back','lower_back') NOT NULL,
+    duration VARCHAR(40) NOT NULL,
+    symptoms VARCHAR(60) NOT NULL,
+    goal VARCHAR(60) NOT NULL,
+    safety VARCHAR(100) NOT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    surname VARCHAR(100) NOT NULL,
+    email VARCHAR(180) NOT NULL,
+    phone VARCHAR(40) NOT NULL,
+    consent_health_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_body_checkins_status_created (status, created_at)
+  ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS site_settings (
     setting_key VARCHAR(100) PRIMARY KEY,
     setting_value TEXT NOT NULL,
