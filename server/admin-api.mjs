@@ -6,7 +6,7 @@ const cookieName = 'casa_admin_session';
 const oneDay = 24 * 60 * 60;
 const productCategories = new Set(['supplements', 'oils', 'skincare', 'tablets', 'soaps', 'zamzam', 'equipment']);
 const orderStates = new Set(['REQUESTED', 'CONFIRMED', 'AWAITING_PAYMENT', 'PAID', 'FULFILLED', 'CANCELLED']);
-const settingNames = new Set(['whatsapp_phone', 'booking_enabled', 'opening_hours', 'home_hero_title', 'home_hero_body', 'shop_intro']);
+const settingNames = new Set(['whatsapp_phone', 'booking_enabled', 'opening_hours', 'home_hero_title', 'home_hero_body', 'shop_intro', 'team_title', 'team_body', 'team_caption_1', 'team_caption_2', 'team_caption_3', 'team_caption_4', 'team_caption_5']);
 const adminData = row => ({ id: row.id, email: row.email, displayName: row.display_name });
 const secureCookie = request => request.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production';
 const sessionCookie = (request, token, age) => `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secureCookie(request) ? '; Secure' : ''}`;

@@ -6,6 +6,7 @@ All JSON API responses use `{ data }` for success and `{ error: { code, message 
 
 - `GET /api/health` → `{ data: { status, database } }`.
 - `GET /api/catalog` → `{ data: { products: [{ id, name, cat, desc, price, priceLabel, active, stockStatus, image }] } }`. Only active products returned.
+- `GET /api/site-content` → public hero/shop/contact copy and editable `team_title`, `team_body`, `team_caption_1` through `team_caption_5`.
 - `POST /api/orders/quote` body `{ items: [{ id, quantity }] }` → `{ data: { knownSubtotal, hasUnknownPrices, items, caveat } }`. Reads current database prices and availability without creating a request. An unavailable item returns 409.
 - `POST /api/orders/request` body `{ customer: { name, phone, email }, fulfillment: { method: "collection"|"delivery", address? }, items: [{ id, quantity }], notes?, consent: true }`. Re-read active products and prices; persist order/items. Return 201 `{ data: { reference, status: "REQUESTED", knownSubtotal, hasUnknownPrices, whatsappUrl } }`.
 - `GET /api/booking/options` → `{ data: { enabled, timezone, services, therapists, minDate, maxDate } }`.

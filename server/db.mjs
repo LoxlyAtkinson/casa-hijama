@@ -80,6 +80,13 @@ async function seed(connection) {
     home_hero_title: 'Feel at home.',
     home_hero_body: 'Thoughtful cupping and massage therapy. A space to pause, reconnect, and begin again.',
     shop_intro: 'Explore the collection, then ask our team about availability via WhatsApp.',
+    team_title: 'The people | you talk to.',
+    team_body: 'From your first question to the time you visit, a real conversation helps you feel at ease. Casa Hijama will help you choose a treatment and confirm the details with you.',
+    team_caption_1: 'A first question',
+    team_caption_2: 'Finding your fit',
+    team_caption_3: 'A private welcome',
+    team_caption_4: 'Your treatment',
+    team_caption_5: 'A thoughtful follow-up',
   };
   for (const [key, value] of Object.entries(defaults)) {
     await connection.execute('INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_key = setting_key', [key, JSON.stringify(value)]);

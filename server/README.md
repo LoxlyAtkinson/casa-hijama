@@ -18,6 +18,10 @@ Admin login uses a one-day HttpOnly, SameSite=Strict cookie. Every admin mutatio
 
 There is no outgoing email or payment gateway configured. WhatsApp URLs are returned to the browser for customer-initiated handoff; the site does not send WhatsApp messages itself.
 
+## People section content
+
+The Home “People you talk to” title, introduction, and five journey captions are editable under Site settings. Use `|` in the title to separate its teal second line, for example `The people | you talk to.`. The portraits are illustrative assets in the site build, not photos of actual staff; replace them with approved staff photos when provided.
+
 ## Local verification
 
 Use an isolated MySQL database; never point tests at the GoDaddy database. With `DB_*` and `PORT=4180` set, run `npm run build`, `npm start`, and in another process `node server/tests/integration.mjs`. The test exercises the HTTP catalog, order idempotency and pricing, admin session, booking availability and collision, slot release, and dashboard. It creates test order and appointment records in the chosen database.
