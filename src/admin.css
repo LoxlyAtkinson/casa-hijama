@@ -43,3 +43,8 @@
 .admin-account-form .admin-primary{margin-top:2px}
 @media(max-width:900px){.admin-accounts-layout{grid-template-columns:1fr}}
 @media(max-width:560px){.admin-account-card{padding:16px}.admin-account-card .admin-outline{width:100%}}
+.admin-enquiry .admin-record-top p{overflow-wrap:anywhere}
+.admin-enquiry-message{margin:20px 0 0;padding:16px 18px;border-radius:8px;background:var(--surface-alt);color:var(--ink);font-size:.82rem;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.admin-status--new{background:color-mix(in srgb,var(--teal) 20%,var(--surface));color:var(--teal-dark)}
+.admin-status--contacted{color:#8c6737}
+.admin-status--resolved{color:#317d5b}
