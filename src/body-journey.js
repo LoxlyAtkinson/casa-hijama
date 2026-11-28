@@ -60,7 +60,7 @@ export function bodyJourney() {
       </div>
     </div></div></div>
     <div class="bj-care wrap"><div><span class="bj-care-label">The evidence &amp; your safety</span><p>Cupping may reduce pain, but the evidence is not strong. Temporary skin marks are common; burns, scars and infection can occur. Speak with a clinician about persistent or worsening pain, and tell your therapist about your health before treatment.</p><a class="bj-model-credit" href="https://github.com/LoxlyAtkinson/casa-hijama/blob/main/ATTRIBUTION.md" target="_blank" rel="noopener noreferrer">3D body: HuBMAP CCF + BodyParts3D · CC BY 4.0 ↗</a></div><a href="https://www.nccih.nih.gov/health/cupping" target="_blank" rel="noopener noreferrer">Read the NIH cupping guide <span aria-hidden="true">↗</span></a></div>
-    <dialog class="bj-dialog" aria-labelledby="bj-dialog-title"><div class="bj-dialog-inner"><button class="bj-dialog-close" type="button" aria-label="Close body area check-in">×</button><span class="bj-dialog-eyebrow">PRIVATE, ON-PAGE CHECK-IN · <span class="bj-dialog-region">NECK &amp; SHOULDERS</span></span><h3 id="bj-dialog-title">Prepare for a conversation.</h3><p class="bj-dialog-intro">Four short questions can help you describe what you want to discuss. Answers stay on this page and are not used to diagnose or recommend treatment.</p>
+    <dialog class="bj-dialog" aria-labelledby="bj-dialog-title"><div class="bj-dialog-inner"><button class="bj-dialog-close" type="button" aria-label="Close body area check-in">×</button><span class="bj-dialog-eyebrow">PRIVATE, ON-PAGE CHECK-IN · <span class="bj-dialog-region">NECK &amp; SHOULDERS</span></span><h3 id="bj-dialog-title" tabindex="-1">Prepare for a conversation.</h3><p class="bj-dialog-intro">Four short questions can help you describe what you want to discuss. Answers stay on this page until you choose to send them. With your consent, Casa Hijama stores them privately so the team can reply. This is not a diagnosis.</p>
       <form class="bj-intake-form">
         ${question('duration', '01 / How long have you been noticing this?', [['Under a week','Under a week'],['1–4 weeks','1–4 weeks'],['Longer than a month','Longer than a month'],['Prefer not to say','Prefer not to say']])}
         ${question('symptoms', '02 / What would you like to talk about?', [['Aches or stiffness','Aches or stiffness'],['A sense of tension','A sense of tension'],['Something else / unsure','Something else / unsure']])}
@@ -68,7 +68,7 @@ export function bodyJourney() {
         ${question('safety', '04 / Is there a safety concern to mention?', [['Recent injury, skin concern, numbness or weakness','Recent injury, skin concern, numbness or weakness'],['None of these','None of these'],['Unsure / prefer not to say','Unsure / prefer not to say']])}
         <button class="bj-review" type="submit">Review conversation notes <span aria-hidden="true">↗</span></button>
       </form>
-      <div class="bj-intake-result" hidden aria-live="polite"><h4 tabindex="-1">Your conversation notes</h4><ul class="bj-answer-summary"></ul><p>Share these details with a clinician or therapist. Cupping may reduce pain, but the evidence is weak. Wet cupping pierces the skin; dry cupping does not. Ask about suitability, hygiene and possible side effects. New, worsening or persistent symptoms deserve a clinician’s assessment.</p><div class="bj-product-note"><span>PRODUCTS TO ASK ABOUT</span><p>For an at-home comfort ritual, ask the Casa Hijama team about Kalonji Massage Oil or Castor Oil 100ml. These are not proven pain treatments or substitutes for care.</p><a href="${import.meta.env.BASE_URL}products">Browse the shop <span aria-hidden="true">↗</span></a></div><button class="bj-edit" type="button">Edit answers <span aria-hidden="true">↶</span></button></div>
+      <div class="bj-intake-result" hidden aria-live="polite"><h4 tabindex="-1">Your conversation notes</h4><ul class="bj-answer-summary"></ul><p>Share these details with a clinician or therapist. Cupping may reduce pain, but the evidence is weak. Wet cupping pierces the skin; dry cupping does not. Ask about suitability, hygiene and possible side effects. New, worsening or persistent symptoms deserve a clinician’s assessment.</p><div class="bj-product-note"><span>PRODUCTS TO ASK ABOUT</span><p>For an at-home comfort ritual, ask the Casa Hijama team about Kalonji Massage Oil or Castor Oil 100ml. These are not proven pain treatments or substitutes for care.</p><a href="${import.meta.env.BASE_URL}products">Browse the shop <span aria-hidden="true">↗</span></a></div><button class="bj-edit" type="button">Edit answers <span aria-hidden="true">↶</span></button><form class="bj-contact-form" aria-labelledby="bj-contact-title"><h4 id="bj-contact-title">Send your check-in to Casa.</h4><p>Leave your contact details so the Casa Hijama team can reply. Your answers are shared only when you press the button below.</p><div class="bj-contact-grid"><label>First name <span aria-hidden="true">*</span><input name="firstName" autocomplete="given-name" maxlength="100" required></label><label>Surname <span aria-hidden="true">*</span><input name="surname" autocomplete="family-name" maxlength="100" required></label><label>Email <span aria-hidden="true">*</span><input name="email" type="email" autocomplete="email" maxlength="254" required></label><label>WhatsApp number <span aria-hidden="true">*</span><input name="phone" type="tel" autocomplete="tel" maxlength="32" required placeholder="Your WhatsApp number"></label></div><label class="bj-contact-consent"><input name="consentHealth" type="checkbox" required><span>I agree to Casa Hijama storing my body check-in answers and contact details so the team can reply to me.</span></label><button class="bj-send" type="submit">Send to Casa Hijama</button><p class="bj-send-status" role="status" aria-live="polite"></p></form><div class="bj-saved" hidden role="status" aria-live="polite"><span class="bj-saved-mark" aria-hidden="true">✓</span><strong tabindex="-1">Your check-in is saved.</strong><p>Casa Hijama can review your answers and contact details. A team member may contact you; this is not a diagnosis or a confirmed appointment.</p><span class="bj-saved-reference-label">YOUR REFERENCE</span><span class="bj-saved-reference"></span></div></div>
     </div></dialog>
   </section>`;
 }
@@ -688,8 +688,20 @@ export function initBodyJourney() {
   const dialog = section.querySelector('.bj-dialog');
   const form = section.querySelector('.bj-intake-form');
   const result = section.querySelector('.bj-intake-result');
+  const contactForm = section.querySelector('.bj-contact-form');
+  const savedState = section.querySelector('.bj-saved');
+  const sendStatus = section.querySelector('.bj-send-status');
+  const sendButton = section.querySelector('.bj-send');
+  const contactJump = document.createElement('button');
+  contactJump.type = 'button';
+  contactJump.className = 'bj-contact-jump';
+  contactJump.textContent = 'Continue to contact details ↓';
+  section.querySelector('.bj-answer-summary').after(contactJump);
+  contactJump.addEventListener('click', () => contactForm.elements.firstName.focus());
   const dialogTitle = section.querySelector('#bj-dialog-title');
   const dialogIntro = section.querySelector('.bj-dialog-intro');
+  let checkInRegion = 0;
+  let checkInRequestId = null;
   const zoomButtons = [...section.querySelectorAll('.bj-zoom-controls button')];
   const zoomOutput = section.querySelector('.bj-zoom-level');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -835,6 +847,7 @@ export function initBodyJourney() {
 
   async function openCheckIn(index, source, animate = true) {
     trigger = source;
+    checkInRegion = index;
     if (animate && scene3d && !reduce.matches) {
       if (!await animateTo(index)) return;
     } else {
@@ -844,6 +857,14 @@ export function initBodyJourney() {
     }
     section.querySelector('.bj-dialog-region').textContent = regions[index].label.toUpperCase();
     form.reset();
+    contactForm.reset();
+    contactForm.hidden = false;
+    savedState.hidden = true;
+    contactJump.hidden = false;
+    section.querySelector('.bj-edit').hidden = false;
+    sendStatus.textContent = '';
+    sendButton.disabled = false;
+    checkInRequestId = null;
     form.hidden = false;
     result.hidden = true;
     dialogTitle.textContent = 'Prepare for a conversation.';
@@ -903,7 +924,53 @@ export function initBodyJourney() {
     dialog.scrollTop = 0;
     result.querySelector('h4').focus();
   });
+  contactForm.addEventListener('input', () => {
+    if (!sendButton.disabled) { sendStatus.textContent = ''; checkInRequestId = null; }
+  });
+  contactForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!contactForm.reportValidity() || sendButton.disabled) return;
+    const answers = new FormData(form);
+    const details = new FormData(contactForm);
+    const keys = ['duration', 'symptoms', 'goal', 'safety'];
+    if (keys.some(key => !answers.get(key))) { sendStatus.textContent = 'Please complete the four check-in questions first.'; return; }
+    checkInRequestId ||= crypto.randomUUID();
+    sendButton.disabled = true;
+    sendStatus.textContent = 'Saving your check-in…';
+    try {
+      const response = await fetch('/api/body-checkins', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          requestId: checkInRequestId,
+          region: ['neck', 'upper_back', 'lower_back'][checkInRegion],
+          answers: Object.fromEntries(keys.map(key => [key, String(answers.get(key))])),
+          firstName: String(details.get('firstName') || '').trim(),
+          surname: String(details.get('surname') || '').trim(),
+          email: String(details.get('email') || '').trim(),
+          phone: String(details.get('phone') || '').trim(),
+          consentHealth: details.get('consentHealth') === 'on',
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error?.message || 'We could not save your check-in. Please try again.');
+      if (response.status !== 201 || !payload.data?.id || !payload.data?.reference) throw new Error('We could not verify that your check-in was saved. Please try again.');
+      savedState.querySelector('.bj-saved-reference').textContent = payload.data.reference;
+      contactForm.hidden = true;
+      section.querySelector('.bj-edit').hidden = true;
+      contactJump.hidden = true;
+      savedState.hidden = false;
+      result.prepend(savedState);
+      dialogTitle.textContent = 'Check-in received.';
+      dialog.scrollTop = 0;
+      dialogTitle.focus();
+    } catch (error) {
+      sendStatus.textContent = error.message || 'We could not save your check-in. Please try again.';
+      sendButton.disabled = false;
+    }
+  });
   section.querySelector('.bj-edit').addEventListener('click', () => {
+    checkInRequestId = null;
     result.hidden = true;
     form.hidden = false;
     dialogTitle.textContent = 'Prepare for a conversation.';
@@ -929,3 +996,4 @@ export function initBodyJourney() {
     document.removeEventListener('visibilitychange', schedule);
   };
 }
+
