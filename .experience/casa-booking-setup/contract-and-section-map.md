@@ -14,6 +14,7 @@ C3 Adding a closure or disabling a weekday with existing future REQUESTED/CONFIR
 C4 Initial live booking setup is guided by the CMS, but real hours are not silently assumed from a possibly stale third-party listing. The user can save off days and hours and then explicitly enable live slot requests. Calendar fallback remains truthful while closed.
 C5 Browser evidence covers 1440px/390px dashboard/setup, weekly off/day-specific closure add/remove, disabled public day, attempted direct API booking on closed date, and reopened date. Keyboard, light/dark, error recovery and reduced motion are covered. Isolated local MySQL tests and fresh independent review/checker pass before completion; production smoke is read-only.
 C6 In the public booking dialog, a visitor must choose a treatment before choosing a day or slot. Selecting an eligible day then displays the open session start and end times for that treatment on that date, with a clear selected slot. Changing treatment or day clears any stale slot and fetches the new availability. Closed days explain why no slots appear.
+C7 For saved online appointment requests, the business receives one request email at casahijama.cpt@gmail.com. After a staff confirmation, both the business and the visitor receive a confirmation; both receive one reminder before the appointment. A cancelled/rejected appointment gets no future reminder, and rescheduling uses the new time. Duplicate API requests or worker retries do not create duplicate intended notifications. The CMS shows delivery state and failures. The visitor provides an email for this flow. No paid email plan or branded mailbox is provisioned without an eligible entitlement.
 
 ## Section and control map
 
@@ -27,7 +28,8 @@ C6 In the public booking dialog, a visitor must choose a treatment before choosi
 | Public calendar | Reflect closed dates | Disabled days with accessible reason; no false live slots |
 | Selected-day times | Let visitors choose one exact treatment slot | Follows mandatory treatment and day selection; no decorative motion |
 | Conflict notice | Protect existing appointments | Inline actionable feedback with record references or counts |
+| Booking notifications | Keep staff and visitor informed | Saved request, confirmed booking and timed reminder; quiet delivery state in CMS |
 
 ## Boundaries
 
-Casa's public Goldie listing was read as context only; it shows hours but is not proof of the current desired schedule. The owner gave Sunday as an off-day example, so the UI must let them choose. Never mutate production booking records for tests; use isolated local MySQL. No automatic client messaging or appointment cancellation.
+Casa's public Goldie listing was read as context only; it shows hours but is not proof of the current desired schedule. The owner gave Sunday as an off-day example, so the UI must let them choose. Never mutate production booking records for tests; use isolated local MySQL. Only the C7 transactional booking emails are authorized for automatic client messaging; no automatic WhatsApp messages, marketing or other outreach, and no automatic appointment cancellation.
