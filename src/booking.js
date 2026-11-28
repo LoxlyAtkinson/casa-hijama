@@ -14,15 +14,64 @@ export function initBooking({ whatsapp }) {
   const status = form.querySelector('.form-status');
   const submit = form.querySelector('.form-submit');
   const heading = form.querySelector('.form-heading');
-  heading.insertAdjacentHTML('afterend', `<div class="booking-flow-note" role="status">Choose your preferred date and time. Casa Hijama will confirm your appointment on WhatsApp.</div><div class="booking-availability" hidden><span class="eyebrow">AVAILABLE TIMES</span><p class="booking-availability-status" role="status" aria-live="polite">Choose a treatment and date to see available times.</p></div>`);
+  heading.insertAdjacentHTML('afterend', `<div class="booking-flow-note" role="status">Choose your preferred care and time. Casa Hijama confirms every appointment.</div><div class="booking-availability" hidden><div class="booking-picker-head"><span class="eyebrow">CHOOSE A DAY</span><span>South Africa time · SAST</span></div><div class="booking-date-nav"><button type="button" class="booking-date-prev" aria-label="Previous seven days">←</button><strong class="booking-date-range"></strong><button type="button" class="booking-date-next" aria-label="Next seven days">→</button></div><div class="booking-day-grid" role="group" aria-label="Choose a date"></div><div class="booking-time-heading"><span class="eyebrow">AVAILABLE TIMES</span><p class="booking-availability-status" role="status" aria-live="polite">Choose a treatment and date to see available times.</p></div><div class="booking-time-grid" role="group" aria-label="Choose a time"></div></div>`);
   const flowNote = form.querySelector('.booking-flow-note');
   const livePanel = form.querySelector('.booking-availability');
   const slotStatus = form.querySelector('.booking-availability-status');
+  const dayGrid = form.querySelector('.booking-day-grid');
+  const timeGrid = form.querySelector('.booking-time-grid');
+  const rangeLabel = form.querySelector('.booking-date-range');
+  const contactRow = form.querySelector('.field-row');
+  const emailLabel = form.elements.email.closest('label');
+  const treatmentRow = treatment.closest('.field-row');
+  const timeRow = time.closest('.field-row');
+  const peopleLabel = people.closest('label');
+  const stepOne = document.createElement('div');
+  stepOne.className = 'booking-step';
+  stepOne.innerHTML = '<span>01</span><div><strong>Choose your care.</strong><small>Start with a treatment, then find a time that works.</small></div>';
+  const stepTwo = document.createElement('div');
+  stepTwo.className = 'booking-step booking-step--contact';
+  stepTwo.innerHTML = '<span>02</span><div><strong>Tell us about yourself.</strong><small>We will use these details to confirm your request.</small></div>';
+  const selection = document.createElement('div');
+  selection.className = 'booking-selection';
+  selection.setAttribute('role', 'status');
+  selection.setAttribute('aria-live', 'polite');
+  selection.hidden = true;
+  flowNote.after(stepOne, treatmentRow);
+  treatmentRow.after(livePanel);
+  livePanel.after(timeRow, peopleLabel);
+  peopleLabel.after(selection, stepTwo, contactRow, emailLabel);
   let enabled = false;
   let canReserve = false;
   let services = [];
   let slotsVersion = 0;
   let requestId = null;
+  let minDate = '';
+  let maxDate = '';
+  let visibleStart = '';
+
+  const isoDate = value => new Date(value).toISOString().slice(0, 10);
+  const addDays = (value, days) => isoDate(new Date(`${value}T00:00:00Z`).getTime() + days * 86400000);
+  const longDate = value => new Intl.DateTimeFormat('en-ZA', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${value}T00:00:00Z`));
+  const renderSelection = () => {
+    timeGrid.querySelectorAll('[data-booking-time]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.bookingTime === time.value)));
+    if (!treatment.value || !date.value || !time.value) { selection.hidden = true; return; }
+    const treatmentName = treatment.selectedOptions[0]?.textContent || 'Treatment';
+    selection.hidden = false;
+    selection.innerHTML = `<span class="booking-selection-mark" aria-hidden="true">✓</span><span><strong>${escapeHtml(treatmentName)} · ${escapeHtml(longDate(date.value))} · ${escapeHtml(time.value)}</strong><small>${canReserve && people.value === '1' ? 'South Africa time (SAST). This will be a pending request until Casa Hijama confirms it.' : 'Preferred time only. Our team will arrange availability with you on WhatsApp.'}</small></span>`;
+  };
+  const renderTimeButtons = values => {
+    timeGrid.innerHTML = values.length ? values.map(value => `<button type="button" class="booking-time-choice" data-booking-time="${escapeHtml(value)}" aria-pressed="${String(time.value === value)}">${escapeHtml(value)}</button>`).join('') : '';
+    renderSelection();
+  };
+  const renderDays = () => {
+    if (!visibleStart) return;
+    const days = Array.from({ length: 7 }, (_, index) => addDays(visibleStart, index)).filter(day => day >= minDate && day <= maxDate);
+    rangeLabel.textContent = `${longDate(days[0]).replace(/^\w+, /, '')} – ${longDate(days.at(-1)).replace(/^\w+, /, '')}`;
+    dayGrid.innerHTML = days.map(day => { const parts = new Intl.DateTimeFormat('en-ZA', { timeZone: 'UTC', weekday: 'short', day: 'numeric' }).formatToParts(new Date(`${day}T00:00:00Z`)); const weekday = parts.find(part => part.type === 'weekday')?.value || ''; const number = parts.find(part => part.type === 'day')?.value || ''; return `<button type="button" class="booking-day-choice" data-booking-day="${day}" aria-label="${escapeHtml(longDate(day))}" aria-pressed="${String(date.value === day)}"><span>${escapeHtml(weekday)}</span><strong>${escapeHtml(number)}</strong></button>`; }).join('');
+    form.querySelector('.booking-date-prev').disabled = visibleStart <= minDate;
+    form.querySelector('.booking-date-next').disabled = days.at(-1) >= maxDate;
+  };
 
   const fallbackMessage = fields => `Assalamu alaikum Casa Hijama, I would like to request an appointment.\n\nName: ${fields.get('name')}\nPhone / WhatsApp: ${fields.get('phone')}\nEmail: ${fields.get('email') || 'Not provided'}\nTreatment: ${enabled ? services.find(service => String(service.id) === String(fields.get('treatment')))?.name || fields.get('treatment') : fields.get('treatment')}\nPreferred date: ${fields.get('date')}\nPreferred time: ${fields.get('time')}\nPreferred therapist: ${enabled ? therapist.selectedOptions[0]?.textContent || 'No preference' : fields.get('therapist')}\nNumber of people: ${fields.get('people')}\nAdditional information: ${fields.get('notes') || 'None'}\n\nI understand this is a request until confirmed.`;
   const addStatusLink = (message, url, label, autoOpen = false) => {
@@ -35,12 +84,15 @@ export function initBooking({ whatsapp }) {
   const manualTimeOptions = () => {
     time.innerHTML = '<option value="">Select a preferred time</option>' + manualWindows.map(window => `<option>${escapeHtml(window)}</option>`).join('');
     time.disabled = false;
+    renderTimeButtons(manualWindows);
   };
 
   async function loadSlots() {
     const version = ++slotsVersion;
     canReserve = false;
-    if (!enabled) return;
+    time.value = '';
+    renderSelection();
+    if (!enabled) { renderTimeButtons(manualWindows); return; }
     if (people.value !== '1') {
       manualTimeOptions();
       slotStatus.textContent = 'Group appointments are arranged by our team. Select a preferred time window and send a WhatsApp request.';
@@ -52,11 +104,13 @@ export function initBooking({ whatsapp }) {
       time.innerHTML = '<option value="">Choose treatment and date first</option>';
       time.disabled = true;
       slotStatus.textContent = 'Choose a treatment and date to see available times.';
+      renderTimeButtons([]);
       return;
     }
     time.innerHTML = '<option value="">Loading available times…</option>';
     time.disabled = true;
     slotStatus.textContent = 'Checking available times…';
+    renderTimeButtons([]);
     try {
       const query = new URLSearchParams({ date: date.value, serviceId: treatment.value, therapistId: therapist.value || 'any' });
       const response = await fetch(`/api/booking/availability?${query}`, { headers: { Accept: 'application/json' } });
@@ -69,6 +123,7 @@ export function initBooking({ whatsapp }) {
         time.disabled = false;
         canReserve = true;
         slotStatus.textContent = `${available.length} ${available.length === 1 ? 'time' : 'times'} available on ${date.value}.`;
+        renderTimeButtons(available.map(slot => slot.time));
       } else {
         manualTimeOptions();
         slotStatus.textContent = 'No online times are available on this date. Choose another date or send a preferred time window to our team on WhatsApp.';
@@ -90,17 +145,33 @@ export function initBooking({ whatsapp }) {
     enabled = true;
     services = options.services;
     livePanel.hidden = false;
-    treatment.innerHTML = '<option value="">Select a treatment</option>' + services.map(service => `<option value="${escapeHtml(service.id)}">${escapeHtml(service.name)}</option>`).join('');
+    treatment.innerHTML = '<option value="">Select a treatment</option>' + services.map(service => `<option value="${escapeHtml(service.id)}">${escapeHtml(service.name)} · ${Number(service.durationMinutes) || 60} min</option>`).join('');
     therapist.innerHTML = '<option value="any">No preference</option>' + (options.therapists || []).map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}${item.gender ? ` (${escapeHtml(item.gender)})` : ''}</option>`).join('');
-    if (options.minDate) date.min = options.minDate;
-    if (options.maxDate) date.max = options.maxDate;
+    if (options.minDate) date.min = minDate = options.minDate;
+    if (options.maxDate) date.max = maxDate = options.maxDate;
+    visibleStart = minDate;
+    renderDays();
     time.innerHTML = '<option value="">Choose treatment and date first</option>';
     time.disabled = true;
-    flowNote.textContent = 'Choose a treatment and date to see available times. The team confirms every request before it becomes an appointment.';
+    flowNote.textContent = 'Choose a treatment, date and time. Times shown are in South Africa time; the team confirms every request.';
     loadSlots();
   }).catch(() => { flowNote.textContent = 'Live times are unavailable. You can still send a preferred date and time by WhatsApp; the team will confirm what is possible.'; });
 
-  [treatment, therapist, date, people].forEach(field => field.addEventListener('change', () => { requestId = null; loadSlots(); }));
+  form.addEventListener('click', event => {
+    const dayButton = event.target.closest('[data-booking-day]');
+    if (dayButton) { date.value = dayButton.dataset.bookingDay; date.dispatchEvent(new Event('change', { bubbles: true })); return; }
+    const timeButton = event.target.closest('[data-booking-time]');
+    if (timeButton) { time.value = timeButton.dataset.bookingTime; time.dispatchEvent(new Event('change', { bubbles: true })); return; }
+    if (event.target.closest('.booking-date-prev')) { visibleStart = addDays(visibleStart, -7) < minDate ? minDate : addDays(visibleStart, -7); renderDays(); }
+    if (event.target.closest('.booking-date-next')) { visibleStart = addDays(visibleStart, 7); renderDays(); }
+  });
+  [treatment, therapist, date, people].forEach(field => field.addEventListener('change', () => {
+    requestId = null;
+    if (field === date && visibleStart && (date.value < visibleStart || date.value > addDays(visibleStart, 6))) { visibleStart = date.value; renderDays(); }
+    else if (field === date) renderDays();
+    loadSlots();
+  }));
+  time.addEventListener('change', () => { requestId = null; renderSelection(); });
   form.addEventListener('input', () => { if (!submit.disabled && status.textContent) status.textContent = ''; });
   form.addEventListener('submit', async event => {
     event.preventDefault();
