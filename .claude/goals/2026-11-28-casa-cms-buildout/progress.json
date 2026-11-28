@@ -38,7 +38,7 @@
         "evidence-ledger.md#E8",
         "evidence-ledger.md#E26"
       ],
-      "receipt": "Staff creation/reset forces password change; isolated MySQL and 15-state authenticated browser journey cover role denials, session revocation, disabling access, Super Admin audit/export UI, retry and phone recovery. Independent r2 closed source-drift and missing activity/export findings. Full keyboard/dark and production identity acceptance remain open.",
+      "receipt": "Staff creation/reset forces password change; isolated MySQL and 15-state authenticated browser journey cover role denials, session revocation, disabling access, Super Admin audit/export UI, retry and phone recovery. Independent r2 closed source-drift and missing activity/export findings. A 34-state focused keyboard/dark/reduced-motion slice passed independent r3; production identity and full C11/C12 remain open.",
       "critic": "",
       "blocker": "",
       "next_action": "Repair minimum access foundation needed by booking and other CMS journeys.",
@@ -131,12 +131,14 @@
       "evidence": [
         ".experience/casa-shop-new-products/progress.md",
         "evidence-ledger.md#E10",
-        ".experience/casa-commerce-cms/evidence/browser-log.json"
+        ".experience/casa-commerce-cms/evidence/browser-log.json",
+        "evidence-ledger.md#E28",
+        ".experience/casa-commerce-cms/payment-provider-research-2026-11-28.md"
       ],
-      "receipt": "CMS-added products/stock and guarded manual order payment state implemented. Amount must match priced collection subtotal, delivery/unpriced orders cannot be marked paid, and structured staff payment record is visible; isolated browser/data evidence is supporting only. Gateway checkout and final acceptance owed.",
+      "receipt": "CMS-added products/stock and guarded manual order payment state implemented. Local stock holds now serialize concurrent confirmations, show unheld quantity to visitors and staff, release on cancellation and deduct once on fulfilment; isolated MySQL and 390/1280 browser evidence plus independent review support the increment. Existing live inventory/manual adjustments still need reconciliation. Gateway checkout, refund, settlement and final acceptance owed.",
       "critic": "",
       "blocker": "",
-      "next_action": "Audit products/orders and implement independent catalogue, stock and draft-order paths while payment decision waits.",
+      "next_action": "Reconcile legacy stock in a read-only production baseline and isolated copy; prepare frozen totals and expiring hosted checkout behind a disabled flag while merchant and policy decisions wait.",
       "exit_criteria": "Staff controls catalogue/stock and customer cart reflects correct product and totals; no paid selling claim yet",
       "failure_action": "Trace catalogue, totals and stock mismatch, repair"
     },
@@ -212,11 +214,13 @@
       "dependencies": [
         "CMS-01"
       ],
-      "evidence": [],
-      "receipt": "",
+      "evidence": [
+        ".experience/casa-commerce-cms/payment-provider-research-2026-11-28.md"
+      ],
+      "receipt": "Official provider research recommends Yoco hosted Checkout API with Payfast fallback and documents real fees, webhook/refund proof and merchant prerequisites. Casa's actual provider account and fulfilment/refund/tax choices remain unselected.",
       "critic": "",
       "blocker": "",
-      "next_action": "Compare free-first providers and present concrete operating/cost choices only when decision is needed.",
+      "next_action": "Use the researched Yoco/Payfast comparison when Casa can authorize a merchant account and policies; keep live Pay off until then.",
       "exit_criteria": "Recorded authorized provider choice and policies; no purchase without approval",
       "failure_action": "Keep paid checkout unreleased; advance independent catalogue work"
     },
@@ -243,7 +247,7 @@
       "id": "CMS-07",
       "phase": "Acceptance and release",
       "task": "Run cross-role regression, final independent blind review, repair and production verification",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "owner": "Codex and independent critic",
       "skill": "master-review-agent; experience-acceptance",
       "dependencies": [
@@ -259,8 +263,12 @@
         "CMS-G2",
         "CMS-G3"
       ],
-      "evidence": [],
-      "receipt": "",
+      "evidence": [
+        "evidence-ledger.md#E29",
+        ".experience/casa-cms-accessibility/reviews/independent-r3-verdict.json",
+        "evidence-ledger.md#E30"
+      ],
+      "receipt": "Focused 34-state accessibility slice passed independent r3 with source/asset/artifact hashes. This is partial regression evidence; all-CMS final acceptance, live inbox/payment, owner data, exact GoDaddy publish artifact and full rollback are still open.",
       "critic": "",
       "blocker": "",
       "next_action": "Assemble final route/state/viewport/revision evidence and obtain fresh adversarial review.",

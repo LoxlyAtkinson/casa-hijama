@@ -1,0 +1,50 @@
+[
+  {
+    "route": "/super-admin",
+    "state": "product-stock-held",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "sourceRevision": "7a28463139acad758e431fa47f9d16bab8e74a5b",
+    "sourceSha256": "fa6aa29c3cbc64e7f6da40ff4cea274dca9b6aeb3c0b255896bb05c1fbc25131",
+    "buildSha256": "89c9b839b3b1c54af89a9ccf8c73584a7145961cc78062adcd831a1881442c0e",
+    "timestamp": "2026-11-28T21:42:39.059Z",
+    "action": "Confirm one of two orders for the last unit, then open Products",
+    "actual": "1 held for confirmed orders · 0 units not held · 0 available to new customers",
+    "result": "PASS",
+    "screenshot": "order-stock-held-1280.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "product-stock-held",
+    "viewport": {
+      "width": 390,
+      "height": 800
+    },
+    "sourceRevision": "7a28463139acad758e431fa47f9d16bab8e74a5b",
+    "sourceSha256": "fa6aa29c3cbc64e7f6da40ff4cea274dca9b6aeb3c0b255896bb05c1fbc25131",
+    "buildSha256": "89c9b839b3b1c54af89a9ccf8c73584a7145961cc78062adcd831a1881442c0e",
+    "timestamp": "2026-11-28T21:42:39.220Z",
+    "action": "Confirm one of two orders for the last unit, then open Products",
+    "actual": "1 held for confirmed orders · 0 units not held · 0 available to new customers",
+    "result": "PASS",
+    "screenshot": "order-stock-held-390.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "product-stock-unavailable",
+    "viewport": {
+      "width": 390,
+      "height": 800
+    },
+    "sourceRevision": "7a28463139acad758e431fa47f9d16bab8e74a5b",
+    "sourceSha256": "fa6aa29c3cbc64e7f6da40ff4cea274dca9b6aeb3c0b255896bb05c1fbc25131",
+    "buildSha256": "89c9b839b3b1c54af89a9ccf8c73584a7145961cc78062adcd831a1881442c0e",
+    "timestamp": "2026-11-28T21:42:39.894Z",
+    "action": "Mark a held product unavailable and reopen Products",
+    "actual": "1 held for confirmed orders · 0 units not held · Marked unavailable in the shop",
+    "result": "PASS",
+    "screenshot": "order-stock-unavailable-390.png"
+  }
+]

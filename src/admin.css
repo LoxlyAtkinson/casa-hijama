@@ -83,3 +83,4 @@
 .admin-checkin-answers dt{margin-bottom:7px;color:var(--teal-dark);font-size:.65rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 .admin-checkin-answers dd{margin:0;color:var(--ink);font-size:.8rem;line-height:1.5;overflow-wrap:anywhere}
 @media(max-width:560px){.admin-checkin-answers{grid-template-columns:1fr}}
+.admin-stock-note{display:block;margin-top:7px;color:var(--muted);font-size:.78rem;line-height:1.5}

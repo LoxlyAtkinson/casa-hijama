@@ -1,0 +1,20 @@
+# Independent source re-review: order stock holds (r2)
+
+Reviewed 2026-11-28 by `/root/order_stock_review`, separate from the builder. Scope: the current local, uncommitted source in `server/order-stock.mjs`, `server/public-api.mjs`, `server/admin-api.mjs`, `server/db.mjs`, `server/migrations/001-init.mjs`, `server/operations.mjs`, `src/admin.js`, and `server/tests/order-stock.integration.mjs`; C7–C8 of `.experience/casa-cms-buildout/contract-and-section-map.md`. Shared filesystem and concurrent edits limit revision blinding. This is a source/isolated-test review, not rendered or live acceptance.
+
+## R1 repairs rechecked
+
+- **Public snapshot race: repaired in source.** `server/public-api.mjs:97-105` and `:130-143` now select on-hand and the correlated held sum in one SQL statement via `reservedStockSql`. The request path still locks product rows and rechecks. This removes the specific two-autocommit-read inconsistency reported in r1.
+- **Index: repaired in source and new-schema test.** `server/migrations/001-init.mjs:52` creates `(product_id, order_id)` on new installations; `server/db.mjs:212-219` adds it once for existing installations. The focused isolated test passed against a new schema. The old-schema migration path still needs its own isolated proof before release.
+- **Concurrent reservation: verified in isolated MySQL.** I reran `server/tests/order-stock.integration.mjs` with the local test container. It reported `holds, concurrent confirmation (219 ms), release, fulfilment and idempotent deduction passed`; the test asserts simultaneous one-unit confirmations yield exactly one 200 and one 409, then checks release, paid fulfilment, a repeated fulfilment and the audit. This is narrower than full provider/payment/legacy coverage.
+- **Staff inventory breakdown: repaired in source during r2.** `server/admin-api.mjs:86` now provides held and unheld counts from a single stock query. The first draft of `src/admin.js:151-158` incorrectly said hidden/unavailable stock was available to customers; the builder then changed the note to distinguish unheld physical units from shop sellability. I read the corrected source. The browser capture remains pending.
+
+## Open findings
+
+1. **High release gate — legacy inventory baseline remains unknown.** `server/order-stock.mjs:3-6` counts all historical confirmed/awaiting/paid orders as holds and `:43-49` deducts on a future paid-to-fulfilled transition. There is no migration marker or production stock reconciliation to distinguish old orders whose physical quantity was already reduced manually. A live cutover could understate stock or deduct a legacy paid order twice. Read-only production counts and owner-confirmed baseline are needed, followed by a rehearsed migration against a copy. Do not enable/release this stock calculation against the live database solely on the new-install test.
+2. **C8 open — checkout-bound expiry and verified settlement are absent.** A confirmed/awaiting order holds stock indefinitely until staff action (`server/order-stock.mjs:3`); current `PAID` remains staff-entered payment evidence. Provider attempts, expiry/release, signed webhook, refunds, tax/shipping rules and settlement reconciliation remain required before C8.
+3. **Test coverage not yet broad enough for complete C7/C8.** The focused test has simultaneous one-SKU confirmation and fulfilment. It does not exercise multi-item rollback, old-schema index migration, legacy orders, hidden/unavailable status wording, or provider webhook/expiry. No full browser evidence for the corrected admin note was supplied to this reviewer.
+
+## Judgment
+
+The local tracked-stock transaction path is stronger and the demonstrated concurrent one-unit race is handled. The current increment is **not accepted as a complete C7/C8 or live release**. Exact next step for this source slice: recapture the corrected admin note, prove old-schema migration and multi-item rollback in isolated MySQL, then inspect and reconcile live legacy order/stock data before any production cutover. Full journey and payment acceptance remain separate gates.

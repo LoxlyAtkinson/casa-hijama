@@ -1,0 +1,23 @@
+{
+  "phase": "admin availability",
+  "error": "AssertionError [ERR_ASSERTION]: availability navigation lost keyboard focus after rerender: {\"tag\":\"BODY\",\"view\":null,\"heading\":false}",
+  "stack": "AssertionError [ERR_ASSERTION]: availability navigation lost keyboard focus after rerender: {\"tag\":\"BODY\",\"view\":null,\"heading\":false}\n    at file:///C:/Users/loxly/Desktop/Projects/Loxly%20-%20Personal%20Projects/Websites/Casa%20Hajima/scripts/verify-cms-accessibility.mjs:82:5",
+  "observations": [
+    {
+      "route": "/super-admin",
+      "state": "admin-overview",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "sourceRevision": "7a28463139acad758e431fa47f9d16bab8e74a5b",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T21:10:25.357Z",
+      "action": "Sign in with Enter",
+      "expected": "Admin overview and keyboard navigation appear",
+      "actual": "Overview shown; 13 navigation controls",
+      "result": "PASS",
+      "screenshot": "admin-overview-1280.png"
+    }
+  ]
+}

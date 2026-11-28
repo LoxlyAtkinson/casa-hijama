@@ -1,5 +1,6 @@
 import { bad, email, HttpError, integer, phone, requestId, string, whatsapp } from './api-utils.mjs';
 import { settings } from './db.mjs';
+import { availableStock, reservedStock, reservedStockSql } from './order-stock.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
 import { enqueueEnquiryNotice, enqueueRequestNotice, notificationReadiness } from './notifications.mjs';
 
@@ -94,12 +95,14 @@ function freeFor(occupied, therapistId, indexes) {
 }
 
 export async function catalog(db) {
-  const [rows] = await db.query('SELECT id, name, category, description, price_cents, price_label, image, stock_status, stock_quantity, active, featured FROM products WHERE active = 1 ORDER BY id');
+  const [rows] = await db.query(`SELECT p.id, p.name, p.category, p.description, p.price_cents, p.price_label, p.image,
+    p.stock_status, p.stock_quantity, p.active, p.featured, ${reservedStockSql} AS reserved
+    FROM products p WHERE p.active = 1 ORDER BY p.id`);
   return { products: rows.map(row => ({
     id: row.id, name: row.name, cat: row.category, desc: row.description,
     price: row.price_cents == null ? null : row.price_cents / 100,
     priceLabel: row.price_label, image: row.image, stockStatus: row.stock_status,
-    stockQuantity: row.stock_quantity, active: Boolean(row.active), featured: Boolean(row.featured),
+    stockQuantity: availableStock(row, row.reserved), active: Boolean(row.active), featured: Boolean(row.featured),
   })) };
 }
 
@@ -127,8 +130,8 @@ function orderItems(input) {
 export async function quoteOrder(db, input) {
   const itemMap = orderItems(input);
   const ids = [...itemMap.keys()];
-  const [products] = await db.query(`SELECT id, name, price_cents, price_label, stock_status, stock_quantity
-    FROM products WHERE active = 1 AND id IN (${ids.map(() => '?').join(',')})`, ids);
+  const [products] = await db.query(`SELECT p.id, p.name, p.price_cents, p.price_label, p.stock_status, p.stock_quantity,
+    ${reservedStockSql} AS reserved FROM products p WHERE p.active = 1 AND p.id IN (${ids.map(() => '?').join(',')})`, ids);
   if (products.length !== ids.length) throw new HttpError(409, 'PRODUCT_UNAVAILABLE', 'A product in your bag is no longer available. Refresh the shop and try again.');
   let knownCents = 0;
   let hasUnknownPrices = false;
@@ -136,7 +139,7 @@ export async function quoteOrder(db, input) {
   const items = ids.map(id => {
     const product = byId.get(id);
     const quantity = itemMap.get(id);
-    if (product.stock_status === 'unavailable' || (product.stock_quantity != null && product.stock_quantity < quantity)) {
+    if (product.stock_status === 'unavailable' || (availableStock(product, product.reserved) ?? Infinity) < quantity) {
       throw new HttpError(409, 'PRODUCT_UNAVAILABLE', `${product.name} is currently unavailable in that quantity.`);
     }
     const lineCents = product.price_cents == null ? null : product.price_cents * quantity;
@@ -184,11 +187,12 @@ export async function createOrder(db, input) {
     const ids = [...itemMap.keys()];
     const placeholders = ids.map(() => '?').join(',');
     const [products] = await connection.query(`SELECT id, name, price_cents, price_label, stock_status, stock_quantity FROM products WHERE active = 1 AND id IN (${placeholders}) FOR UPDATE`, ids);
+    const reserved = await reservedStock(connection, ids);
     if (products.length !== ids.length) throw bad('A product in your bag is no longer available.');
     let known = 0;
     let unknown = false;
     for (const product of products) {
-      if (product.stock_status === 'unavailable' || (product.stock_quantity != null && product.stock_quantity < itemMap.get(product.id))) throw bad(`${product.name} is currently unavailable.`);
+      if (product.stock_status === 'unavailable' || (availableStock(product, reserved.get(product.id)) ?? Infinity) < itemMap.get(product.id)) throw bad(`${product.name} is currently unavailable.`);
       if (product.price_cents == null) unknown = true;
       else known += product.price_cents * itemMap.get(product.id);
     }

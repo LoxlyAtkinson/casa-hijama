@@ -148,6 +148,20 @@ export function initAdmin() {
     const selected = items.find(item => item.id === state.selectedProductId) || items[0];
     state.selectedProductId = selected?.id ?? null;
     shell(`<section class="admin-page-heading"><div><span class="admin-kicker">THE WELLNESS EDIT</span><h1>Your collection.</h1><p>Keep prices and product details accurate for every visitor.</p></div><button class="admin-outline" type="button" data-admin-action="new-product">+ Add product</button></section><div class="admin-split"><section class="admin-list-panel"><div class="admin-list-head"><strong>${items.length} products</strong><span>Choose an item to edit</span></div><div class="admin-product-list">${items.map(item => `<button type="button" class="admin-product-row${state.selectedProductId === item.id ? ' is-selected' : ''}" data-product-id="${item.id}"><span class="admin-product-thumb">${item.image ? `<img src="${escapeHtml(item.image)}" alt="">` : '✳'}</span><span class="admin-product-meta"><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.cat)} · ${money(item.price)}</small></span><span class="admin-product-state ${item.active === false ? 'is-off' : ''}">${item.active === false ? 'Hidden' : item.stockStatus === 'out' ? 'Sold out' : 'Live'}</span></button>`).join('')}</div></section><section class="admin-detail-panel">${productForm(selected)}</section></div>`);
+    root.querySelectorAll('.admin-product-row').forEach((row, index) => {
+      const product = items[index];
+      if (product?.active !== false && (product?.stockStatus === 'unavailable' || product?.availableQuantity === 0)) {
+        row.querySelector('.admin-product-state').textContent = 'Sold out';
+      }
+    });
+    const stockInput = root.querySelector('.admin-edit-form input[name="stockQuantity"]');
+    if (stockInput && selected?.id) {
+      const held = Number(selected.reservedQuantity || 0);
+      const unheld = selected.stockQuantity == null ? 'Stock is otherwise not tracked' : `${Number(selected.availableQuantity || 0)} units not held`;
+      const saleState = selected.active === false ? 'Hidden from the shop' : selected.stockStatus === 'unavailable' ? 'Marked unavailable in the shop' : selected.stockQuantity == null ? 'Confirm availability before accepting an order' : `${Number(selected.availableQuantity || 0)} available to new customers`;
+      const summary = `${held} held for confirmed orders · ${unheld} · ${saleState}`;
+      stockInput.insertAdjacentHTML('afterend', `<small class="admin-stock-note">${summary}</small>`);
+    }
   }
 
   function statusOptions(current, options) {
@@ -414,7 +428,7 @@ export function initAdmin() {
     shell(`<section class="admin-page-heading"><div><span class="admin-kicker">TEMPORARY INTERRUPTION</span><h1>We could not load this view.</h1><p>${escapeHtml(message)}</p></div><button type="button" class="admin-outline" data-admin-action="retry">Try again ↗</button></section>`);
   }
 
-  async function load(view) {
+  async function load(view, restoreNavigationFocus = false) {
     if (state.admin?.mustChangePassword) { renderRequiredPasswordChange(); return; }
     if (['accounts', 'operations'].includes(view) && !superPortal) return;
     const sequence = ++loadSequence;
@@ -456,6 +470,10 @@ export function initAdmin() {
       if (sequence !== loadSequence || error === stale) return;
       if (error.status === 401) { state.admin = null; await showLogin('Your session ended. Please sign in again.'); }
       else renderError(error.message);
+    } finally {
+      if (restoreNavigationFocus && state.admin && sequence === loadSequence) {
+        root.querySelector(`.admin-sidebar nav [data-admin-view="${view}"]`)?.focus();
+      }
     }
   }
 
@@ -473,7 +491,7 @@ export function initAdmin() {
     const view = event.target.closest('[data-admin-view]');
     if (view) {
       if (hasUnsavedBookingDraft() && !window.confirm('You have unsaved Booking setup changes. Leave without saving them?')) return;
-      await load(view.dataset.adminView); return;
+      await load(view.dataset.adminView, true); return;
     }
     const product = event.target.closest('[data-product-id]');
     if (product) { state.selectedProductId = Number(product.dataset.productId); renderProducts(state.payload.products || []); return; }
