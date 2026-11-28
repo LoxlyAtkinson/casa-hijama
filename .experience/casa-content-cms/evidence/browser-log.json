@@ -1,0 +1,210 @@
+[
+  {
+    "route": "/products?cms-preview=1",
+    "state": "draft-shop-banner",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:38:51.913Z",
+    "action": "Open Shop draft preview",
+    "expected": "Private banner identifies draft state",
+    "actual": "PRIVATE DRAFT PREVIEW · Revision 2. Visitors still see the published version.",
+    "result": "PASS",
+    "screenshot": "draft-shop-desktop.png"
+  },
+  {
+    "route": "/products?cms-preview=1",
+    "state": "draft-shop-intro",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:38:52.113Z",
+    "action": "Scroll to Shop introduction",
+    "expected": "Saved draft introduction appears",
+    "actual": "A private collection preview.",
+    "result": "PASS",
+    "screenshot": "draft-shop-intro-desktop.png"
+  },
+  {
+    "route": "/cupping-therapy?cms-preview=1",
+    "state": "draft-treatment",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:38:53.532Z",
+    "action": "Open treatment draft preview",
+    "expected": "Saved wet cupping copy appears in private preview",
+    "actual": "A private treatment preview for Casa visitors.",
+    "result": "PASS",
+    "screenshot": "draft-treatment-desktop.png"
+  },
+  {
+    "route": "/more-information?cms-preview=1",
+    "state": "draft-information",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:38:54.572Z",
+    "action": "Open FAQ in private draft preview",
+    "expected": "Visit and FAQ copy use saved draft while public API remains published",
+    "actual": "Ask Casa directly about your available treatment options.",
+    "result": "PASS",
+    "screenshot": "draft-information-desktop.png"
+  },
+  {
+    "route": "/?cms-preview=1",
+    "state": "draft-preview",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:38:55.495Z",
+    "action": "Save draft and open private preview",
+    "expected": "Draft headline appears only in signed-in preview",
+    "actual": "A private Casa preview.",
+    "result": "PASS",
+    "screenshot": "draft-desktop.png"
+  },
+  {
+    "route": "/more-information",
+    "state": "published-information-mobile",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:39:00.085Z",
+    "action": "Open published information on phone width",
+    "expected": "Saved visit copy appears without horizontal overflow",
+    "actual": "A private visit preview for Casa visitors.",
+    "result": "PASS",
+    "screenshot": "published-information-mobile.png"
+  },
+  {
+    "route": "/products",
+    "state": "published-shop-intro",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:39:00.324Z",
+    "action": "Publish saved draft",
+    "expected": "Live Shop introduction changes",
+    "actual": "A private collection preview.",
+    "result": "PASS",
+    "screenshot": "published-shop-intro-desktop.png"
+  },
+  {
+    "route": "/",
+    "state": "published",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:39:00.662Z",
+    "action": "Publish saved draft",
+    "expected": "Live headline changes to saved draft",
+    "actual": "A private Casa preview.",
+    "result": "PASS",
+    "screenshot": "published-desktop.png"
+  },
+  {
+    "route": "/products",
+    "state": "rolled-back-shop-intro",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:39:03.407Z",
+    "action": "Restore initial version",
+    "expected": "Live Shop introduction returns to published original",
+    "actual": "Explore the collection, then ask our team about availability via WhatsApp.",
+    "result": "PASS",
+    "screenshot": "rolled-back-shop-intro-desktop.png"
+  },
+  {
+    "route": "/",
+    "state": "rolled-back",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:39:06.837Z",
+    "action": "Restore initial version",
+    "expected": "Live headline returns to original",
+    "actual": "Feel at home.",
+    "result": "PASS",
+    "screenshot": "rolled-back-desktop.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "content-editor-mobile",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:39:07.561Z",
+    "action": "Open content editor on narrow viewport",
+    "expected": "Fields and actions fit width",
+    "actual": "Visible without horizontal overflow",
+    "result": "PASS",
+    "screenshot": "editor-mobile.png"
+  },
+  {
+    "route": "/?cms-preview=1",
+    "state": "unsigned-preview-fallback",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:39:09.829Z",
+    "action": "Open draft preview without CMS sign-in",
+    "expected": "Only published copy and unavailable banner appear",
+    "actual": "Draft preview is unavailable. This is the published website; sign in to the CMS to review your draft.",
+    "result": "PASS",
+    "screenshot": "unsigned-preview-mobile.png"
+  },
+  {
+    "route": "/admin",
+    "state": "staff-content-editor",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "4f357b44300a021bf317bf5a81d510d9ed3e1bfc",
+    "buildSha256": "34d4d31aa094eeed300c6a1b3126de31eef15ecf9554fa79add7359959597c3f",
+    "timestamp": "2026-11-28T18:39:12.262Z",
+    "action": "Staff signs in and opens Website content",
+    "expected": "Content editor opens without team-account controls",
+    "actual": "Editor visible; team accounts hidden",
+    "result": "PASS",
+    "screenshot": "staff-editor-desktop.png"
+  }
+]

@@ -1,0 +1,383 @@
+import { bad, email, HttpError, integer, phone, requestId, string, whatsapp } from './api-utils.mjs';
+import { settings } from './db.mjs';
+import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
+import { enqueueEnquiryNotice, enqueueRequestNotice, notificationReadiness } from './notifications.mjs';
+
+const zone = 'Africa/Johannesburg';
+const displayMoney = cents => `R${(cents / 100).toLocaleString('en-ZA', { maximumFractionDigits: 2 })}`;
+const minLeadMs = 12 * 60 * 60 * 1000;
+
+export function localToday() {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function addDays(date, days) {
+  const result = new Date(`${date}T00:00:00Z`);
+  result.setUTCDate(result.getUTCDate() + days);
+  return result.toISOString().slice(0, 10);
+}
+
+export function validateDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw bad('Choose a valid date.');
+  const parsed = new Date(`${value}T00:00:00Z`);
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) throw bad('Choose a valid date.');
+  const today = localToday();
+  if (value < today || value > addDays(today, 60)) throw bad('Choose a date within the next 60 days.');
+  return value;
+}
+
+export function minutes(value) {
+  if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw bad('Choose a valid time.');
+  const [hour, minute] = value.split(':').map(Number);
+  return hour * 60 + minute;
+}
+
+export function clock(value) { return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`; }
+
+export function serviceLength(service) { return Math.ceil((Number(service.duration_minutes) + Number(service.buffer_minutes)) / 15) * 15; }
+
+export function windowsFor(config, date) {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const rows = config?.[day] ?? config?.[String(day)] ?? [];
+  return Array.isArray(rows) ? rows.filter(row => Array.isArray(row) && row.length === 2).map(row => [minutes(row[0]), minutes(row[1])]) : [];
+}
+
+export function isClosedDate(config, date) {
+  return Array.isArray(config.closed_dates) && config.closed_dates.includes(date);
+}
+
+export function candidateTimes(config, date, service) {
+  const length = serviceLength(service);
+  const windows = windowsFor(config, date);
+  const result = [];
+  for (const [start, end] of windows) for (let minute = Math.ceil(start / 30) * 30; minute + length <= end; minute += 30) {
+    const instant = Date.parse(`${date}T${clock(minute)}:00+02:00`);
+    if (instant >= Date.now() + minLeadMs) result.push(minute);
+  }
+  return result;
+}
+
+async function activeService(db, id) {
+  const [rows] = await db.execute('SELECT * FROM services WHERE id = ? AND active = 1', [id]);
+  if (!rows.length) throw bad('Choose an available treatment.');
+  return rows[0];
+}
+
+async function activeTherapists(db, requested) {
+  const [rows] = requested === 'any'
+    ? await db.query('SELECT * FROM therapists WHERE active = 1 ORDER BY sort_order, id')
+    : await db.execute('SELECT * FROM therapists WHERE id = ? AND active = 1', [requested]);
+  if (!rows.length) throw bad('Choose an available therapist.');
+  return rows;
+}
+
+async function reserved(db, date) {
+  const [rows] = await db.execute('SELECT therapist_id, slot_index FROM booking_slots WHERE booking_date = ?', [date]);
+  const byTherapist = new Map();
+  for (const row of rows) {
+    if (!byTherapist.has(row.therapist_id)) byTherapist.set(row.therapist_id, new Set());
+    byTherapist.get(row.therapist_id).add(row.slot_index);
+  }
+  return byTherapist;
+}
+
+export function slotIndexes(start, length) {
+  const result = [];
+  for (let minute = start; minute < start + length; minute += 15) result.push(minute / 15);
+  return result;
+}
+
+function freeFor(occupied, therapistId, indexes) {
+  const held = occupied.get(therapistId) ?? new Set();
+  return indexes.every(index => !held.has(index));
+}
+
+export async function catalog(db) {
+  const [rows] = await db.query('SELECT id, name, category, description, price_cents, price_label, image, stock_status, stock_quantity, active, featured FROM products WHERE active = 1 ORDER BY id');
+  return { products: rows.map(row => ({
+    id: row.id, name: row.name, cat: row.category, desc: row.description,
+    price: row.price_cents == null ? null : row.price_cents / 100,
+    priceLabel: row.price_label, image: row.image, stockStatus: row.stock_status,
+    stockQuantity: row.stock_quantity, active: Boolean(row.active), featured: Boolean(row.featured),
+  })) };
+}
+
+async function orderResponse(db, id, phoneNumber) {
+  const [[order]] = await db.execute('SELECT * FROM orders WHERE id = ?', [id]);
+  const [items] = await db.execute('SELECT product_name, quantity, unit_price_cents, price_label FROM order_items WHERE order_id = ? ORDER BY id', [id]);
+  const lines = items.map(item => `${item.quantity} × ${item.product_name} — ${item.unit_price_cents == null ? 'price to confirm' : displayMoney(item.unit_price_cents)} each`);
+  const message = `Assalamu alaikum Casa Hijama, I have sent an order request (${order.reference}).\n\n${lines.join('\n')}\n\nKnown-price subtotal: ${displayMoney(order.known_subtotal_cents)}${order.has_unknown_prices ? ' (excluding items awaiting a price)' : ''}\n${order.fulfillment_method === 'delivery' ? `Delivery address: ${order.delivery_address}` : 'Collection at Casa Hijama'}\nName: ${order.customer_name}\nPhone: ${order.customer_phone}${order.notes ? `\nNotes: ${order.notes}` : ''}\n\nPlease confirm availability, final price and payment arrangements. I understand this is a request until confirmed.`;
+  return { reference: order.reference, status: order.status, knownSubtotal: order.known_subtotal_cents / 100, hasUnknownPrices: Boolean(order.has_unknown_prices), whatsappUrl: whatsapp(phoneNumber, message) };
+}
+
+function orderItems(input) {
+  if (!Array.isArray(input.items) || !input.items.length || input.items.length > 30) throw bad('Add at least one product to your bag.');
+  const itemMap = new Map();
+  for (const item of input.items) {
+    if (!item || typeof item !== 'object') throw bad('Choose a valid product.');
+    const id = integer(item.id, 'Product', 1, 1000000);
+    const quantity = integer(item.quantity, 'Quantity', 1, 99);
+    itemMap.set(id, (itemMap.get(id) || 0) + quantity);
+  }
+  if ([...itemMap.values()].some(value => value > 99)) throw bad('Quantity is too high.');
+  return itemMap;
+}
+
+export async function quoteOrder(db, input) {
+  const itemMap = orderItems(input);
+  const ids = [...itemMap.keys()];
+  const [products] = await db.query(`SELECT id, name, price_cents, price_label, stock_status, stock_quantity
+    FROM products WHERE active = 1 AND id IN (${ids.map(() => '?').join(',')})`, ids);
+  if (products.length !== ids.length) throw new HttpError(409, 'PRODUCT_UNAVAILABLE', 'A product in your bag is no longer available. Refresh the shop and try again.');
+  let knownCents = 0;
+  let hasUnknownPrices = false;
+  const byId = new Map(products.map(product => [product.id, product]));
+  const items = ids.map(id => {
+    const product = byId.get(id);
+    const quantity = itemMap.get(id);
+    if (product.stock_status === 'unavailable' || (product.stock_quantity != null && product.stock_quantity < quantity)) {
+      throw new HttpError(409, 'PRODUCT_UNAVAILABLE', `${product.name} is currently unavailable in that quantity.`);
+    }
+    const lineCents = product.price_cents == null ? null : product.price_cents * quantity;
+    if (lineCents == null) hasUnknownPrices = true;
+    else knownCents += lineCents;
+    return {
+      id, name: product.name, quantity,
+      unitPrice: product.price_cents == null ? null : product.price_cents / 100,
+      priceLabel: product.price_label,
+      lineTotal: lineCents == null ? null : lineCents / 100,
+      stockStatus: product.stock_status,
+    };
+  });
+  return {
+    knownSubtotal: knownCents / 100,
+    hasUnknownPrices,
+    items,
+    caveat: hasUnknownPrices
+      ? 'Subtotal excludes items awaiting a price. Availability, delivery and final total are confirmed by Casa Hijama.'
+      : 'Availability, delivery and final total are confirmed by Casa Hijama.',
+  };
+}
+
+export async function createOrder(db, input) {
+  const customer = input.customer ?? {};
+  const name = string(customer.name, 'Name', 160);
+  const contact = phone(customer.phone);
+  const contactEmail = email(customer.email);
+  const fulfillment = input.fulfillment ?? {};
+  if (!['collection', 'delivery'].includes(fulfillment.method)) throw bad('Choose collection or delivery.');
+  const address = fulfillment.method === 'delivery' ? string(fulfillment.address, 'Delivery address', 500) : null;
+  const notes = string(input.notes, 'Notes', 500, false) || null;
+  if (input.consent !== true) throw bad('Please confirm this is an order request.');
+  const uniqueRequest = requestId(input.requestId);
+  const itemMap = orderItems(input);
+  const config = await settings(db);
+  const phoneNumber = config.whatsapp_phone || '27838738292';
+  if (uniqueRequest) {
+    const [existing] = await db.execute('SELECT id FROM orders WHERE request_id = ?', [uniqueRequest]);
+    if (existing.length) return orderResponse(db, existing[0].id, phoneNumber);
+  }
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const ids = [...itemMap.keys()];
+    const placeholders = ids.map(() => '?').join(',');
+    const [products] = await connection.query(`SELECT id, name, price_cents, price_label, stock_status, stock_quantity FROM products WHERE active = 1 AND id IN (${placeholders}) FOR UPDATE`, ids);
+    if (products.length !== ids.length) throw bad('A product in your bag is no longer available.');
+    let known = 0;
+    let unknown = false;
+    for (const product of products) {
+      if (product.stock_status === 'unavailable' || (product.stock_quantity != null && product.stock_quantity < itemMap.get(product.id))) throw bad(`${product.name} is currently unavailable.`);
+      if (product.price_cents == null) unknown = true;
+      else known += product.price_cents * itemMap.get(product.id);
+    }
+    const [created] = await connection.execute(`INSERT INTO orders
+      (request_id, customer_name, customer_phone, customer_email, fulfillment_method, delivery_address, notes, known_subtotal_cents, has_unknown_prices)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [uniqueRequest, name, contact, contactEmail, fulfillment.method, address, notes, known, unknown ? 1 : 0]);
+    const reference = `CHO-${String(created.insertId).padStart(6, '0')}`;
+    await connection.execute('UPDATE orders SET reference = ? WHERE id = ?', [reference, created.insertId]);
+    for (const product of products) await connection.execute(`INSERT INTO order_items
+      (order_id, product_id, product_name, quantity, unit_price_cents, price_label) VALUES (?, ?, ?, ?, ?, ?)`,
+      [created.insertId, product.id, product.name, itemMap.get(product.id), product.price_cents, product.price_label]);
+    await connection.commit();
+    return orderResponse(db, created.insertId, phoneNumber);
+  } catch (error) {
+    await connection.rollback();
+    if (uniqueRequest && error.code === 'ER_DUP_ENTRY') {
+      const [existing] = await db.execute('SELECT id FROM orders WHERE request_id = ?', [uniqueRequest]);
+      if (existing.length) return orderResponse(db, existing[0].id, phoneNumber);
+    }
+    throw error;
+  } finally { connection.release(); }
+}
+
+export async function bookingOptions(db) {
+  const config = await settings(db);
+  const emailState = await notificationReadiness(db);
+  const [services] = await db.query('SELECT id, name, duration_minutes, buffer_minutes FROM services WHERE active = 1 ORDER BY sort_order, id');
+  const [therapists] = await db.query('SELECT id, name FROM therapists WHERE active = 1 ORDER BY sort_order, id');
+  const today = localToday();
+  return {
+    enabled: Boolean(config.booking_enabled) && emailState.ready && Object.values(config.opening_hours || {}).some(rows => Array.isArray(rows) && rows.length),
+    emailNotificationsReady: emailState.ready,
+    timezone: zone,
+    closedDates: Array.isArray(config.closed_dates) ? config.closed_dates : [],
+    weeklyOffDays: Object.values(config.opening_hours || {}).some(rows => Array.isArray(rows) && rows.length)
+      ? Array.from({ length: 7 }, (_, day) => day).filter(day => !Array.isArray(config.opening_hours?.[day]) || config.opening_hours[day].length === 0)
+      : [],
+    services: services.map(row => ({ id: row.id, name: row.name, durationMinutes: row.duration_minutes, bufferMinutes: row.buffer_minutes })),
+    therapists,
+    minDate: today,
+    maxDate: addDays(today, 60),
+  };
+}
+
+export async function availability(db, query) {
+  const date = validateDate(query.get('date'));
+  const serviceId = integer(query.get('serviceId'), 'Treatment', 1, 1000000);
+  const therapistId = query.get('therapistId') === 'any' || !query.get('therapistId') ? 'any' : integer(query.get('therapistId'), 'Therapist', 1, 1000000);
+  const config = await settings(db);
+  if (isClosedDate(config, date)) return { date, slots: [], closed: true, message: 'Casa Hijama is closed on this date. Choose another day.' };
+  if (!windowsFor(config.opening_hours, date).length) return { date, slots: [], closed: true, message: 'Casa Hijama is closed on this weekday. Choose another day.' };
+  if (!config.booking_enabled || !(await notificationReadiness(db)).ready) return { date, slots: [], message: 'Online times are not available yet. Please request a time on WhatsApp.' };
+  const service = await activeService(db, serviceId);
+  const therapists = await activeTherapists(db, therapistId);
+  const candidates = candidateTimes(config.opening_hours, date, service);
+  const occupied = await reserved(db, date);
+  return { date, slots: candidates.map(start => ({ time: clock(start), available: therapists.some(therapist => freeFor(occupied, therapist.id, slotIndexes(start, serviceLength(service)))) })) };
+}
+
+async function bookingResponse(db, id, phoneNumber) {
+  const [[row]] = await db.execute('SELECT * FROM bookings WHERE id = ?', [id]);
+  const time = clock(row.start_minute);
+  const message = `Assalamu alaikum Casa Hijama, I have requested an appointment (${row.reference}).\n\nName: ${row.customer_name}\nPhone: ${row.customer_phone}\nTreatment: ${row.service_name}\nPreferred date: ${row.booking_date}\nPreferred time: ${time}\nTherapist: ${row.therapist_name}${row.notes ? `\nNotes: ${row.notes}` : ''}\n\nI understand this request must be confirmed by the Casa Hijama team.`;
+  return { reference: row.reference, status: row.status, whatsappUrl: whatsapp(phoneNumber, message) };
+}
+
+export async function createBooking(db, input) {
+  if (input.consent !== true) throw bad('Please confirm this is an appointment request.');
+  const name = string(input.name, 'Name', 160);
+  const contact = phone(input.phone);
+  const contactEmail = email(input.email, true);
+  const serviceId = integer(input.serviceId, 'Treatment', 1, 1000000);
+  const requestedTherapist = input.therapistId === 'any' || input.therapistId == null ? 'any' : integer(input.therapistId, 'Therapist', 1, 1000000);
+  const date = validateDate(input.date);
+  const start = minutes(input.time);
+  if (integer(input.people, 'Number of people', 1, 8) !== 1) throw bad('Please request group appointments on WhatsApp.');
+  const notes = string(input.notes, 'Notes', 500, false) || null;
+  const uniqueRequest = requestId(input.requestId);
+  const config = await settings(db);
+  const phoneNumber = config.whatsapp_phone || '27838738292';
+  if (uniqueRequest) {
+    const [existing] = await db.execute('SELECT id FROM bookings WHERE request_id = ?', [uniqueRequest]);
+    if (existing.length) return bookingResponse(db, existing[0].id, phoneNumber);
+  }
+  const connection = await db.getConnection();
+  let locked = false;
+  let inTransaction = false;
+  try {
+    await acquireScheduleLock(connection);
+    locked = true;
+    await connection.beginTransaction();
+    inTransaction = true;
+    if (uniqueRequest) {
+      const [repeat] = await connection.execute('SELECT id FROM bookings WHERE request_id = ?', [uniqueRequest]);
+      if (repeat.length) {
+        await connection.rollback();
+        inTransaction = false;
+        return bookingResponse(db, repeat[0].id, phoneNumber);
+      }
+    }
+    const currentConfig = await settings(connection);
+    if (!currentConfig.booking_enabled) throw new HttpError(409, 'BOOKING_NOT_CONFIGURED', 'Online times are not available yet. Please contact Casa Hijama on WhatsApp.');
+    const emailState = await notificationReadiness(connection);
+    if (!emailState.ready) throw new HttpError(503, 'EMAIL_NOT_READY', 'Online appointment requests are temporarily unavailable. Please contact Casa Hijama on WhatsApp.');
+    if (isClosedDate(currentConfig, date)) throw bad('Casa Hijama is closed on this date. Choose another day.');
+    if (!windowsFor(currentConfig.opening_hours, date).length) throw bad('Casa Hijama is closed on this weekday. Choose another day.');
+    const service = await activeService(connection, serviceId);
+    const therapists = await activeTherapists(connection, requestedTherapist);
+    if (!candidateTimes(currentConfig.opening_hours, date, service).includes(start)) throw bad('That time is outside available hours.');
+    const indexes = slotIndexes(start, serviceLength(service));
+    const occupied = await reserved(connection, date);
+    const therapist = therapists.find(row => freeFor(occupied, row.id, indexes));
+    if (!therapist) throw new HttpError(409, 'SLOT_TAKEN', 'That time has just been requested. Please choose another.');
+    const [created] = await connection.execute(`INSERT INTO bookings
+      (request_id, customer_name, customer_phone, customer_email, service_id, service_name, therapist_id, therapist_name, booking_date, start_minute, end_minute, people, notes)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`, [uniqueRequest, name, contact, contactEmail, service.id, service.name, therapist.id, therapist.name, date, start, start + serviceLength(service), notes]);
+    const reference = `CHB-${String(created.insertId).padStart(6, '0')}`;
+    await connection.execute('UPDATE bookings SET reference = ? WHERE id = ?', [reference, created.insertId]);
+    for (const slotIndex of indexes) await connection.execute('INSERT INTO booking_slots (therapist_id, booking_date, slot_index, booking_id) VALUES (?, ?, ?, ?)', [therapist.id, date, slotIndex, created.insertId]);
+    await enqueueRequestNotice(connection, { id: created.insertId, reference, customer_name: name, customer_email: contactEmail,
+      service_name: service.name, booking_date: date, start_minute: start, notification_version: 1 });
+    await connection.commit();
+    inTransaction = false;
+    return bookingResponse(db, created.insertId, phoneNumber);
+  } catch (error) {
+    if (inTransaction) await connection.rollback();
+    if (uniqueRequest && error.code === 'ER_DUP_ENTRY') {
+      const [existing] = await db.execute('SELECT id FROM bookings WHERE request_id = ?', [uniqueRequest]);
+      if (existing.length) return bookingResponse(db, existing[0].id, phoneNumber);
+    }
+    if (error.code === 'ER_DUP_ENTRY') throw new HttpError(409, 'SLOT_TAKEN', 'That time has just been requested. Please choose another.');
+    throw error;
+  } finally {
+    if (locked) await releaseScheduleLock(connection);
+    connection.release();
+  }
+}
+
+const enquiryCategories = new Set(['consultation', 'availability', 'products', 'bookings', 'other']);
+const enquiryLabels = {
+  consultation: 'Treatment consultation', availability: 'Availability', products: 'Products',
+  bookings: 'Existing booking', other: 'Other question',
+};
+
+async function enquiryResponse(db, id, phoneNumber) {
+  const [[row]] = await db.execute('SELECT * FROM enquiries WHERE id = ?', [id]);
+  const message = `Assalamu alaikum Casa Hijama, I have sent an enquiry (${row.reference}).\n\nName: ${row.customer_name}\nEmail: ${row.customer_email}${row.customer_phone ? `\nPhone: ${row.customer_phone}` : ''}\nAbout: ${enquiryLabels[row.category]}${row.message ? `\nMessage: ${row.message}` : ''}\n\nPlease get back to me when you can.`;
+  return { id: row.id, reference: row.reference, status: row.status,
+    savedMessage: row.message, savedCategory: row.category,
+    savedContact: { name: row.customer_name, email: row.customer_email, phone: row.customer_phone },
+    whatsappUrl: whatsapp(phoneNumber, message) };
+}
+
+export async function createEnquiry(db, input) {
+  if (input.consent !== true) throw bad('Please agree to share your contact details with Casa Hijama.');
+  const name = string(input.name, 'Name', 160);
+  const contactEmail = email(input.email, true);
+  const contactPhone = input.phone ? phone(input.phone) : null;
+  const category = string(input.category, 'Enquiry type', 32);
+  if (!enquiryCategories.has(category)) throw bad('Choose a valid enquiry type.');
+  const message = string(input.message, 'Message', 500, false) || null;
+  const uniqueRequest = requestId(input.requestId);
+  const config = await settings(db);
+  const phoneNumber = config.whatsapp_phone || '27838738292';
+  if (uniqueRequest) {
+    const [existing] = await db.execute('SELECT id FROM enquiries WHERE request_id = ?', [uniqueRequest]);
+    if (existing.length) return enquiryResponse(db, existing[0].id, phoneNumber);
+  }
+  const connection = await db.getConnection();
+  let createdId;
+  try {
+    await connection.beginTransaction();
+    const [created] = await connection.execute(`INSERT INTO enquiries
+      (request_id, customer_name, customer_email, customer_phone, category, message)
+      VALUES (?, ?, ?, ?, ?, ?)`, [uniqueRequest, name, contactEmail, contactPhone, category, message]);
+    const reference = `CHE-${String(created.insertId).padStart(6, '0')}`;
+    await connection.execute('UPDATE enquiries SET reference = ? WHERE id = ?', [reference, created.insertId]);
+    if (category === 'bookings') await enqueueEnquiryNotice(connection, { id: created.insertId, reference, customer_name: name, category });
+    await connection.commit();
+    createdId = created.insertId;
+  } catch (error) {
+    await connection.rollback();
+    if (uniqueRequest && error.code === 'ER_DUP_ENTRY') {
+      const [existing] = await db.execute('SELECT id FROM enquiries WHERE request_id = ?', [uniqueRequest]);
+      if (existing.length) return enquiryResponse(db, existing[0].id, phoneNumber);
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+  return enquiryResponse(db, createdId, phoneNumber);
+}

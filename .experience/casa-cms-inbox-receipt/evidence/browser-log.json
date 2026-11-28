@@ -1,0 +1,155 @@
+[
+  {
+    "route": "/super-admin",
+    "state": "approved-inbox-test-form",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T20:49:28.918Z",
+    "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+    "sourceSha256": "7af52bba1029936ac5e6105e46dabae45663ebd2f04f1fa15a2e71d594a2518b",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+    "action": "Open Notifications as Super Admin",
+    "expected": "approved-inbox-test-form",
+    "actual": "Approved recipient and explicit send consent are visible",
+    "result": "PASS",
+    "screenshot": "owner-test-form-1280.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "inbox-code-pending",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T20:49:31.093Z",
+    "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+    "sourceSha256": "7af52bba1029936ac5e6105e46dabae45663ebd2f04f1fa15a2e71d594a2518b",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+    "action": "Submit approved test email",
+    "expected": "inbox-code-pending",
+    "actual": "Gateway receives code; CMS shows pending verification without exposing code",
+    "result": "PASS",
+    "screenshot": "owner-pending-1280.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "active-test-rejected",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T20:49:31.753Z",
+    "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+    "sourceSha256": "7af52bba1029936ac5e6105e46dabae45663ebd2f04f1fa15a2e71d594a2518b",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+    "action": "Request a second test for the same active inbox",
+    "expected": "active-test-rejected",
+    "actual": "Inline feedback points to test #1; no second mail was sent",
+    "result": "PASS",
+    "screenshot": "owner-active-test-1280.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "wrong-code-feedback",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T20:49:32.326Z",
+    "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+    "sourceSha256": "7af52bba1029936ac5e6105e46dabae45663ebd2f04f1fa15a2e71d594a2518b",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+    "action": "Enter an incorrect code",
+    "expected": "wrong-code-feedback",
+    "actual": "Inline error appears; no inbox proof is recorded",
+    "result": "PASS",
+    "screenshot": "owner-wrong-code-1280.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "inbox-receipt-verified",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T20:49:34.494Z",
+    "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+    "sourceSha256": "7af52bba1029936ac5e6105e46dabae45663ebd2f04f1fa15a2e71d594a2518b",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+    "action": "Enter the code from fake gateway",
+    "expected": "inbox-receipt-verified",
+    "actual": "Verified receipt appears with audit record and no code leak",
+    "result": "PASS",
+    "screenshot": "owner-verified-1280.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "expired-code-feedback",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T20:49:36.692Z",
+    "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+    "sourceSha256": "7af52bba1029936ac5e6105e46dabae45663ebd2f04f1fa15a2e71d594a2518b",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+    "action": "Enter a code after expiry",
+    "expected": "expired-code-feedback",
+    "actual": "Inline recovery says to send a new controlled test email",
+    "result": "PASS",
+    "screenshot": "owner-expired-1280.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "mobile-verified-and-expired-proof",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T20:49:38.490Z",
+    "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+    "sourceSha256": "7af52bba1029936ac5e6105e46dabae45663ebd2f04f1fa15a2e71d594a2518b",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+    "action": "Open Notifications on a phone after expiry",
+    "expected": "mobile-verified-and-expired-proof",
+    "actual": "Verified receipt remains visible; expired form is gone with a new-test next step at 390 CSS px",
+    "result": "PASS",
+    "screenshot": "owner-verified-390.png"
+  },
+  {
+    "route": "/admin",
+    "state": "staff-proof-controls-denied",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T20:49:42.509Z",
+    "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+    "sourceSha256": "7af52bba1029936ac5e6105e46dabae45663ebd2f04f1fa15a2e71d594a2518b",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+    "action": "Open Notifications as Staff and call proof endpoint",
+    "expected": "staff-proof-controls-denied",
+    "actual": "Proof controls absent and direct Staff API write denied 403",
+    "result": "PASS",
+    "screenshot": "staff-denied-390.png"
+  },
+  {
+    "route": "/super-admin",
+    "state": "send-rate-limited",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "timestamp": "2026-11-28T20:49:52.127Z",
+    "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+    "sourceSha256": "7af52bba1029936ac5e6105e46dabae45663ebd2f04f1fa15a2e71d594a2518b",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+    "action": "Request a seventh controlled test within one hour",
+    "expected": "send-rate-limited",
+    "actual": "Inline retry message appears after six durable send rows; fake gateway received exactly six",
+    "result": "PASS",
+    "screenshot": "owner-send-throttled-1280.png"
+  }
+]

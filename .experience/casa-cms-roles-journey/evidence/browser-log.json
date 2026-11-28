@@ -1,0 +1,268 @@
+{
+  "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+  "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+  "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+  "database": "disposable local MySQL",
+  "counts": {
+    "observations": 15,
+    "staffRows": 1
+  },
+  "observations": [
+    {
+      "route": "/super-admin",
+      "state": "accounts-empty-after-delayed-dashboard",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:06.858Z",
+      "action": "Open Team accounts before the initial dashboard request settles",
+      "expected": "Latest navigation remains visible after older request resolves",
+      "actual": "Empty Team accounts and create form stay visible",
+      "result": "PASS",
+      "screenshot": "accounts-empty-1280.png"
+    },
+    {
+      "route": "/super-admin",
+      "state": "staff-created",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:07.502Z",
+      "action": "Create staff sign-in",
+      "expected": "Active account and saved feedback",
+      "actual": "Active account and saved feedback visible",
+      "result": "PASS",
+      "screenshot": "accounts-created-1280.png"
+    },
+    {
+      "route": "/super-admin",
+      "state": "accounts-mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:07.702Z",
+      "action": "Review account list at 390 CSS px",
+      "expected": "Account form and list remain readable",
+      "actual": "No horizontal overflow; account card visible",
+      "result": "PASS",
+      "screenshot": "accounts-created-390.png"
+    },
+    {
+      "route": "/admin",
+      "state": "first-password-change",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:09.531Z",
+      "action": "Sign in with temporary staff password",
+      "expected": "Workspace locked until password change",
+      "actual": "Required password change screen; no workspace navigation",
+      "result": "PASS",
+      "screenshot": "staff-first-password-390.png"
+    },
+    {
+      "route": "/admin",
+      "state": "password-changed",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:10.826Z",
+      "action": "Change temporary password by keyboard",
+      "expected": "Old session revoked and sign-in shown",
+      "actual": "Success feedback and sign-in shown",
+      "result": "PASS",
+      "screenshot": "staff-password-changed-390.png"
+    },
+    {
+      "route": "/admin",
+      "state": "staff-workspace",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:11.473Z",
+      "action": "Sign in with chosen password",
+      "expected": "Staff dashboard and no Super Admin controls",
+      "actual": "Staff dashboard visible; private navigation absent",
+      "result": "PASS",
+      "screenshot": "staff-dashboard-390.png"
+    },
+    {
+      "route": "/super-admin",
+      "state": "staff-reset",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:12.911Z",
+      "action": "Reset staff password",
+      "expected": "Saved feedback and forced change on next sign-in",
+      "actual": "Saved feedback and account still active",
+      "result": "PASS",
+      "screenshot": "accounts-reset-1280.png"
+    },
+    {
+      "route": "/admin",
+      "state": "reset-requires-change",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:14.164Z",
+      "action": "Sign in after password reset",
+      "expected": "Required change screen again",
+      "actual": "Workspace locked for temporary reset password",
+      "result": "PASS",
+      "screenshot": "staff-reset-required-390.png"
+    },
+    {
+      "route": "/super-admin",
+      "state": "staff-paused",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:17.633Z",
+      "action": "Disable staff access",
+      "expected": "Paused badge and revoked active session",
+      "actual": "Paused badge visible and session denied",
+      "result": "PASS",
+      "screenshot": "accounts-paused-1280.png"
+    },
+    {
+      "route": "/admin",
+      "state": "session-expired",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:18.783Z",
+      "action": "Use the staff workspace after access is disabled",
+      "expected": "Session-expiry feedback and sign-in recovery",
+      "actual": "Staff returned to sign-in with session-ended message",
+      "result": "PASS",
+      "screenshot": "staff-session-ended-390.png"
+    },
+    {
+      "route": "/admin",
+      "state": "disabled-login",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:19.449Z",
+      "action": "Attempt disabled staff login",
+      "expected": "Clear denial with no workspace",
+      "actual": "Incorrect credentials message; no workspace",
+      "result": "PASS",
+      "screenshot": "staff-disabled-390.png"
+    },
+    {
+      "route": "/super-admin",
+      "state": "activity-load-error",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:19.689Z",
+      "action": "Open Records & activity while the first audit response fails",
+      "expected": "Visible retry action and clear error",
+      "actual": "Activity error and retry shown",
+      "result": "PASS",
+      "screenshot": "activity-error-1280.png"
+    },
+    {
+      "route": "/super-admin",
+      "state": "activity-recovered",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:19.971Z",
+      "action": "Retry the activity list",
+      "expected": "Recorded staff actions visible",
+      "actual": "Activity list recovered and records rendered",
+      "result": "PASS",
+      "screenshot": "activity-recovered-1280.png"
+    },
+    {
+      "route": "/super-admin",
+      "state": "export-feedback",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:23.858Z",
+      "action": "Download synthetic business records from Records & activity",
+      "expected": "JSON download and private-data feedback",
+      "actual": "Download parsed and confirmation visible",
+      "result": "PASS",
+      "screenshot": "activity-export-1280.png"
+    },
+    {
+      "route": "/super-admin",
+      "state": "activity-mobile",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sourceRevision": "3b993d3448cda17acfed25d5259e79dc1d6eb625",
+      "sourceSha256": "5b631b6a53a5b863f91b4c24a04ea7e2d8e5235670b1d653119ace5bc0fbf33c",
+      "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41",
+      "timestamp": "2026-11-28T20:31:23.997Z",
+      "action": "Review activity and export result at 390 CSS px",
+      "expected": "Audit and export remain legible without overflow",
+      "actual": "Full phone page shows records, form and feedback",
+      "result": "PASS",
+      "screenshot": "activity-export-390.png"
+    }
+  ],
+  "pageErrors": []
+}

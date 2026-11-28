@@ -1,0 +1,11 @@
+# Booking dialog and scheduling progress
+
+Active contract: `contract-and-section-map.md`. Started 2026-11-28 on `codex/commerce-cms` after user reported the GoDaddy preview had no visible calendar and requested a Smart AI style separate booking and confirmation flow plus editable CMS time gaps.
+
+Source precedent inspected: Smart AI `lib/booking.ts` dispatches an open event and supports `?booking=open`; `components/BookingSystem.tsx` uses a native dialog, Escape/focus return, separate request-received state, and server-submitted pending approval. Casa currently hides its calendar unless `/api/booking/options` returns `enabled:true`; a new GoDaddy deployment has booking disabled by default and may not have DB ready. Existing Casa CMS service buffer defaults to 15 minutes and is editable, but updating it does not recalculate existing `booking_slots`; bookings lack a reschedule endpoint.
+
+Exact next step: implement the dialog/calendar/confirmation UI and transactional CMS schedule/buffer changes; test against isolated local MySQL and browser, obtain independent review, rebuild/push/import to GoDaddy PREVIEW, then inspect PREVIEW read-only before production publish.
+
+## 2026-11-28 integration update
+
+Booking dialog, always-visible calendar/manual fallback, saved-request confirmation, CMS reschedule and 60-minute default treatment gap are implemented. Independent browser and isolated MySQL review is recorded in `reviews/judge-r1.json`; its raw verdict is BLOCKED only because the signed-in GoDaddy PREVIEW rendering could not be observed through browser control. The reviewer observed 26 states across the integrated booking, login and WhatsApp journeys and found no local implementation defect. Preserve that raw verdict and evidence. The user subsequently gave an explicit `deploy` instruction after the preview limitation was explained. GoDaddy deployment `2Q4MYbST_0` completed from `ebb49d4`; `https://casahijema.com/api/health` returned database ready. Production publication is an observed fact, not a retroactive PASS for the preview gate. Exact unresolved step: obtain read-only rendered preview or live observation and a fresh independent review; enable online booking only after studio hours have been set in the CMS.

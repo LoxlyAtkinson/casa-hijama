@@ -1,0 +1,271 @@
+{
+  "goal": "Client-operable Casa CMS",
+  "created": "2026-11-28",
+  "status": "IN PROGRESS",
+  "source": "goal-01.md",
+  "tasks": [
+    {
+      "id": "CMS-01",
+      "phase": "Baseline",
+      "task": "Audit actual CMS/public capabilities and freeze numbered acceptance contract",
+      "status": "IN PROGRESS",
+      "owner": "Codex",
+      "skill": "outcome-based-thinking; source-code-context; browser-testing-with-devtools",
+      "dependencies": [],
+      "evidence": [
+        "baseline-capability-matrix.md",
+        ".experience/casa-cms-buildout/contract-and-section-map.md"
+      ],
+      "receipt": "Source and isolated-runtime inventory recorded; goal-wide numbered C1-C12 experience contract frozen. Authenticated whole-CMS browser inventory remains owed.",
+      "critic": "",
+      "blocker": "",
+      "next_action": "Inspect each admin control and public journey in browser and source; record verified capability/gap matrix.",
+      "exit_criteria": "Actor/verb/result matrix, data flows and frozen C criteria backed by observed browser and source evidence",
+      "failure_action": "Trace omitted route/state and redo inventory"
+    },
+    {
+      "id": "CMS-02",
+      "phase": "Foundation",
+      "task": "Complete secure team roles, first login and sessions",
+      "status": "IN PROGRESS",
+      "owner": "Codex",
+      "skill": "build-custom-cms; defense-in-depth; database-verification",
+      "dependencies": [
+        "CMS-01"
+      ],
+      "evidence": [
+        "server/tests/admin-roles.mjs",
+        "evidence-ledger.md#E8",
+        "evidence-ledger.md#E26"
+      ],
+      "receipt": "Staff creation/reset forces password change; isolated MySQL and 15-state authenticated browser journey cover role denials, session revocation, disabling access, Super Admin audit/export UI, retry and phone recovery. Independent r2 closed source-drift and missing activity/export findings. Full keyboard/dark and production identity acceptance remain open.",
+      "critic": "",
+      "blocker": "",
+      "next_action": "Repair minimum access foundation needed by booking and other CMS journeys.",
+      "exit_criteria": "Role-appropriate browser journeys and denied access",
+      "failure_action": "Trace authorization defect, repair, rerun"
+    },
+    {
+      "id": "CMS-08",
+      "phase": "Operations",
+      "task": "Complete access audit, dashboard, backup, migrations and recovery exercise",
+      "status": "IN PROGRESS",
+      "owner": "Codex",
+      "skill": "build-custom-cms; defense-in-depth; database-verification",
+      "dependencies": [
+        "CMS-02"
+      ],
+      "evidence": [
+        "evidence-ledger.md#E15",
+        ".experience/casa-cms-operations/evidence/browser-log.json",
+        "evidence-ledger.md#E17",
+        "evidence-ledger.md#E23",
+        "evidence-ledger.md#E26",
+        ".experience/casa-cms-recovery/evidence/recovery-dashboard.png"
+      ],
+      "receipt": "Activity log/private export and guarded local business-data restore integrated. Isolated DB/browser shows forced-change recovery admin, old-admin denial, restored booking/product/media and booking off. Prior inbox receipt proofs are invalidated on restore. Adversarial high calendar-reopen finding repaired and scoped re-review passed. Full hosting backup and final acceptance remain open.",
+      "critic": "",
+      "blocker": "",
+      "next_action": "Audit existing operational controls and implement missing recovery paths.",
+      "exit_criteria": "Audit/dashboard state and backup/restore evidence",
+      "failure_action": "Trace persistence/recovery defect, repair, rerun"
+    },
+    {
+      "id": "CMS-03",
+      "phase": "Booking",
+      "task": "Complete client-configurable services, hours, days off, gaps, slots and appointment lifecycle",
+      "status": "IN PROGRESS",
+      "owner": "Codex",
+      "skill": "build-custom-cms; database-verification; browser-testing-with-devtools",
+      "dependencies": [
+        "CMS-01",
+        "CMS-02"
+      ],
+      "evidence": [
+        "scripts/verify-booking-manual-enquiry.mjs",
+        "evidence-ledger.md#E9",
+        "evidence-ledger.md#E21"
+      ],
+      "receipt": "Manual/group/no-live-slot enquiry saved with CHE reference; interrupted retry displays persisted details. A separate disposable browser/database journey verified staff 45-minute service, 60-minute gap, off/closed days, treatment-first slots, conflict prevention and appointment lifecycle at 390/1280. Client hours, real inbox and final production acceptance owed.",
+      "critic": "",
+      "blocker": "",
+      "next_action": "Verify current booking gaps and implement only missing behaviour; keep live booking gated by client schedule.",
+      "exit_criteria": "Staff changes produce correct dated public slots and conflict-safe booking/reschedule/cancel states",
+      "failure_action": "Trace slot math and transaction, repair, rerun"
+    },
+    {
+      "id": "CMS-04",
+      "phase": "Communications",
+      "task": "Complete enquiry/check-in workflows, WhatsApp handoff and booking email delivery",
+      "status": "IN PROGRESS",
+      "owner": "Codex",
+      "skill": "database-verification; defense-in-depth; browser-testing-with-devtools",
+      "dependencies": [
+        "CMS-01",
+        "CMS-02"
+      ],
+      "evidence": [
+        "evidence-ledger.md#E13",
+        "evidence-ledger.md#E22",
+        "evidence-ledger.md#E24",
+        "server/tests/notifications.mjs"
+      ],
+      "receipt": "Booking/enquiry notifications and retry-safe WhatsApp/body check-in persistence pass isolated DB/browser tests. Super Admin controlled inbox code flow, test ID correlation, one-active-code rule and durable six-per-hour send quota pass fake-gateway integration, migration, nine-state browser journey and scoped independent r3. Actual Casa and customer inbox receipts remain open.",
+      "critic": "",
+      "blocker": "",
+      "next_action": "Audit privacy, notification worker and external delivery; test only with authorized recipients.",
+      "exit_criteria": "Persisted enquiries, clear staff/customer states and actual authorized inbox receipts",
+      "failure_action": "Inspect outbox/provider/inbox failure and retry safely"
+    },
+    {
+      "id": "CMS-05",
+      "phase": "Commerce groundwork",
+      "task": "Complete catalogue, inventory, cart and order management groundwork",
+      "status": "IN PROGRESS",
+      "owner": "Codex",
+      "skill": "build-custom-cms; database-verification; browser-testing-with-devtools",
+      "dependencies": [
+        "CMS-01",
+        "CMS-02"
+      ],
+      "evidence": [
+        ".experience/casa-shop-new-products/progress.md",
+        "evidence-ledger.md#E10",
+        ".experience/casa-commerce-cms/evidence/browser-log.json"
+      ],
+      "receipt": "CMS-added products/stock and guarded manual order payment state implemented. Amount must match priced collection subtotal, delivery/unpriced orders cannot be marked paid, and structured staff payment record is visible; isolated browser/data evidence is supporting only. Gateway checkout and final acceptance owed.",
+      "critic": "",
+      "blocker": "",
+      "next_action": "Audit products/orders and implement independent catalogue, stock and draft-order paths while payment decision waits.",
+      "exit_criteria": "Staff controls catalogue/stock and customer cart reflects correct product and totals; no paid selling claim yet",
+      "failure_action": "Trace catalogue, totals and stock mismatch, repair"
+    },
+    {
+      "id": "CMS-06",
+      "phase": "Content and operations",
+      "task": "Complete page/media editing, preview/publish/rollback, export and monitoring",
+      "status": "IN PROGRESS",
+      "owner": "Codex",
+      "skill": "build-custom-cms; design-loop; browser-testing-with-devtools",
+      "dependencies": [
+        "CMS-01",
+        "CMS-02"
+      ],
+      "evidence": [
+        "evidence-ledger.md#E14",
+        ".experience/casa-content-cms/evidence/browser-log.json",
+        "shared/content-fields.mjs",
+        "evidence-ledger.md#E23",
+        "evidence-ledger.md#E25",
+        "evidence-ledger.md#E27"
+      ],
+      "receipt": "Versioned draft/preview/publish/rollback includes Home, treatment, information/FAQ/footer text and uploaded image library. Isolated DB/browser and restore checks support media persistence; conditional editor browser checks cover search/rejection/quota/fallback. Staff can delete an unused image to reclaim capacity; referenced versions are protected. Full historical-media capacity policy, whole-page fields and final independent acceptance remain open.",
+      "critic": "",
+      "blocker": "",
+      "next_action": "Audit editable content and add missing public-connected controls with versioning.",
+      "exit_criteria": "Owner edit appears in preview/live and rollback restores prior content; export/recovery verified",
+      "failure_action": "Trace version/cache/publish failure and repair"
+    },
+    {
+      "id": "CMS-G1",
+      "phase": "Owner gate",
+      "task": "Client-configured schedule and capacity are saved and reflected in public slots",
+      "status": "NOT STARTED",
+      "owner": "Casa client with Codex verification",
+      "skill": "browser-testing-with-devtools",
+      "dependencies": [
+        "CMS-03"
+      ],
+      "evidence": [],
+      "receipt": "",
+      "critic": "",
+      "blocker": "",
+      "next_action": "After booking setup is ready, obtain actual owner configuration and verify public slots.",
+      "exit_criteria": "Real client schedule, off days and gap observed in CMS and public booking",
+      "failure_action": "Keep live booking closed and resolve configuration mismatch"
+    },
+    {
+      "id": "CMS-G2",
+      "phase": "Owner gate",
+      "task": "Authorized booking email sender and recipient inbox delivery are verified",
+      "status": "NOT STARTED",
+      "owner": "Codex with account holder only if required",
+      "skill": "database-verification",
+      "dependencies": [
+        "CMS-04"
+      ],
+      "evidence": [],
+      "receipt": "",
+      "critic": "",
+      "blocker": "",
+      "next_action": "Run controlled test with approved recipients and compare outbox with actual inbox.",
+      "exit_criteria": "Customer and staff confirmation/reminder receipts in authorized real inboxes",
+      "failure_action": "Inspect provider, outbox and delivery errors, repair and rerun"
+    },
+    {
+      "id": "CMS-G3",
+      "phase": "Owner gate",
+      "task": "Owner selects and authorizes payment route and applicable fulfilment/refund/tax policy",
+      "status": "NOT STARTED",
+      "owner": "Owner with Codex research",
+      "skill": "outcome-based-thinking",
+      "dependencies": [
+        "CMS-01"
+      ],
+      "evidence": [],
+      "receipt": "",
+      "critic": "",
+      "blocker": "",
+      "next_action": "Compare free-first providers and present concrete operating/cost choices only when decision is needed.",
+      "exit_criteria": "Recorded authorized provider choice and policies; no purchase without approval",
+      "failure_action": "Keep paid checkout unreleased; advance independent catalogue work"
+    },
+    {
+      "id": "CMS-09",
+      "phase": "Paid commerce",
+      "task": "Implement owner-authorized checkout, settlement, fulfilment, cancellation and refund states",
+      "status": "NOT STARTED",
+      "owner": "Codex",
+      "skill": "build-custom-cms; database-verification; browser-testing-with-devtools",
+      "dependencies": [
+        "CMS-05",
+        "CMS-G3"
+      ],
+      "evidence": [],
+      "receipt": "",
+      "critic": "",
+      "blocker": "",
+      "next_action": "After provider/policy decision, implement sandbox checkout and applicable pickup/shipping, tax and refund flows.",
+      "exit_criteria": "Controlled paid customer order and staff fulfilment reconcile product, stock, money and applicable policy states",
+      "failure_action": "Trace payment/order/stock state mismatch, repair and rerun"
+    },
+    {
+      "id": "CMS-07",
+      "phase": "Acceptance and release",
+      "task": "Run cross-role regression, final independent blind review, repair and production verification",
+      "status": "NOT STARTED",
+      "owner": "Codex and independent critic",
+      "skill": "master-review-agent; experience-acceptance",
+      "dependencies": [
+        "CMS-01",
+        "CMS-02",
+        "CMS-03",
+        "CMS-04",
+        "CMS-05",
+        "CMS-06",
+        "CMS-08",
+        "CMS-09",
+        "CMS-G1",
+        "CMS-G2",
+        "CMS-G3"
+      ],
+      "evidence": [],
+      "receipt": "",
+      "critic": "",
+      "blocker": "",
+      "next_action": "Assemble final route/state/viewport/revision evidence and obtain fresh adversarial review.",
+      "exit_criteria": "All frozen C criteria PASS, high findings closed, owner gates closed and production smoke observed",
+      "failure_action": "Repair each finding and re-review affected plus regression paths"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "revision": "317518e6ae73057aac97d9c293946c386ed5b873",
+  "slot": {
+    "date": "2026-11-30",
+    "time": "09:00",
+    "serviceId": 1,
+    "therapistId": 1
+  },
+  "reference": "CHB-000008",
+  "observations": [
+    {
+      "route": "/#book",
+      "state": "saved",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:57.264Z",
+      "action": "Submitted booking form and inspected feedback",
+      "expected": "A truthful saved or manual result is visible.",
+      "actual": "Request CHB-000008 is saved and waiting for confirmation. Continue on WhatsApp ↗",
+      "result": "PASS",
+      "screenshot": "r3-journey-saved-1440.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "collision",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:00.474Z",
+      "action": "Submitted booking form and inspected feedback",
+      "expected": "A truthful saved or manual result is visible.",
+      "actual": "That time has just been requested by someone else. Please choose another available time. If you use WhatsApp instead, no online slot will be held. Ask the team on WhatsApp ↗",
+      "result": "PASS",
+      "screenshot": "r3-journey-collision-390.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "admin-pending",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:56:05.087Z",
+      "action": "Opened admin appointments after CHB-000008 was submitted",
+      "expected": "The request is persisted with REQUESTED status.",
+      "actual": "CHB-000008\nCasa First Browser Check\n\n0712345678 · 2026-11-30 at 09:00\n\nREQUESTED\nWet Cupping / Hijama · Female therapist\n1 person\nChange status\nChoose action\nConfirm\nReject\nCancel\nSave status\nWhatsApp ↗",
+      "result": "PASS",
+      "screenshot": "r3-journey-admin-pending-1440.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "manual-offline",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:10.505Z",
+      "action": "Submitted booking form and inspected feedback",
+      "expected": "A truthful saved or manual result is visible.",
+      "actual": "Your preferred time is ready to send. No slot has been reserved. Open WhatsApp here ↗; online booking POST count 0",
+      "result": "PASS",
+      "screenshot": "r3-journey-manual-offline-390.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    }
+  ]
+}

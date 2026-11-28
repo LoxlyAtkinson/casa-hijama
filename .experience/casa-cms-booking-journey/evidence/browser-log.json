@@ -1,0 +1,98 @@
+[
+  {
+    "route": "/admin",
+    "state": "staff-schedule-saved",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "buildSha256": "5c4d035fbadfad4569a08d86928af78a56dd8355130f3b2ad7486dddd94751d8",
+    "timestamp": "2026-11-28T19:05:09.026Z",
+    "action": "Save treatment, hours, Sunday off, closure and live switch; reload",
+    "expected": "Persisted 45-minute session, 60-minute gap and live switch",
+    "actual": "Saved controls reloaded; Sunday off",
+    "result": "PASS",
+    "screenshot": "staff-schedule-1280.png"
+  },
+  {
+    "route": "/?booking=open",
+    "state": "visitor-exact-times",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "buildSha256": "5c4d035fbadfad4569a08d86928af78a56dd8355130f3b2ad7486dddd94751d8",
+    "timestamp": "2026-11-28T19:05:12.582Z",
+    "action": "Choose treatment, keyboard-activate day and time",
+    "expected": "45-minute exact span and separate 60-minute gap",
+    "actual": "✓\nWet Cupping / Hijama · 45 min · Wednesday, 02 December · 09:00–09:45\nExact treatment time in South Africa (SAST). The studio gap follows the treatment. This is pending until Casa Hijama confirms it.",
+    "result": "PASS",
+    "screenshot": "visitor-times-1280.png"
+  },
+  {
+    "route": "/?booking=open",
+    "state": "visitor-request-saved",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "buildSha256": "5c4d035fbadfad4569a08d86928af78a56dd8355130f3b2ad7486dddd94751d8",
+    "timestamp": "2026-11-28T19:05:14.043Z",
+    "action": "Submit exact appointment request",
+    "expected": "Saved reference and pending confirmation",
+    "actual": "CHB-000001",
+    "result": "PASS",
+    "screenshot": "visitor-confirmation-1280.png"
+  },
+  {
+    "route": "/?booking=open",
+    "state": "visitor-gap-occupied",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "buildSha256": "5c4d035fbadfad4569a08d86928af78a56dd8355130f3b2ad7486dddd94751d8",
+    "timestamp": "2026-11-28T19:05:17.591Z",
+    "action": "Reopen date after request",
+    "expected": "09:00–10:45 occupancy blocks overlapping starts",
+    "actual": "09:00, 09:30, 10:00 and 10:30 unavailable; 11:00 available",
+    "result": "PASS",
+    "screenshot": "visitor-gap-390.png"
+  },
+  {
+    "route": "/admin",
+    "state": "staff-rescheduled",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "buildSha256": "5c4d035fbadfad4569a08d86928af78a56dd8355130f3b2ad7486dddd94751d8",
+    "timestamp": "2026-11-28T19:05:21.559Z",
+    "action": "Confirm then reschedule appointment",
+    "expected": "Status returns to Requested at 11:00",
+    "actual": "Reference and revised time visible",
+    "result": "PASS",
+    "screenshot": "staff-rescheduled-1280.png"
+  },
+  {
+    "route": "/?booking=open",
+    "state": "visitor-slot-reopened",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "buildSha256": "5c4d035fbadfad4569a08d86928af78a56dd8355130f3b2ad7486dddd94751d8",
+    "timestamp": "2026-11-28T19:05:24.357Z",
+    "action": "Reopen date after staff cancellation",
+    "expected": "11:00 becomes available again",
+    "actual": "Exact slot visible and available",
+    "result": "PASS",
+    "screenshot": "visitor-reopened-390.png"
+  }
+]

@@ -1,0 +1,206 @@
+[
+  {
+    "route": "/super-admin",
+    "state": "one-matching-image",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T20:34:18.839Z",
+    "action": "Keyboard search for Amber",
+    "expected": "one-matching-image",
+    "actual": "One Amber card shown, studio card hidden",
+    "result": "PASS",
+    "screenshot": "search-one-1280.png",
+    "sourceHash": "5bd53b82f6a3405fdeb9b4b58309142a024e86d5b1ad6d47e16b41282328327e",
+    "expandedHash": "eafaf5bf19bf63c64713d996546bee404583ab9efe32678fd82c2163e3703080",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41"
+  },
+  {
+    "route": "/super-admin",
+    "state": "no-matching-image",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T20:34:18.992Z",
+    "action": "Search for absent image",
+    "expected": "no-matching-image",
+    "actual": "No saved images match this search. Clear it to see the library.",
+    "result": "PASS",
+    "screenshot": "search-empty-1280.png",
+    "sourceHash": "5bd53b82f6a3405fdeb9b4b58309142a024e86d5b1ad6d47e16b41282328327e",
+    "expandedHash": "eafaf5bf19bf63c64713d996546bee404583ab9efe32678fd82c2163e3703080",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41"
+  },
+  {
+    "route": "/super-admin",
+    "state": "unsaved-text-retained-after-upload",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T20:34:21.759Z",
+    "action": "Edit title then upload another image",
+    "expected": "unsaved-text-retained-after-upload",
+    "actual": "Edited title remains in field and publish stays disabled",
+    "result": "PASS",
+    "screenshot": "unsaved-upload-1280.png",
+    "sourceHash": "5bd53b82f6a3405fdeb9b4b58309142a024e86d5b1ad6d47e16b41282328327e",
+    "expandedHash": "eafaf5bf19bf63c64713d996546bee404583ab9efe32678fd82c2163e3703080",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41"
+  },
+  {
+    "route": "/super-admin",
+    "state": "unused-image-deleted",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T20:34:24.491Z",
+    "action": "Delete an unused image while searching",
+    "expected": "unused-image-deleted",
+    "actual": "Image removed, search preserved, unsaved text retained, public URL 404 and audit recorded",
+    "result": "PASS",
+    "screenshot": "unused-deleted-1280.png",
+    "sourceHash": "5bd53b82f6a3405fdeb9b4b58309142a024e86d5b1ad6d47e16b41282328327e",
+    "expandedHash": "eafaf5bf19bf63c64713d996546bee404583ab9efe32678fd82c2163e3703080",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41"
+  },
+  {
+    "route": "/cupping-therapy",
+    "state": "private-treatment-image",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T20:34:29.019Z",
+    "action": "Open Treatment preview",
+    "expected": "private-treatment-image",
+    "actual": "Draft image /api/media/2/d2b96ab64f72c578976676b676ac42a2c5f950f5f75b5a227821f33922776c32.webp visible beside title",
+    "result": "PASS",
+    "screenshot": "treatment-preview-1280.png",
+    "sourceHash": "5bd53b82f6a3405fdeb9b4b58309142a024e86d5b1ad6d47e16b41282328327e",
+    "expandedHash": "eafaf5bf19bf63c64713d996546bee404583ab9efe32678fd82c2163e3703080",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41"
+  },
+  {
+    "route": "/cupping-therapy",
+    "state": "published-treatment-image",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T20:34:37.100Z",
+    "action": "Publish Treatment image",
+    "expected": "published-treatment-image",
+    "actual": "Live image /api/media/2/d2b96ab64f72c578976676b676ac42a2c5f950f5f75b5a227821f33922776c32.webp loaded",
+    "result": "PASS",
+    "screenshot": "treatment-live-1280.png",
+    "sourceHash": "5bd53b82f6a3405fdeb9b4b58309142a024e86d5b1ad6d47e16b41282328327e",
+    "expandedHash": "eafaf5bf19bf63c64713d996546bee404583ab9efe32678fd82c2163e3703080",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41"
+  },
+  {
+    "route": "/cupping-therapy",
+    "state": "published-treatment-image-mobile",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T20:34:37.592Z",
+    "action": "View Treatment image on phone",
+    "expected": "published-treatment-image-mobile",
+    "actual": "Image and booking action fit 390px viewport",
+    "result": "PASS",
+    "screenshot": "treatment-live-390.png",
+    "sourceHash": "5bd53b82f6a3405fdeb9b4b58309142a024e86d5b1ad6d47e16b41282328327e",
+    "expandedHash": "eafaf5bf19bf63c64713d996546bee404583ab9efe32678fd82c2163e3703080",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41"
+  },
+  {
+    "route": "/super-admin",
+    "state": "referenced-image-protected",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T20:34:41.403Z",
+    "action": "Try deleting image referenced by published and historical Treatment content",
+    "expected": "referenced-image-protected",
+    "actual": "Deletion refused with reason; published image remains available",
+    "result": "PASS",
+    "screenshot": "referenced-delete-denied-1280.png",
+    "sourceHash": "5bd53b82f6a3405fdeb9b4b58309142a024e86d5b1ad6d47e16b41282328327e",
+    "expandedHash": "eafaf5bf19bf63c64713d996546bee404583ab9efe32678fd82c2163e3703080",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41"
+  },
+  {
+    "route": "/super-admin",
+    "state": "invalid-image-rejected",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T20:34:41.638Z",
+    "action": "Attempt SVG upload",
+    "expected": "invalid-image-rejected",
+    "actual": "Plain-language JPG/PNG/WebP error; draft stays available",
+    "result": "PASS",
+    "screenshot": "upload-rejected-1280.png",
+    "sourceHash": "5bd53b82f6a3405fdeb9b4b58309142a024e86d5b1ad6d47e16b41282328327e",
+    "expandedHash": "eafaf5bf19bf63c64713d996546bee404583ab9efe32678fd82c2163e3703080",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41"
+  },
+  {
+    "route": "/super-admin",
+    "state": "full-library-rejected",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T20:34:52.470Z",
+    "action": "Attempt upload after filling isolated media table",
+    "expected": "full-library-rejected",
+    "actual": "250 saved images shown; full-library feedback; no new image saved",
+    "result": "PASS",
+    "screenshot": "upload-quota-1280.png",
+    "sourceHash": "5bd53b82f6a3405fdeb9b4b58309142a024e86d5b1ad6d47e16b41282328327e",
+    "expandedHash": "eafaf5bf19bf63c64713d996546bee404583ab9efe32678fd82c2163e3703080",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41"
+  },
+  {
+    "route": "/super-admin",
+    "state": "library-space-reclaimed",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T20:35:06.768Z",
+    "action": "Delete one unused image then retry upload",
+    "expected": "library-space-reclaimed",
+    "actual": "Deletion freed a slot; replacement image saved; 250 count shown",
+    "result": "PASS",
+    "screenshot": "quota-recovered-1280.png",
+    "sourceHash": "5bd53b82f6a3405fdeb9b4b58309142a024e86d5b1ad6d47e16b41282328327e",
+    "expandedHash": "eafaf5bf19bf63c64713d996546bee404583ab9efe32678fd82c2163e3703080",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41"
+  },
+  {
+    "route": "/cupping-therapy",
+    "state": "missing-image-fallback",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T20:35:10.726Z",
+    "action": "Load Treatment after stored image becomes unavailable",
+    "expected": "missing-image-fallback",
+    "actual": "{\"src\":\"/assets/studio.jpg\",\"width\":5117,\"alt\":\"Glass cupping vessels in the studio\"}",
+    "result": "PASS",
+    "screenshot": "treatment-fallback-390.png",
+    "sourceHash": "5bd53b82f6a3405fdeb9b4b58309142a024e86d5b1ad6d47e16b41282328327e",
+    "expandedHash": "eafaf5bf19bf63c64713d996546bee404583ab9efe32678fd82c2163e3703080",
+    "buildSha256": "3cc56247aea85c29ab8545fc83d1228fc18b29406f372f294c49055b82151c41"
+  }
+]
