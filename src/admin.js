@@ -7,7 +7,7 @@ const sections = [
   ['body-checkins', 'Body check-ins', '◉'],
   ['bookings', 'Appointments', '◷'],
   ['products', 'Products', '▦'],
-  ['availability', 'Availability', '◌'],
+  ['availability', 'Booking setup', '◌'],
   ['settings', 'Site settings', '⚙'],
   ['accounts', 'Team accounts', '♙'],
   ['security', 'My password', '◇'],
@@ -31,7 +31,7 @@ export function initAdmin() {
   const portalRole = location.pathname.replace(/\/$/, '') === '/super-admin' ? 'SUPER_ADMIN' : 'STAFF';
   const superPortal = portalRole === 'SUPER_ADMIN';
   const visibleSections = sections.filter(([id]) => id !== 'accounts' || superPortal);
-  const state = { admin: null, csrfToken: '', view: 'dashboard', payload: {}, selectedProductId: null, rescheduledBookingId: null, bootstrapAvailable: false, notice: '', noticeType: 'success' };
+  const state = { admin: null, csrfToken: '', view: 'dashboard', payload: {}, selectedProductId: null, rescheduledBookingId: null, closedDatesDraft: [], bootstrapAvailable: false, notice: '', noticeType: 'success' };
 
   async function api(path, options = {}) {
     const response = await fetch(path, {
@@ -48,6 +48,8 @@ export function initAdmin() {
     if (!response.ok) {
       const error = new Error(body.error?.message || (response.status === 503 ? 'The CMS database is unavailable. Please try again shortly.' : `Request failed (${response.status}).`));
       error.status = response.status;
+      error.code = body.error?.code;
+      error.details = body.error?.details;
       throw error;
     }
     return body.data ?? body;
@@ -93,8 +95,25 @@ export function initAdmin() {
     return `<div class="admin-empty"><span aria-hidden="true">✳</span><h3>${title}</h3><p>${body}</p></div>`;
   }
 
-  function renderDashboard(data) {
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">GOOD TO SEE YOU</span><h1>Today at Casa.</h1><p>Everything your team needs to keep care moving.</p></div><a class="admin-soft-link" href="/" target="_blank" rel="noopener">View live website ↗</a></section><div class="admin-stat-grid"><button type="button" data-admin-view="orders" class="admin-stat-card"><span>ORDER REQUESTS</span><strong>${Number(data.pendingOrders || 0)}</strong><small>Waiting for your reply <b>↗</b></small></button><button type="button" data-admin-view="bookings" class="admin-stat-card admin-stat-card--sage"><span>APPOINTMENTS</span><strong>${Number(data.pendingBookings || 0)}</strong><small>Awaiting confirmation <b>↗</b></small></button><button type="button" data-admin-view="products" class="admin-stat-card admin-stat-card--warm"><span>LOW STOCK</span><strong>${Number(data.lowStock || 0)}</strong><small>Products to review <b>↗</b></small></button></div><section class="admin-next-card"><div><span class="admin-kicker">YOUR DAILY FLOW</span><h2>A considered rhythm.</h2><p>Review new requests, confirm the details with each client, then keep the collection and calendar current for the next visitor.</p></div><ol><li><span>01</span>Review orders and confirm stock</li><li><span>02</span>Approve appointment requests</li><li><span>03</span>Update products and availability</li></ol></section>`);
+  function openingHours(settings) {
+    try { return typeof settings.opening_hours === 'string' ? JSON.parse(settings.opening_hours || '{}') : (settings.opening_hours || {}); }
+    catch { return {}; }
+  }
+
+  function todayIso() {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  }
+
+  function maxClosureDate(today) {
+    const date = new Date(`${today}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + 60);
+    return date.toISOString().slice(0, 10);
+  }
+
+  function renderDashboard(data, settings) {
+    const hasHours = Object.values(openingHours(settings)).some(windows => Array.isArray(windows) && windows.length);
+    const live = Boolean(settings.booking_enabled);
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">GOOD TO SEE YOU</span><h1>Today at Casa.</h1><p>Everything your team needs to keep care moving.</p></div><a class="admin-soft-link" href="/" target="_blank" rel="noopener">View live website ↗</a></section><section class="admin-booking-state ${live ? 'is-live' : 'is-closed'}"><div><span class="admin-kicker">BOOKING SETUP</span><h2>${live ? 'Live booking is open.' : 'Live booking is off.'}</h2><p>${live ? 'Visitors can request available slots within your saved hours.' : hasHours ? 'Your hours are saved. Review treatments, therapists and closed dates, then switch on live requests when ready.' : 'No weekly hours are saved yet. Visitors can send their preferred date and time as an enquiry while you set up the calendar.'}</p></div><button type="button" class="admin-outline" data-admin-view="availability">Open Booking setup ↗</button></section><div class="admin-stat-grid"><button type="button" data-admin-view="orders" class="admin-stat-card"><span>ORDER REQUESTS</span><strong>${Number(data.pendingOrders || 0)}</strong><small>Waiting for your reply <b>↗</b></small></button><button type="button" data-admin-view="bookings" class="admin-stat-card admin-stat-card--sage"><span>APPOINTMENTS</span><strong>${Number(data.pendingBookings || 0)}</strong><small>Awaiting confirmation <b>↗</b></small></button><button type="button" data-admin-view="products" class="admin-stat-card admin-stat-card--warm"><span>LOW STOCK</span><strong>${Number(data.lowStock || 0)}</strong><small>Products to review <b>↗</b></small></button></div><section class="admin-next-card"><div><span class="admin-kicker">YOUR DAILY FLOW</span><h2>A considered rhythm.</h2><p>Review new requests, confirm the details with each client, then keep the collection and calendar current for the next visitor.</p></div><ol><li><span>01</span>Review orders and confirm stock</li><li><span>02</span>Approve appointment requests</li><li><span>03</span>Review Booking setup before opening live slots</li></ol></section>`);
   }
 
   function productForm(product) {
@@ -158,14 +177,117 @@ export function initAdmin() {
     shell(`<section class="admin-page-heading"><div><span class="admin-kicker">STUDIO CALENDAR</span><h1>Upcoming care.</h1><p>Review, reschedule and confirm requests with each client. Changes to a confirmed appointment return it to Requested until your team confirms it again.</p></div><button type="button" class="admin-outline" data-admin-view="availability">Manage availability ↗</button></section><div class="admin-record-list">${ordered.length ? ordered.map(booking => `<article class="admin-record"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(booking.reference || `Booking #${booking.id}`)}</span><h2>${escapeHtml(booking.name || 'Client')}</h2><p>${escapeHtml(booking.phone || '')} · ${escapeHtml(booking.date || '')} at ${escapeHtml(booking.time || '')}</p></div><span class="admin-status admin-status--${escapeHtml((booking.status || 'requested').toLowerCase())}">${escapeHtml(booking.status || 'REQUESTED')}</span></div><div class="admin-record-summary"><span>${escapeHtml(booking.serviceName || 'Treatment')} · ${escapeHtml(booking.therapistName || 'Therapist to assign')}</span><strong>${booking.people || 1} ${Number(booking.people) === 1 ? 'person' : 'people'}</strong></div>${booking.notes ? `<p class="admin-record-detail">${escapeHtml(booking.notes)}</p>` : ''}${Number(state.rescheduledBookingId) === Number(booking.id) ? '<p class="admin-schedule-saved" role="status">Appointment changed. It is pending confirmation. Please tell the client the new details, then confirm the request.</p>' : ''}${bookingSchedule(booking, services, therapists, today)}${bookingActions(booking)}</article>`).join('') : empty('The calendar is clear.', 'Appointment requests will appear here when clients choose a slot.')}</div>`);
   }
 
-  function renderAvailability(services, therapists) {
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">YOUR STUDIO RHYTHM</span><h1>Availability.</h1><p>Set each treatment’s session length and the recovery gap before the next appointment. The usual gap is one hour; you can choose 30, 45 or 60 minutes in 15-minute steps.</p></div><button type="button" class="admin-outline" data-admin-view="settings">Opening hours ↗</button></section><div class="admin-two-columns"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">TREATMENTS</span><h2>Services</h2><p>Changing either value recalculates future availability. Existing appointment start times stay in place; a change that overlaps another booking is rejected.</p></div>${services.map(service => `<form class="admin-compact-form" data-admin-form="service" data-id="${service.id}"><label>Service name<input name="name" value="${escapeHtml(service.name)}" required></label><div class="admin-form-row"><label>Session length (minutes)<input name="durationMinutes" type="number" min="15" step="15" value="${service.durationMinutes ?? 60}" required></label><label>Gap after session (minutes)<input name="bufferMinutes" type="number" min="15" step="15" value="${service.bufferMinutes ?? 60}" required></label></div><div class="admin-form-tail"><label><input name="active" type="checkbox" ${service.active !== false ? 'checked' : ''}> Offered</label><button class="admin-outline" type="submit">Save</button></div></form>`).join('')}</section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">YOUR TEAM</span><h2>Therapists</h2></div>${therapists.map(therapist => `<form class="admin-compact-form" data-admin-form="therapist" data-id="${therapist.id}"><label>Therapist name<input name="name" value="${escapeHtml(therapist.name)}" required></label><div class="admin-form-tail"><label><input name="active" type="checkbox" ${therapist.active !== false ? 'checked' : ''}> Accepting requests</label><button class="admin-outline" type="submit">Save</button></div></form>`).join('')}</section></div>`);
+  function renderClosedDatesList() {
+    const target = root.querySelector('.admin-closed-list');
+    if (!target) return;
+    target.innerHTML = state.closedDatesDraft.length ? state.closedDatesDraft.map(date => `<li><time datetime="${escapeHtml(date)}">${escapeHtml(date)}</time><button type="button" data-admin-action="remove-closed-date" data-date="${escapeHtml(date)}" aria-label="Remove closure on ${escapeHtml(date)}">Remove</button></li>`).join('') : '<li class="admin-closed-empty">No one-off closures added.</li>';
+  }
+
+  function dayWindowDraft(row) {
+    return [...row.querySelectorAll('.admin-window-row')].map(item => [item.querySelector('[data-window-start]').value, item.querySelector('[data-window-end]').value]);
+  }
+
+  function renderDayWindows(row, windows) {
+    const index = Number(row.dataset.dayIndex);
+    const open = row.querySelector(`input[name="day-${index}"]`).checked;
+    const pairs = windows.length ? windows.slice(0, 3) : [['', '']];
+    row.querySelector('.admin-day-windows').innerHTML = pairs.map(([start, end], windowIndex) => `<div class="admin-window-row"><label>From<input name="open-${index}-${windowIndex}" data-window-start type="time" value="${escapeHtml(start || '')}" ${open ? 'required' : 'disabled'}></label><label>Until<input name="close-${index}-${windowIndex}" data-window-end type="time" value="${escapeHtml(end || '')}" ${open ? 'required' : 'disabled'}></label>${pairs.length > 1 ? `<button class="admin-window-remove" type="button" data-admin-action="remove-window" data-window-index="${windowIndex}" aria-label="Remove time window ${windowIndex + 1}">Remove</button>` : ''}</div>`).join('') + (pairs.length < 3 ? '<button class="admin-window-add" type="button" data-admin-action="add-window">+ Add time window</button>' : '');
+  }
+
+  function markBookingDraft(form) {
+    if (!form) return;
+    form.dataset.dirty = 'true';
+    const stateLabel = form.querySelector('.admin-section-state');
+    if (stateLabel) stateLabel.textContent = 'Unsaved changes';
+  }
+
+  function savedBookingSection(form, message) {
+    form.dataset.dirty = 'false';
+    const stateLabel = form.querySelector('.admin-section-state');
+    if (stateLabel) stateLabel.textContent = message || 'Saved';
+    const feedback = form.querySelector('.admin-section-feedback');
+    if (feedback) { feedback.hidden = true; feedback.textContent = ''; }
+  }
+
+  function showBookingSectionError(form, error) {
+    const feedback = form.querySelector('.admin-section-feedback');
+    if (!feedback) return;
+    feedback.textContent = error.message;
+    const affected = error.details?.affectedBookings;
+    if (Array.isArray(affected) && affected.length) {
+      const list = document.createElement('ul');
+      for (const item of affected) {
+        const entry = document.createElement('li');
+        const link = document.createElement('button');
+        link.type = 'button'; link.className = 'admin-conflict-booking'; link.dataset.adminAction = 'view-affected-booking'; link.dataset.id = String(item.id);
+        link.textContent = `${item.reference || `Booking #${item.id}`} — ${item.date || ''} ${item.time || ''}`.trim();
+        entry.append(link);
+        list.append(entry);
+      }
+      feedback.append(list);
+      const detail = document.createElement('div'); detail.className = 'admin-conflict-detail'; detail.setAttribute('role', 'status'); feedback.append(detail);
+      const action = document.createElement('button');
+      action.type = 'button'; action.className = 'admin-outline'; action.dataset.adminView = 'bookings'; action.textContent = 'Review appointments ↗';
+      feedback.append(action);
+    }
+    feedback.hidden = false;
+    const stateLabel = form.querySelector('.admin-section-state');
+    if (stateLabel) stateLabel.textContent = 'Not saved';
+  }
+
+  function upgradeBookingSetup(hours, services, therapists, live) {
+    const outer = root.querySelector('form.admin-booking-setup');
+    if (!outer) return;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'admin-booking-setup';
+    while (outer.firstChild) wrapper.append(outer.firstChild);
+    outer.replaceWith(wrapper);
+    wrapper.querySelector('.admin-setup-feedback')?.remove();
+    wrapper.querySelector('.admin-setup-submit')?.remove();
+    const sectionSpecs = [
+      [wrapper.querySelector('.admin-two-columns > .admin-panel:first-child'), 'weekly-hours', 'Save weekly hours'],
+      [wrapper.querySelector('.admin-two-columns > .admin-panel:last-child'), 'closed-dates', 'Save closed dates'],
+      [wrapper.querySelector('.admin-live-panel'), 'live-booking', 'Save live booking switch'],
+    ];
+    for (const [section, kind, label] of sectionSpecs) {
+      const form = document.createElement('form');
+      form.className = `${section.className} admin-booking-section`;
+      form.dataset.adminForm = kind;
+      form.dataset.dirty = 'false';
+      while (section.firstChild) form.append(section.firstChild);
+      form.insertAdjacentHTML('beforeend', `<p class="admin-section-state" role="status">Saved settings loaded</p><div class="admin-section-feedback" role="alert" hidden></div><button class="admin-primary admin-section-save" type="submit">${label} <span aria-hidden="true">↗</span></button>`);
+      section.replaceWith(form);
+    }
+    for (const form of root.querySelectorAll('.admin-setup-resources form')) form.insertAdjacentHTML('beforeend', '<div class="admin-section-feedback" role="alert" hidden></div>');
+    for (let index = 0; index < 7; index += 1) {
+      const row = wrapper.querySelector(`.admin-setup-day input[name="day-${index}"]`)?.closest('.admin-setup-day');
+      if (!row) continue;
+      row.dataset.dayIndex = String(index);
+      row.querySelectorAll(':scope > label:not(.admin-day-switch)').forEach(label => label.remove());
+      const container = document.createElement('div'); container.className = 'admin-day-windows'; row.append(container);
+      renderDayWindows(row, Array.isArray(hours[index]) ? hours[index] : []);
+    }
+    const hasService = services.some(service => service.active !== false);
+    const hasTherapist = therapists.some(therapist => therapist.active !== false);
+    state.bookingPrereqs = { hasService, hasTherapist, hasHours: Object.values(hours).some(windows => Array.isArray(windows) && windows.length) };
+    const liveForm = wrapper.querySelector('form[data-admin-form=live-booking]');
+    liveForm.querySelector('.admin-panel-heading').insertAdjacentHTML('beforeend', `<p class="admin-live-prereq">${[!hasService && 'an active treatment', !hasTherapist && 'an active therapist', !state.bookingPrereqs.hasHours && 'saved weekly hours'].filter(Boolean).length ? `To open live slots, add ${[!hasService && 'an active treatment', !hasTherapist && 'an active therapist', !state.bookingPrereqs.hasHours && 'saved weekly hours'].filter(Boolean).join(', ')}.` : 'Treatments, therapists and weekly hours are ready.'}</p>`);
+    if (!live && !(hasService && hasTherapist && state.bookingPrereqs.hasHours)) liveForm.querySelector('input[name=booking_enabled]').disabled = true;
+  }
+
+  function renderAvailability(services, therapists, settings) {
+    const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const hours = openingHours(settings);
+    const today = todayIso();
+    state.closedDatesDraft = Array.isArray(settings.closed_dates) ? [...new Set(settings.closed_dates)].sort() : [];
+    const live = Boolean(settings.booking_enabled);
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">APPOINTMENT CALENDAR</span><h1>Booking setup.</h1><p>Choose treatments and therapists, set weekly opening days, add one-off closures, then explicitly open live slot requests.</p></div><span class="admin-status ${live ? 'admin-status--confirmed' : 'admin-status--cancelled'}">${live ? 'LIVE BOOKING OPEN' : 'LIVE BOOKING OFF'}</span></section><ol class="admin-setup-steps"><li><span>01</span>Treatments and team</li><li><span>02</span>Weekly hours</li><li><span>03</span>One-off closures</li><li><span>04</span>Open live requests</li></ol><div class="admin-two-columns admin-setup-resources"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">01 / TREATMENTS</span><h2>Session and studio gap</h2><p>The studio gap after each treatment defaults to 60 minutes and is separate from the treatment length. You can change it in 15-minute steps. Conflicting changes are rejected.</p></div>${services.map(service => `<form class="admin-compact-form" data-admin-form="service" data-id="${service.id}"><label>Service name<input name="name" value="${escapeHtml(service.name)}" required></label><div class="admin-form-row"><label>Session length (minutes)<input name="durationMinutes" type="number" min="15" step="15" value="${service.durationMinutes ?? 60}" required></label><label>Gap after session (minutes)<input name="bufferMinutes" type="number" min="15" step="15" value="${service.bufferMinutes ?? 60}" required></label></div><div class="admin-form-tail"><label><input name="active" type="checkbox" ${service.active !== false ? 'checked' : ''}> Offered</label><button class="admin-outline" type="submit">Save treatment</button></div></form>`).join('')}</section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">01 / YOUR TEAM</span><h2>Therapists</h2><p>Only active therapists appear as choices for new appointment requests.</p></div>${therapists.map(therapist => `<form class="admin-compact-form" data-admin-form="therapist" data-id="${therapist.id}"><label>Therapist name<input name="name" value="${escapeHtml(therapist.name)}" required></label><div class="admin-form-tail"><label><input name="active" type="checkbox" ${therapist.active !== false ? 'checked' : ''}> Accepting requests</label><button class="admin-outline" type="submit">Save therapist</button></div></form>`).join('')}</section></div><form class="admin-booking-setup" data-admin-form="booking-setup"><div class="admin-two-columns"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">02 / WEEKLY SCHEDULE</span><h2>Open days and hours</h2><p>Switch a day off to close it every week. Switch it on and enter both times to accept slots. We have not assumed your hours.</p></div><div class="admin-hours-list">${days.map((day, index) => { const window = hours[index]?.[0] || []; const open = window.length === 2; return `<div class="admin-hours-row admin-setup-day" data-day-state="${open ? 'open' : 'off'}"><label class="admin-day-switch"><input name="day-${index}" type="checkbox" ${open ? 'checked' : ''}><span>${day}</span><small class="admin-day-state">${open ? 'Open' : 'Off'}</small></label><label>From<input name="open-${index}" type="time" value="${escapeHtml(window[0] || '')}" ${open ? 'required' : 'disabled'}></label><label>Until<input name="close-${index}" type="time" value="${escapeHtml(window[1] || '')}" ${open ? 'required' : 'disabled'}></label></div>`; }).join('')}</div></section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">03 / EXCEPTIONS</span><h2>One-off closed dates</h2><p>Close a specific day without changing your weekly rhythm. Choose today or a date within the next 60 days, then save the setup.</p></div><div class="admin-closed-add"><label>Closed date<input name="newClosedDate" type="date" min="${today}" max="${maxClosureDate(today)}"></label><button class="admin-outline" type="button" data-admin-action="add-closed-date">Add date</button></div><p class="admin-closed-draft" role="status" aria-live="polite"></p><ul class="admin-closed-list"></ul><p class="admin-form-guidance">Removing a date here also needs Save closed dates. Existing appointments are protected; a closure that affects them will be blocked with details.</p></section></div><section class="admin-panel admin-live-panel"><div class="admin-panel-heading"><span class="admin-kicker">04 / GO LIVE</span><h2>Live slot requests</h2><p>Review your treatment lengths, therapist list and weekly hours first. Visitors will see only days that are open and not closed above.</p></div><label class="admin-enable-booking"><input name="booking_enabled" type="checkbox" ${live ? 'checked' : ''}><span><strong>Open live slot requests</strong><small>${live ? 'Currently on. Switch off and save to return to preferred-date enquiries.' : 'Currently off. Saving your hours alone will keep live slots closed.'}</small></span></label></section><p class="admin-setup-feedback" role="alert" hidden></p><div class="admin-setup-submit"><button class="admin-primary" type="submit">Save booking setup <span aria-hidden="true">↗</span></button><button class="admin-outline" type="button" data-admin-view="bookings">Review appointments ↗</button></div></form>`);
+    renderClosedDatesList();
+    upgradeBookingSetup(hours, services, therapists, live);
   }
 
   function renderSettings(settings) {
-    const hours = typeof settings.opening_hours === 'string' ? JSON.parse(settings.opening_hours || '{}') : (settings.opening_hours || {});
-    const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">CASA DETAILS</span><h1>Site settings.</h1><p>Choose what visitors see and when they can request a time.</p></div></section><form class="admin-settings-form" data-admin-form="settings"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">CONTACT</span><h2>WhatsApp and content</h2></div><label>WhatsApp number, with country code<input name="whatsapp_phone" inputmode="tel" value="${escapeHtml(settings.whatsapp_phone || '')}" placeholder="27838738292" required></label><label>Home headline<input name="home_hero_title" value="${escapeHtml(settings.home_hero_title || '')}" maxlength="140"></label><label>Home introduction<textarea name="home_hero_body" rows="3" maxlength="400">${escapeHtml(settings.home_hero_body || '')}</textarea></label><label>Shop introduction<textarea name="shop_intro" rows="3" maxlength="400">${escapeHtml(settings.shop_intro || '')}</textarea></label></section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">APPOINTMENT CALENDAR</span><h2>Opening hours</h2><p>Set the hours shown to visitors. The calendar stays closed until you enable it below.</p></div><div class="admin-hours-list">${days.map((day, index) => { const window = hours[index]?.[0] || []; return `<div class="admin-hours-row"><label class="admin-day-switch"><input name="day-${index}" type="checkbox" ${window.length ? 'checked' : ''}><span>${day}</span></label><label>From<input name="open-${index}" type="time" value="${escapeHtml(window[0] || '09:00')}"></label><label>Until<input name="close-${index}" type="time" value="${escapeHtml(window[1] || '17:00')}"></label></div>`; }).join('')}</div><label class="admin-enable-booking"><input name="booking_enabled" type="checkbox" ${settings.booking_enabled ? 'checked' : ''}><span><strong>Open live slot requests</strong><small>Turn on after services, therapists and hours have been checked.</small></span></label></section><div class="admin-settings-submit"><button class="admin-primary" type="submit">Save site settings <span aria-hidden="true">↗</span></button></div></form>`);
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">CASA DETAILS</span><h1>Site settings.</h1><p>Edit the words and WhatsApp number visitors see across the website. Calendar hours and closures are in Booking setup.</p></div><button type="button" class="admin-outline" data-admin-view="availability">Booking setup ↗</button></section><form class="admin-settings-form admin-settings-form--content" data-admin-form="settings"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">CONTACT</span><h2>WhatsApp and content</h2></div><label>WhatsApp number, with country code<input name="whatsapp_phone" inputmode="tel" value="${escapeHtml(settings.whatsapp_phone || '')}" placeholder="27838738292" required></label><label>Home headline<input name="home_hero_title" value="${escapeHtml(settings.home_hero_title || '')}" maxlength="140"></label><label>Home introduction<textarea name="home_hero_body" rows="3" maxlength="400">${escapeHtml(settings.home_hero_body || '')}</textarea></label><label>Shop introduction<textarea name="shop_intro" rows="3" maxlength="400">${escapeHtml(settings.shop_intro || '')}</textarea></label></section><div class="admin-settings-submit"><button class="admin-primary" type="submit">Save site settings <span aria-hidden="true">↗</span></button></div></form>`);
     const teamFields = document.createElement('section');
     teamFields.className = 'admin-team-fields';
     teamFields.innerHTML = `<div class="admin-panel-heading"><span class="admin-kicker">PEOPLE YOU TALK TO</span><h2>Conversation section</h2><p>These captions describe the visitor journey. Portraits are illustrative until Casa provides staff photos.</p></div><label>Section title (use | for the teal second line)<input name="team_title" required maxlength="140" value="${escapeHtml(settings.team_title || 'The people | you talk to.')}"></label><label>Introduction<textarea name="team_body" required rows="3" maxlength="500">${escapeHtml(settings.team_body || '')}</textarea></label>${[1,2,3,4,5].map(index => `<label>Card ${index} caption<input name="team_caption_${index}" required maxlength="100" value="${escapeHtml(settings[`team_caption_${index}`] || '')}"></label>`).join('')}`;
@@ -197,7 +319,10 @@ export function initAdmin() {
     state.notice = '';
     shell(`<div class="admin-loading" role="status"><span class="admin-loading-mark" aria-hidden="true">CH</span><p>Loading ${escapeHtml(sections.find(([id]) => id === view)?.[1].toLowerCase() || 'workspace')}…</p></div>`);
     try {
-      if (view === 'dashboard') renderDashboard(await api('/api/admin/dashboard'));
+      if (view === 'dashboard') {
+        const [dashboard, settings] = await Promise.all([api('/api/admin/dashboard'), api('/api/admin/settings')]);
+        renderDashboard(dashboard, settings.settings || {});
+      }
       else if (view === 'products') {
         state.payload.products = (await api('/api/admin/products')).products || [];
         renderProducts(state.payload.products);
@@ -210,8 +335,8 @@ export function initAdmin() {
         renderBookings(bookings.bookings || [], services.services || [], therapists.therapists || []);
       }
       else if (view === 'availability') {
-        const [services, therapists] = await Promise.all([api('/api/admin/services'), api('/api/admin/therapists')]);
-        renderAvailability(services.services || [], therapists.therapists || []);
+        const [services, therapists, settings] = await Promise.all([api('/api/admin/services'), api('/api/admin/therapists'), api('/api/admin/settings')]);
+        renderAvailability(services.services || [], therapists.therapists || [], settings.settings || {});
       } else if (view === 'settings') renderSettings((await api('/api/admin/settings')).settings || {});
       else if (view === 'accounts') renderAccounts((await api('/api/admin/users')).users || []);
       else if (view === 'security') renderSecurity();
@@ -221,9 +346,22 @@ export function initAdmin() {
     }
   }
 
+  function hasUnsavedBookingDraft() {
+    return state.view === 'availability' && Boolean(root.querySelector('.admin-booking-section[data-dirty="true"]'));
+  }
+
+  window.addEventListener('beforeunload', event => {
+    if (!hasUnsavedBookingDraft()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+
   root.addEventListener('click', async event => {
     const view = event.target.closest('[data-admin-view]');
-    if (view) { await load(view.dataset.adminView); return; }
+    if (view) {
+      if (hasUnsavedBookingDraft() && !window.confirm('You have unsaved Booking setup changes. Leave without saving them?')) return;
+      await load(view.dataset.adminView); return;
+    }
     const product = event.target.closest('[data-product-id]');
     if (product) { state.selectedProductId = Number(product.dataset.productId); renderProducts(state.payload.products || []); return; }
     const action = event.target.closest('[data-admin-action]')?.dataset.adminAction;
@@ -232,6 +370,48 @@ export function initAdmin() {
       if (input) { input.type = input.type === 'password' ? 'text' : 'password'; event.target.textContent = input.type === 'password' ? 'Show' : 'Hide'; event.target.setAttribute('aria-label', `${input.type === 'password' ? 'Show' : 'Hide'} ${input.name.replace(/([A-Z])/g, ' $1').toLowerCase()}`); event.target.setAttribute('aria-pressed', String(input.type === 'text')); }
     }
     if (action === 'new-product') { state.selectedProductId = null; root.querySelector('.admin-detail-panel').innerHTML = productForm(null); root.querySelector('input[name=name]')?.focus(); }
+    if (action === 'add-closed-date') {
+      const field = root.querySelector('.admin-booking-setup input[name=newClosedDate]');
+      const feedback = root.querySelector('.admin-closed-draft');
+      if (!field || !feedback) return;
+      if (!field.value) { feedback.textContent = 'Choose a date to close.'; field.focus(); return; }
+      if (!field.reportValidity()) return;
+      if (state.closedDatesDraft.includes(field.value)) { feedback.textContent = 'That date is already in the closure list.'; return; }
+      if (state.closedDatesDraft.length >= 60) { feedback.textContent = 'You can save up to 60 closed dates. Remove one before adding another.'; return; }
+      state.closedDatesDraft.push(field.value);
+      state.closedDatesDraft.sort();
+      renderClosedDatesList();
+      markBookingDraft(field.closest('form'));
+      feedback.textContent = `${field.value} added. Save closed dates to apply this closure.`;
+      field.value = '';
+    }
+    if (action === 'remove-closed-date') {
+      state.closedDatesDraft = state.closedDatesDraft.filter(date => date !== event.target.closest('[data-date]')?.dataset.date);
+      renderClosedDatesList();
+      markBookingDraft(root.querySelector('form[data-admin-form=closed-dates]'));
+      const feedback = root.querySelector('.admin-closed-draft');
+      if (feedback) feedback.textContent = 'Closure removed from the list. Save closed dates to apply the change.';
+    }
+    if (action === 'add-window' || action === 'remove-window') {
+      const row = event.target.closest('.admin-setup-day');
+      if (!row) return;
+      const windows = dayWindowDraft(row);
+      if (action === 'add-window' && windows.length < 3) windows.push(['', '']);
+      if (action === 'remove-window' && windows.length > 1) windows.splice(Number(event.target.dataset.windowIndex), 1);
+      renderDayWindows(row, windows);
+      markBookingDraft(row.closest('form'));
+      if (action === 'add-window') row.querySelector('.admin-window-row:last-of-type input')?.focus();
+    }
+    if (action === 'view-affected-booking') {
+      const detail = event.target.closest('.admin-section-feedback')?.querySelector('.admin-conflict-detail');
+      if (!detail) return;
+      detail.textContent = 'Loading appointment details…';
+      try {
+        const result = await api(`/api/admin/bookings/${event.target.dataset.id}`);
+        const booking = result.booking || result;
+        detail.innerHTML = `<strong>${escapeHtml(booking.reference || `Booking #${booking.id}`)}</strong><span>${escapeHtml(booking.name || 'Client')} · ${escapeHtml(booking.serviceName || 'Treatment')} · ${escapeHtml(booking.date || '')} at ${escapeHtml(booking.time || '')} · ${escapeHtml(booking.status || '')}</span>${booking.phone ? `<a class="admin-soft-link" href="${escapeHtml(phoneLink(booking.phone, bookingMessage(booking)))}" target="_blank" rel="noopener">Contact client on WhatsApp ↗</a>` : ''}`;
+      } catch (error) { detail.textContent = `Could not load this appointment: ${error.message}`; }
+    }
     if (action === 'show-setup' && superPortal) renderSetup();
     if (action === 'show-login') await showLogin();
     if (action === 'retry') await load(state.view);
@@ -239,6 +419,21 @@ export function initAdmin() {
       try { await api('/api/admin/logout', { method: 'POST', body: '{}' }); } catch { /* Clear local state even if the server is unavailable. */ }
       state.admin = null; state.csrfToken = ''; await showLogin();
     }
+  });
+
+  root.addEventListener('change', event => {
+    const toggle = event.target.closest('.admin-setup-day input[type=checkbox]');
+    if (!toggle) return;
+    const row = toggle.closest('.admin-setup-day');
+    row.dataset.dayState = toggle.checked ? 'open' : 'off';
+    row.querySelector('.admin-day-state').textContent = toggle.checked ? 'Open' : 'Off';
+    row.querySelectorAll('input[type=time]').forEach(input => { input.disabled = !toggle.checked; input.required = toggle.checked; });
+    markBookingDraft(row.closest('form'));
+  });
+
+  root.addEventListener('input', event => {
+    const form = event.target.closest('form[data-admin-form=weekly-hours], form[data-admin-form=live-booking]');
+    if (form) markBookingDraft(form);
   });
 
   root.addEventListener('submit', async event => {
@@ -315,22 +510,56 @@ export function initAdmin() {
         state.rescheduledBookingId = Number(form.dataset.id);
         await load('bookings'); notice('Appointment changed and returned to Requested. Please confirm the new details with the client; no message was sent automatically.');
       } else if (kind === 'service' || kind === 'therapist') {
+        if (hasUnsavedBookingDraft()) { showBookingSectionError(form, new Error('Save your weekly hours, closed dates or live switch changes before updating this treatment or therapist.')); return; }
         const data = new FormData(form);
         const payload = kind === 'service' ? { name: String(data.get('name')).trim(), durationMinutes: Number(data.get('durationMinutes')), bufferMinutes: Number(data.get('bufferMinutes')), active: data.has('active') } : { name: String(data.get('name')).trim(), active: data.has('active') };
         const saved = await api(`/api/admin/${kind === 'service' ? 'services' : 'therapists'}/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
         await load('availability'); notice(kind === 'service' ? `Treatment saved. Future availability uses its updated length and gap.${saved.clientUpdateNeeded ? ` ${Number(saved.adjustedFutureBookings) || 0} future appointment(s) have an updated end time; please tell affected clients. No message was sent automatically.` : ''}` : 'Therapist saved.');
+      } else if (kind === 'weekly-hours') {
+        const opening_hours = {};
+        for (let day = 0; day < 7; day += 1) {
+          const row = form.querySelector(`.admin-setup-day[data-day-index="${day}"]`);
+          opening_hours[day] = row.querySelector(`input[name="day-${day}"]`).checked ? dayWindowDraft(row) : [];
+        }
+        await api('/api/admin/settings', { method: 'PATCH', body: JSON.stringify({ opening_hours }) });
+        state.bookingPrereqs.hasHours = Object.values(opening_hours).some(windows => windows.length);
+        const liveForm = root.querySelector('form[data-admin-form=live-booking]');
+        if (liveForm) {
+          const canOpen = state.bookingPrereqs.hasService && state.bookingPrereqs.hasTherapist && state.bookingPrereqs.hasHours;
+          const liveControl = liveForm.querySelector('input[name=booking_enabled]');
+          if (!liveControl.checked) liveControl.disabled = !canOpen;
+          liveForm.querySelector('.admin-live-prereq').textContent = canOpen ? 'Treatments, therapists and weekly hours are ready.' : 'To open live slots, save weekly hours and make sure an active treatment and therapist are available.';
+        }
+        savedBookingSection(form, 'Weekly hours saved'); notice('Weekly opening days and all time windows saved. Live booking stays in its current state.');
+      } else if (kind === 'closed-dates') {
+        await api('/api/admin/settings', { method: 'PATCH', body: JSON.stringify({ closed_dates: state.closedDatesDraft }) });
+        savedBookingSection(form, 'Closed dates saved');
+        const draft = form.querySelector('.admin-closed-draft');
+        if (draft) draft.textContent = 'Closed dates saved. Future slots now follow this list.';
+        notice('One-off closed dates saved. Existing appointments were not moved.');
+      } else if (kind === 'live-booking') {
+        if (root.querySelector('form[data-admin-form=weekly-hours][data-dirty="true"], form[data-admin-form=closed-dates][data-dirty="true"]')) {
+          showBookingSectionError(form, new Error('Save your weekly hours and closed dates first, then choose whether to open live requests.'));
+          return;
+        }
+        const live = new FormData(form).has('booking_enabled');
+        await api('/api/admin/settings', { method: 'PATCH', body: JSON.stringify({ booking_enabled: live }) });
+        savedBookingSection(form, live ? 'Live booking is open' : 'Live booking is off');
+        const badge = root.querySelector('.admin-page-heading > .admin-status');
+        if (badge) { badge.textContent = live ? 'LIVE BOOKING OPEN' : 'LIVE BOOKING OFF'; badge.className = `admin-status ${live ? 'admin-status--confirmed' : 'admin-status--cancelled'}`; }
+        form.querySelector('.admin-enable-booking small').textContent = live ? 'Currently on. Switch off and save to return to preferred-date enquiries.' : 'Currently off. Saving your hours alone will keep live slots closed.';
+        notice(live ? 'Live slot requests are open using the saved weekly hours and closures.' : 'Live slot requests are off. Visitors can still send preferred-date enquiries.');
       } else if (kind === 'settings') {
         const data = new FormData(form);
-        const opening_hours = {};
-        for (let day = 0; day < 7; day += 1) opening_hours[day] = data.has(`day-${day}`) ? [[data.get(`open-${day}`), data.get(`close-${day}`)]] : [];
         const teamCaptions = Object.fromEntries([1, 2, 3, 4, 5].map(index => [`team_caption_${index}`, String(data.get(`team_caption_${index}`) || '').trim()]));
-        await api('/api/admin/settings', { method: 'PATCH', body: JSON.stringify({ whatsapp_phone: String(data.get('whatsapp_phone')).replace(/\D/g, ''), booking_enabled: data.has('booking_enabled'), opening_hours, home_hero_title: data.get('home_hero_title'), home_hero_body: data.get('home_hero_body'), shop_intro: data.get('shop_intro'), team_title: String(data.get('team_title') || '').trim(), team_body: String(data.get('team_body') || '').trim(), ...teamCaptions }) });
+        await api('/api/admin/settings', { method: 'PATCH', body: JSON.stringify({ whatsapp_phone: String(data.get('whatsapp_phone')).replace(/\D/g, ''), home_hero_title: data.get('home_hero_title'), home_hero_body: data.get('home_hero_body'), shop_intro: data.get('shop_intro'), team_title: String(data.get('team_title') || '').trim(), team_body: String(data.get('team_body') || '').trim(), ...teamCaptions }) });
         await load('settings'); notice('Site settings saved.');
       }
     } catch (error) {
       if (kind === 'login' || kind === 'bootstrap') root.querySelector('.admin-login-error').textContent = error.message;
       else {
         notice(error.message, 'error');
+        if (['weekly-hours', 'closed-dates', 'live-booking', 'service', 'therapist'].includes(kind)) showBookingSectionError(form, error);
         if (kind === 'booking-schedule' || kind === 'change-password') {
           const feedback = form.querySelector('.admin-schedule-feedback');
           if (feedback) { feedback.textContent = kind === 'booking-schedule' && error.status === 409 ? `That change conflicts with another appointment or the required gap. ${error.message}` : error.message; feedback.hidden = false; }
