@@ -1,0 +1,11 @@
+# Craft review R1
+
+**FAIL**
+
+The largest defect is the portrait layout at 390 px. The central disc covers “01 First question”, the entry to the five-step sequence, and the other captions render at roughly 9–10 px. The first caption is obscured in light, dark and reduced-motion captures. Two live frames 800 ms apart showed the labels passing behind the disc while the faces remained upright. Give each caption a clear area throughout the motion and a readable mobile size. Check all five at their closest approach to the disc and in the fixed reduced-motion position. Evidence: `team-390-light.png`, `team-390-dark.png`, `team-390-reduced.png` in the sibling evidence directory.
+
+At desktop size the headline, explanatory copy and conversation link occupy the left column. Each caption can be read around the portrait ring at the captured position. The faces share lighting and framing, and the disclosure identifies them as illustrations before the mobile reader reaches the portraits. On the live mobile home page, white product cards give way to the team heading on pale green. The portrait group then leads into the booking heading on cream. The background change and repeated heading alignment identify the section boundary. Evidence: `team-1440-light.png`, `team-1440-dark.png`, both desktop and mobile intro pairs, and the live home page at 390 × 844.
+
+The booking captures show the month above the available times, with the chosen date and time using the same fill. In dark mode the small selected labels wash out on pale cyan at both widths. Pixel sampling the selected desktop date gives a background of RGB(149, 216, 214), with about 1.6:1 contrast against white. Use dark ink on the selected fill and recheck the day and time at both widths. Evidence: `booking-month-viewport-{390,1440}-{light,dark}.png` in the commerce evidence directory.
+
+The Cal.diy reference is a low-fidelity layout thumbnail. No rendered screenshot of the original user-supplied components was provided. A strict blind visual win over the full reference cannot be established. This independent craft judgment uses the rendered Casa screenshots, live mobile frames and the written booking mechanisms. The reviewer shared the workspace and runtime with the builder and did not inspect implementation source.

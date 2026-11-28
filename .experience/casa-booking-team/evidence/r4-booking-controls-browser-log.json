@@ -1,0 +1,160 @@
+{
+  "revision": "317518e6ae73057aac97d9c293946c386ed5b873",
+  "sources": {
+    "src/booking.js": "381ea19f8b80c2159cb831c1feca4c943a29e657fa4b2b854f053aed7f48498a",
+    "src/booking.css": "73bd25409749748a4bc086eec0e58132de52b433dbbdceaa7f4df1e1b28de15e",
+    "src/main.js": "51e0ecd6febc7777c79182011f772a99189c296a1d31859c83be5a5651e124d7"
+  },
+  "environment": "local isolated test app and MySQL; WhatsApp navigations blocked",
+  "observations": [
+    {
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873",
+      "state": "keyboard-selected",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T06:10:39.396Z",
+      "actual": {
+        "selectedDay": "2026-12-01",
+        "selectedTime": "10:30",
+        "traversed": [
+          {
+            "cls": "booking-day-choice",
+            "label": "Tuesday, 01 December"
+          }
+        ],
+        "timeTabs": 31,
+        "focus": {
+          "text": "10:30",
+          "outline": "solid",
+          "visible": true
+        },
+        "summary": "✓\nWet Cupping / Hijama · 75 min · Tuesday, 01 December · 10:30\nSouth Africa time (SAST). This will be a pending request until Casa Hijama confirms it."
+      },
+      "result": "PASS",
+      "screenshot": "r4-booking-keyboard-selected-1440.png"
+    },
+    {
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873",
+      "state": "keyboard-selected",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T06:10:44.949Z",
+      "actual": {
+        "selectedDay": "2026-12-01",
+        "selectedTime": "10:30",
+        "traversed": [
+          {
+            "cls": "booking-day-choice",
+            "label": "Tuesday, 01 December"
+          }
+        ],
+        "timeTabs": 31,
+        "focus": {
+          "text": "10:30",
+          "outline": "solid",
+          "visible": true
+        },
+        "summary": "✓\nWet Cupping / Hijama · 75 min · Tuesday, 01 December · 10:30\nSouth Africa time (SAST). This will be a pending request until Casa Hijama confirms it."
+      },
+      "result": "PASS",
+      "screenshot": "r4-booking-keyboard-selected-390.png"
+    },
+    {
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873",
+      "state": "group-choice",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T06:10:49.606Z",
+      "actual": {
+        "people": "2",
+        "flowNote": "For two or more people, the team will arrange times directly. No slot is held by this form.",
+        "availability": "Group appointments are arranged by our team. Select a preferred time window and send a WhatsApp request."
+      },
+      "result": "PASS",
+      "screenshot": "r4-booking-group-choice-390.png"
+    },
+    {
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873",
+      "state": "group-manual",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T06:10:51.317Z",
+      "actual": "Your preferred time is ready to send. No slot has been reserved. Open WhatsApp here ↗; online POST count 0",
+      "result": "PASS",
+      "screenshot": "r4-booking-group-manual-390.png"
+    },
+    {
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873",
+      "state": "calendar-disabled-choice",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T06:10:56.465Z",
+      "actual": {
+        "calendarHidden": true,
+        "flowNote": "Choose your preferred care and time. Casa Hijama confirms every appointment.",
+        "manualTimeOptions": [
+          "Select a time",
+          "Morning (09:00–12:00)",
+          "Afternoon (12:00–15:00)",
+          "Late afternoon (15:00–18:00)"
+        ]
+      },
+      "result": "PASS",
+      "screenshot": "r4-booking-calendar-disabled-choice-1440.png"
+    },
+    {
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873",
+      "state": "calendar-disabled",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T06:10:57.492Z",
+      "actual": "Your preferred time is ready to send. No slot has been reserved. Open WhatsApp here ↗; online POST count 0",
+      "result": "PASS",
+      "screenshot": "r4-booking-calendar-disabled-1440.png"
+    },
+    {
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873",
+      "state": "no-slots-choice",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T06:11:03.586Z",
+      "actual": {
+        "availability": "No online times are available on this date. Choose another date or send a preferred time window to our team on WhatsApp.",
+        "manualTimes": [
+          "Morning (09:00–12:00)",
+          "Afternoon (12:00–15:00)",
+          "Late afternoon (15:00–18:00)"
+        ]
+      },
+      "result": "PASS",
+      "screenshot": "r4-booking-no-slots-choice-390.png"
+    },
+    {
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873",
+      "state": "no-slots-manual",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T06:11:05.101Z",
+      "actual": "Your preferred time is ready to send. No slot has been reserved. Open WhatsApp here ↗; online POST count 0",
+      "result": "PASS",
+      "screenshot": "r4-booking-no-slots-manual-390.png"
+    }
+  ],
+  "pageErrors": []
+}

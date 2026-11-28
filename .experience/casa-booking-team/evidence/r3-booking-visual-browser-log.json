@@ -1,0 +1,372 @@
+{
+  "revision": "317518e6ae73057aac97d9c293946c386ed5b873",
+  "sources": {
+    "src/booking.js": "381ea19f8b80c2159cb831c1feca4c943a29e657fa4b2b854f053aed7f48498a",
+    "src/booking.css": "73bd25409749748a4bc086eec0e58132de52b433dbbdceaa7f4df1e1b28de15e",
+    "src/main.js": "51e0ecd6febc7777c79182011f772a99189c296a1d31859c83be5a5651e124d7",
+    "src/team.js": "88625136205d2b0f3530639ae6a71236f57209daf6556c8431dcda9e2cd4fe26",
+    "src/team.css": "3f3011274eb8e9c8d964ac9aa783baba3dc8f0ddee3845138d47763c1e947325"
+  },
+  "observations": [
+    {
+      "route": "/#book",
+      "state": "transition-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:36.744Z",
+      "action": "Scrolled to #book; captured r3-booking-transition-1440-light.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "People section leads into the booking introduction.",
+      "result": "PASS",
+      "screenshot": "r3-booking-transition-1440-light.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "intro-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:37.454Z",
+      "action": "Scrolled to #book; captured r3-booking-intro-1440-light.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "Booking introduction and form opening are visible.",
+      "result": "PASS",
+      "screenshot": "r3-booking-intro-1440-light.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "calendar-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:39.896Z",
+      "action": "Scrolled to .booking-month-card; captured r3-booking-calendar-1440-light.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "Selected 2026-12-01 at 10:30; 13 live choices; no overflow or page error.",
+      "result": "PASS",
+      "screenshot": "r3-booking-calendar-1440-light.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "summary-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:40.251Z",
+      "action": "Scrolled to .booking-selection; captured r3-booking-summary-1440-light.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "✓\nWet Cupping / Hijama · 75 min · Tuesday, 01 December · 10:30\nSouth Africa time (SAST). This will be a pending request until Casa Hijama confirms it.",
+      "result": "PASS",
+      "screenshot": "r3-booking-summary-1440-light.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "transition-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:46.183Z",
+      "action": "Scrolled to #book; captured r3-booking-transition-1440-dark.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "People section leads into the booking introduction.",
+      "result": "PASS",
+      "screenshot": "r3-booking-transition-1440-dark.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "intro-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:46.889Z",
+      "action": "Scrolled to #book; captured r3-booking-intro-1440-dark.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "Booking introduction and form opening are visible.",
+      "result": "PASS",
+      "screenshot": "r3-booking-intro-1440-dark.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "calendar-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:53.887Z",
+      "action": "Scrolled to .booking-month-card; captured r3-booking-calendar-1440-dark.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "Selected 2026-12-01 at 10:30; 13 live choices; no overflow or page error.",
+      "result": "PASS",
+      "screenshot": "r3-booking-calendar-1440-dark.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "summary-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:54.323Z",
+      "action": "Scrolled to .booking-selection; captured r3-booking-summary-1440-dark.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "✓\nWet Cupping / Hijama · 75 min · Tuesday, 01 December · 10:30\nSouth Africa time (SAST). This will be a pending request until Casa Hijama confirms it.",
+      "result": "PASS",
+      "screenshot": "r3-booking-summary-1440-dark.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "transition-reduced",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:56:01.264Z",
+      "action": "Scrolled to #book; captured r3-booking-transition-1440-reduced.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "People section leads into the booking introduction.",
+      "result": "PASS",
+      "screenshot": "r3-booking-transition-1440-reduced.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "intro-reduced",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:56:01.768Z",
+      "action": "Scrolled to #book; captured r3-booking-intro-1440-reduced.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "Booking introduction and form opening are visible.",
+      "result": "PASS",
+      "screenshot": "r3-booking-intro-1440-reduced.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "calendar-reduced",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:56:03.247Z",
+      "action": "Scrolled to .booking-month-card; captured r3-booking-calendar-1440-reduced.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "Selected 2026-12-01 at 10:30; 13 live choices; no overflow or page error.",
+      "result": "PASS",
+      "screenshot": "r3-booking-calendar-1440-reduced.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "summary-reduced",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:56:03.608Z",
+      "action": "Scrolled to .booking-selection; captured r3-booking-summary-1440-reduced.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "✓\nWet Cupping / Hijama · 75 min · Tuesday, 01 December · 10:30\nSouth Africa time (SAST). This will be a pending request until Casa Hijama confirms it.",
+      "result": "PASS",
+      "screenshot": "r3-booking-summary-1440-reduced.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "transition-light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:10.720Z",
+      "action": "Scrolled to #book; captured r3-booking-transition-390-light.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "People section leads into the booking introduction.",
+      "result": "PASS",
+      "screenshot": "r3-booking-transition-390-light.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "intro-light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:11.731Z",
+      "action": "Scrolled to #book; captured r3-booking-intro-390-light.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "Booking introduction and form opening are visible.",
+      "result": "PASS",
+      "screenshot": "r3-booking-intro-390-light.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "calendar-light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:15.390Z",
+      "action": "Scrolled to .booking-month-card; captured r3-booking-calendar-390-light.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "Selected 2026-12-01 at 10:30; 13 live choices; no overflow or page error.",
+      "result": "PASS",
+      "screenshot": "r3-booking-calendar-390-light.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "summary-light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:17.402Z",
+      "action": "Scrolled to .booking-selection; captured r3-booking-summary-390-light.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "✓\nWet Cupping / Hijama · 75 min · Tuesday, 01 December · 10:30\nSouth Africa time (SAST). This will be a pending request until Casa Hijama confirms it.",
+      "result": "PASS",
+      "screenshot": "r3-booking-summary-390-light.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "transition-dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:21.108Z",
+      "action": "Scrolled to #book; captured r3-booking-transition-390-dark.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "People section leads into the booking introduction.",
+      "result": "PASS",
+      "screenshot": "r3-booking-transition-390-dark.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "intro-dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:21.451Z",
+      "action": "Scrolled to #book; captured r3-booking-intro-390-dark.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "Booking introduction and form opening are visible.",
+      "result": "PASS",
+      "screenshot": "r3-booking-intro-390-dark.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "calendar-dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:22.560Z",
+      "action": "Scrolled to .booking-month-card; captured r3-booking-calendar-390-dark.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "Selected 2026-12-01 at 10:30; 13 live choices; no overflow or page error.",
+      "result": "PASS",
+      "screenshot": "r3-booking-calendar-390-dark.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "summary-dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:24.949Z",
+      "action": "Scrolled to .booking-selection; captured r3-booking-summary-390-dark.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "✓\nWet Cupping / Hijama · 75 min · Tuesday, 01 December · 10:30\nSouth Africa time (SAST). This will be a pending request until Casa Hijama confirms it.",
+      "result": "PASS",
+      "screenshot": "r3-booking-summary-390-dark.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "transition-reduced",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:27.437Z",
+      "action": "Scrolled to #book; captured r3-booking-transition-390-reduced.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "People section leads into the booking introduction.",
+      "result": "PASS",
+      "screenshot": "r3-booking-transition-390-reduced.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "intro-reduced",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:27.779Z",
+      "action": "Scrolled to #book; captured r3-booking-intro-390-reduced.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "Booking introduction and form opening are visible.",
+      "result": "PASS",
+      "screenshot": "r3-booking-intro-390-reduced.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "calendar-reduced",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:28.584Z",
+      "action": "Scrolled to .booking-month-card; captured r3-booking-calendar-390-reduced.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "Selected 2026-12-01 at 10:30; 13 live choices; no overflow or page error.",
+      "result": "PASS",
+      "screenshot": "r3-booking-calendar-390-reduced.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    },
+    {
+      "route": "/#book",
+      "state": "summary-reduced",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:28.829Z",
+      "action": "Scrolled to .booking-selection; captured r3-booking-summary-390-reduced.png",
+      "expected": "Booking and adjacent content are readable without clipping or overflow.",
+      "actual": "✓\nWet Cupping / Hijama · 75 min · Tuesday, 01 December · 10:30\nSouth Africa time (SAST). This will be a pending request until Casa Hijama confirms it.",
+      "result": "PASS",
+      "screenshot": "r3-booking-summary-390-reduced.png",
+      "revision": "317518e6ae73057aac97d9c293946c386ed5b873"
+    }
+  ]
+}

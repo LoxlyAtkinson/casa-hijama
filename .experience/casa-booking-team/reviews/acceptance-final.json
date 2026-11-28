@@ -1,0 +1,622 @@
+{
+  "reviewer": "Independent booking acceptance judge r4",
+  "authored_by": "Independent booking acceptance judge r4",
+  "builders": [
+    "Casa booking implementation team"
+  ],
+  "run_id": "casa-booking-r4-20261128T061901Z",
+  "contract": {
+    "path": "../contract-and-section-map.md",
+    "sha256": "d0a8fd39eb3230ffb05d6a3a17db475c53ba6a89c318acded1acc4f4b0ec4ad5"
+  },
+  "sources": [
+    {
+      "path": "../../../src/booking.js",
+      "sha256": "381ea19f8b80c2159cb831c1feca4c943a29e657fa4b2b854f053aed7f48498a"
+    },
+    {
+      "path": "../../../src/booking.css",
+      "sha256": "73bd25409749748a4bc086eec0e58132de52b433dbbdceaa7f4df1e1b28de15e"
+    },
+    {
+      "path": "../../../src/main.js",
+      "sha256": "51e0ecd6febc7777c79182011f772a99189c296a1d31859c83be5a5651e124d7"
+    },
+    {
+      "path": "../../../src/team.js",
+      "sha256": "88625136205d2b0f3530639ae6a71236f57209daf6556c8431dcda9e2cd4fe26"
+    },
+    {
+      "path": "../../../src/team.css",
+      "sha256": "3f3011274eb8e9c8d964ac9aa783baba3dc8f0ddee3845138d47763c1e947325"
+    }
+  ],
+  "source_revision": "317518e6ae73057aac97d9c293946c386ed5b873",
+  "artifacts": {
+    "visual-01": {
+      "path": "../evidence/r3-booking-transition-1440-light.png",
+      "sha256": "8ee7d90586ac14887d94414e8ffbddad828c8e88fbff588754eeb13c5c830318",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "transition-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:36.744Z"
+    },
+    "visual-02": {
+      "path": "../evidence/r3-booking-intro-1440-light.png",
+      "sha256": "1faa67a5d458983f410c9b45fbc9acfb0790890e60a104c0b59311093ebc2975",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "intro-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:37.454Z"
+    },
+    "visual-03": {
+      "path": "../evidence/r3-booking-calendar-1440-light.png",
+      "sha256": "fcf2fccf993fd56d1442ccd85558dc96dbf1dec7717e10cebc434211e01802fb",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "calendar-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:39.896Z"
+    },
+    "visual-04": {
+      "path": "../evidence/r3-booking-summary-1440-light.png",
+      "sha256": "0dd5194b3ddf286886c5b3112e537c69686d5fef79233de3e3c579aaf2891df5",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "summary-light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:40.251Z"
+    },
+    "visual-05": {
+      "path": "../evidence/r3-booking-transition-1440-dark.png",
+      "sha256": "8373b88b40e11c243b93a8811c31a95e695a0547cf871bcff2ffc7cc8ad2656b",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "transition-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:46.183Z"
+    },
+    "visual-06": {
+      "path": "../evidence/r3-booking-intro-1440-dark.png",
+      "sha256": "c630c3426a5e3b10f71246a90b96379c0858312429e8cc74014ce26f815b14ed",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "intro-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:46.889Z"
+    },
+    "visual-07": {
+      "path": "../evidence/r3-booking-calendar-1440-dark.png",
+      "sha256": "6eaea4faf0ccc6cd792d4b6c90dae57cfa08bc3336024e84010bb9ed5c66e573",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "calendar-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:53.887Z"
+    },
+    "visual-08": {
+      "path": "../evidence/r3-booking-summary-1440-dark.png",
+      "sha256": "f7cd65ecdf3e6c840ed18764e0874e34373c3c0353eb00af606893a97821b7d7",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "summary-dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:54.323Z"
+    },
+    "visual-09": {
+      "path": "../evidence/r3-booking-transition-1440-reduced.png",
+      "sha256": "938799427bd3797cb76d0870664cc0006872ff610bc1205b000ac1b360cf836d",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "transition-reduced",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:56:01.264Z"
+    },
+    "visual-10": {
+      "path": "../evidence/r3-booking-intro-1440-reduced.png",
+      "sha256": "0951e8429c3cce143f00e05ce667503fccc735442e63290ab5883a1dc6bc7d71",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "intro-reduced",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:56:01.768Z"
+    },
+    "visual-11": {
+      "path": "../evidence/r3-booking-calendar-1440-reduced.png",
+      "sha256": "97c70225c65f1a52eebcfa8cf547f06137cc0ca4a0ba9831cdb92931de9e7427",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "calendar-reduced",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:56:03.247Z"
+    },
+    "visual-12": {
+      "path": "../evidence/r3-booking-summary-1440-reduced.png",
+      "sha256": "608ecfbff8b33f5585855396c1167c80534d5bd48115d0b7765f1be9124d95c4",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "summary-reduced",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:56:03.608Z"
+    },
+    "visual-13": {
+      "path": "../evidence/r3-booking-transition-390-light.png",
+      "sha256": "7d8844530548996ec6546ad3152ec8491812f1b103c86b71e8eb55ee902cc57e",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "transition-light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:10.720Z"
+    },
+    "visual-14": {
+      "path": "../evidence/r3-booking-intro-390-light.png",
+      "sha256": "33a3632fa61f484e84cd611848c655174a88fe292c22c95053a2dbded21371d0",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "intro-light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:11.731Z"
+    },
+    "visual-15": {
+      "path": "../evidence/r3-booking-calendar-390-light.png",
+      "sha256": "4d0069774f609e5712fe3a7a5eb3e0b0d5ae5faaf23160c855509a264bb80959",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "calendar-light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:15.390Z"
+    },
+    "visual-16": {
+      "path": "../evidence/r3-booking-summary-390-light.png",
+      "sha256": "b295d180cba122c54993df3b4dadf30d02682cd0cb2cb6566f21c93e3b230769",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "summary-light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:17.402Z"
+    },
+    "visual-17": {
+      "path": "../evidence/r3-booking-transition-390-dark.png",
+      "sha256": "9cc31a46f4bb974db8512163beee5648a41cbcc48c1db83300663382b41a2e22",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "transition-dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:21.108Z"
+    },
+    "visual-18": {
+      "path": "../evidence/r3-booking-intro-390-dark.png",
+      "sha256": "0ca1130dbeca3d39f3c38bc04f0e75b4958f4c9ebb41c3142c1daa5a4716fd61",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "intro-dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:21.451Z"
+    },
+    "visual-19": {
+      "path": "../evidence/r3-booking-calendar-390-dark.png",
+      "sha256": "4af02fc6b43222378d256c413885f2ec61654f37eaeb8fd492d1393ce62a1110",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "calendar-dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:22.560Z"
+    },
+    "visual-20": {
+      "path": "../evidence/r3-booking-summary-390-dark.png",
+      "sha256": "760a2272094d2b0e1c2aab6c8261188d44bd9a7029fab5b87ddea7da9d575a2b",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "summary-dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:24.949Z"
+    },
+    "visual-21": {
+      "path": "../evidence/r3-booking-transition-390-reduced.png",
+      "sha256": "94099ec718c223ce1d06dca82261543276a58ffe55075b7ff7a51b7adb1ef0fc",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "transition-reduced",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:27.437Z"
+    },
+    "visual-22": {
+      "path": "../evidence/r3-booking-intro-390-reduced.png",
+      "sha256": "88645e82c25b05c96bbec78cba6e646c88b1dbfe31de0681ca25c11a29cc10e7",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "intro-reduced",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:27.779Z"
+    },
+    "visual-23": {
+      "path": "../evidence/r3-booking-calendar-390-reduced.png",
+      "sha256": "3d02c8bee162d1b5e07f4f87a437b99a74a1675a6ca4824a7e821039b7e2e82c",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "calendar-reduced",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:28.584Z"
+    },
+    "visual-24": {
+      "path": "../evidence/r3-booking-summary-390-reduced.png",
+      "sha256": "2e6c270eeec1f746d5976374fc996691d7218b9a0587a807732f58b26357c1b6",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "summary-reduced",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:28.829Z"
+    },
+    "journey-01": {
+      "path": "../evidence/r3-journey-saved-1440.png",
+      "sha256": "4c6f6ed2f02216b7b08f7ea50c0776afc0e84b0a29d6037ce94f5708eaf142cd",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "saved",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:55:57.264Z"
+    },
+    "journey-02": {
+      "path": "../evidence/r3-journey-collision-390.png",
+      "sha256": "0c8331f4bb21d4a2214dc4d4066a465d4e5b9e10734d19bada9d52dbd392264d",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "collision",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:00.474Z"
+    },
+    "journey-03": {
+      "path": "../evidence/r3-journey-admin-pending-1440.png",
+      "sha256": "586148a3fd77241938ca9c65c03851d6852f6928d6718e098e483e69e2842ff9",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "admin-pending",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T05:56:05.087Z"
+    },
+    "journey-04": {
+      "path": "../evidence/r3-journey-manual-offline-390.png",
+      "sha256": "1d4dab09062f8660e0d1392b7fee573892ea908e3dbe5b9c2996ce5933af41a2",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "manual-offline",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T05:56:10.505Z"
+    },
+    "controls-01": {
+      "path": "../evidence/r4-booking-keyboard-selected-1440.png",
+      "sha256": "9363fbb1f5191f67b76bd8130b7d828881b9004c9381044c095b1aeee08c85ba",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "keyboard-selected",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T06:10:39.396Z"
+    },
+    "controls-02": {
+      "path": "../evidence/r4-booking-keyboard-selected-390.png",
+      "sha256": "be87daed931468f065e3968c8d193e4ddc83f7196365029679517ee0dfc9dd78",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "keyboard-selected",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T06:10:44.949Z"
+    },
+    "controls-03": {
+      "path": "../evidence/r4-booking-group-choice-390.png",
+      "sha256": "181e257c267cb9b70c69c4bf834d19ababd50ed832638826d7d0b420e4f4c93c",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "group-choice",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T06:10:49.606Z"
+    },
+    "controls-04": {
+      "path": "../evidence/r4-booking-group-manual-390.png",
+      "sha256": "8a7953cf364ba53e48c3260fb6f57cada6eee62f532ddfb18a1ad9b24fa2f922",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "group-manual",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T06:10:51.317Z"
+    },
+    "controls-05": {
+      "path": "../evidence/r4-booking-calendar-disabled-choice-1440.png",
+      "sha256": "48d25d38e3a03f8c2b5919446517d5f2664e74e198b3b6082ff5d3bea779c3fe",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "calendar-disabled-choice",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T06:10:56.465Z"
+    },
+    "controls-06": {
+      "path": "../evidence/r4-booking-calendar-disabled-1440.png",
+      "sha256": "20f9054a72fc8199308c3d6d7f2665f0ec48fdbe8365caad7020016d0996fd37",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "calendar-disabled",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "timestamp": "2026-11-28T06:10:57.492Z"
+    },
+    "controls-07": {
+      "path": "../evidence/r4-booking-no-slots-choice-390.png",
+      "sha256": "9796a2b5fbac39f28f91c9938b564469c36edca5e2afd7f8989c964b7b9cb238",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "no-slots-choice",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T06:11:03.586Z"
+    },
+    "controls-08": {
+      "path": "../evidence/r4-booking-no-slots-manual-390.png",
+      "sha256": "da40efd92b2ca28681bde2b3d05b115db2ca106880a4e8bc579a05cfc3ecb773",
+      "kind": "screenshot",
+      "route": "/#book",
+      "state": "no-slots-manual",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T06:11:05.101Z"
+    },
+    "people-team-r2-1440-light-intro": {
+      "path": "../evidence/team-r2-1440-light-intro.png",
+      "sha256": "d816fefafefd56a3519435169d155c7df0b0cc1d9cab1637c3acf338bbc7254f",
+      "kind": "supporting_image"
+    },
+    "people-team-r2-1440-dark-intro": {
+      "path": "../evidence/team-r2-1440-dark-intro.png",
+      "sha256": "38cbd0e2e275193f47869d3a22290b513a6590eb2b815d797bb0d9d5a1c2d3d8",
+      "kind": "supporting_image"
+    },
+    "people-team-r2-390-light-intro": {
+      "path": "../evidence/team-r2-390-light-intro.png",
+      "sha256": "3c84811206a2b3718712b5d327986757c53f3f57ee2a69d0d35f3bed5e992d84",
+      "kind": "supporting_image"
+    },
+    "people-team-r2-390-dark-intro": {
+      "path": "../evidence/team-r2-390-dark-intro.png",
+      "sha256": "e4f2e0dd9d7c26fbb294277a3a310f5a0e4a1184b27072c3720e37a5ae4b233c",
+      "kind": "supporting_image"
+    },
+    "people-team-r2-390-reduced-section": {
+      "path": "../evidence/team-r2-390-reduced-section.png",
+      "sha256": "c2ce049faced4b1b9ce542ac99215492856ed4115729465fb35a00f720fed2aa",
+      "kind": "supporting_image"
+    },
+    "raw-r3-booking-visual-browser-log": {
+      "path": "../evidence/r3-booking-visual-browser-log.json",
+      "sha256": "696e272136ddd7225405884b89052136694d95b3ab4f7f03c3fc7b0abfe4a8ab",
+      "kind": "supporting_log"
+    },
+    "raw-r3-booking-journey-browser-log": {
+      "path": "../evidence/r3-booking-journey-browser-log.json",
+      "sha256": "6f2e550be8209c644e77b79bf5a9cae350b5a55ec0d77c1cc3eea5f5c006fef0",
+      "kind": "supporting_log"
+    },
+    "raw-r4-booking-controls-browser-log": {
+      "path": "../evidence/r4-booking-controls-browser-log.json",
+      "sha256": "44d05023daa22e3dec87751d2d925ede9f92a45781ced94fc63bb834d10b8656",
+      "kind": "supporting_log"
+    },
+    "review-brief-r1": {
+      "path": "brief-r1.md",
+      "sha256": "134d58966346dbdfff0ff9ef636b6f4a688b0e8f9acfda6db6b9d32275680d2a",
+      "kind": "supporting_review"
+    },
+    "review-brief-r2": {
+      "path": "brief-r2.md",
+      "sha256": "50730a30dcc50f38153402758fdebf82b68cdcead314fe6e848caf990fc5aae8",
+      "kind": "supporting_review"
+    },
+    "review-brief-r3": {
+      "path": "brief-r3.md",
+      "sha256": "18e97869a6880e2aac1aceee381ae43310d69de2e41eb16a7e0b3c0bd0e209e6",
+      "kind": "supporting_review"
+    },
+    "review-brief-r4": {
+      "path": "brief-r4.md",
+      "sha256": "cd8bb92010df9289ea0ceda0854591f7a35024110463ea59f5772b6ed17bf64c",
+      "kind": "supporting_review"
+    },
+    "review-system-r3": {
+      "path": "system-r3.md",
+      "sha256": "8ce4e3d614c0e0eb201a2f286b8a09018e6f69a3cc518309a593de37a57e19f2",
+      "kind": "supporting_review"
+    },
+    "review-craft-r3": {
+      "path": "craft-r3.md",
+      "sha256": "0e0b137b5e24d57993033a4ba018b492d958fb752a8789da632c0f333995f818",
+      "kind": "supporting_review"
+    },
+    "final-browser-log": {
+      "path": "acceptance-final-browser-observations.json",
+      "sha256": "11457c21902a5faa0847212c47c661c080a7b9df4b1f4be477874f02932b0264",
+      "kind": "browser_log"
+    }
+  },
+  "criteria": {
+    "C1": "PASS",
+    "C2": "PASS",
+    "C3": "PASS",
+    "C4": "PASS",
+    "C5": "PASS"
+  },
+  "gates": {
+    "coverage": {
+      "status": "PASS",
+      "evidence": [
+        "final-browser-log",
+        "visual-01",
+        "people-team-r2-390-light-intro"
+      ]
+    },
+    "composition": {
+      "status": "PASS",
+      "evidence": [
+        "visual-01",
+        "visual-02",
+        "people-team-r2-1440-light-intro",
+        "review-craft-r3"
+      ]
+    },
+    "behaviour": {
+      "status": "PASS",
+      "evidence": [
+        "final-browser-log",
+        "journey-01",
+        "journey-02",
+        "controls-01",
+        "controls-02",
+        "controls-04",
+        "controls-06",
+        "controls-08"
+      ]
+    },
+    "evidence": {
+      "status": "PASS",
+      "evidence": [
+        "final-browser-log",
+        "raw-r3-booking-visual-browser-log",
+        "raw-r4-booking-controls-browser-log"
+      ]
+    },
+    "independence": {
+      "status": "PASS",
+      "evidence": [
+        "review-brief-r4",
+        "review-system-r3",
+        "review-craft-r3"
+      ]
+    },
+    "repair_loop": {
+      "status": "PASS",
+      "evidence": [
+        "review-brief-r1",
+        "review-brief-r2",
+        "review-brief-r3",
+        "review-brief-r4"
+      ]
+    },
+    "completion": {
+      "status": "PASS",
+      "evidence": [
+        "final-browser-log",
+        "review-brief-r4",
+        "review-system-r3",
+        "review-craft-r3"
+      ]
+    }
+  },
+  "score": 100,
+  "verdict": "PASS",
+  "unresolved": [],
+  "unverified": [],
+  "limits": "Local Home booking/People scope only. Shared workspace and browser runtime limit blinding. GoDaddy preview and production commerce C8 are outside this verdict."
+}
