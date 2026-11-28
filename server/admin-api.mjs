@@ -1,6 +1,8 @@
 import { timingSafeEqual } from 'node:crypto';
 import { bad, checkOrigin, cookie, email, hashToken, HttpError, integer, json, passwordHash, phone, randomToken, rateLimit, string, verifyPassword } from './api-utils.mjs';
 import { settings } from './db.mjs';
+import { rescheduleBooking, updateServiceSchedule } from './booking-admin.mjs';
+import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
 
 const cookieName = 'casa_admin_session';
 const oneDay = 24 * 60 * 60;
@@ -200,13 +202,21 @@ export async function handleAdmin(db, request, response, path, input) {
     return json(response, 200, { data: { id, status, paymentLink } });
   }
   if (path === '/api/admin/bookings' && method === 'GET') return json(response, 200, { data: { bookings: await bookings(db) } });
+  const scheduleMatch = /^\/api\/admin\/bookings\/(\d+)\/schedule$/.exec(path);
+  if (scheduleMatch && method === 'PATCH') {
+    const id = integer(scheduleMatch[1], 'Booking', 1, Number.MAX_SAFE_INTEGER);
+    return json(response, 200, { data: await rescheduleBooking(db, id, input) });
+  }
   const bookingMatch = /^\/api\/admin\/bookings\/(\d+)$/.exec(path);
   if (bookingMatch && method === 'PATCH') {
     const id = integer(bookingMatch[1], 'Booking', 1, Number.MAX_SAFE_INTEGER);
     const status = string(input.status, 'Status', 32);
     if (!['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(status)) throw bad('Choose a valid appointment status.');
     const connection = await db.getConnection();
+    let locked = false;
     try {
+      await acquireScheduleLock(connection);
+      locked = true;
       await connection.beginTransaction();
       const [rows] = await connection.execute('SELECT status FROM bookings WHERE id = ? FOR UPDATE', [id]);
       if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Appointment not found.');
@@ -216,7 +226,10 @@ export async function handleAdmin(db, request, response, path, input) {
       if (status === 'REJECTED' || status === 'CANCELLED') await connection.execute('DELETE FROM booking_slots WHERE booking_id = ?', [id]);
       await connection.commit();
     } catch (error) { await connection.rollback(); throw error; }
-    finally { connection.release(); }
+    finally {
+      if (locked) await releaseScheduleLock(connection);
+      connection.release();
+    }
     return json(response, 200, { data: { id, status } });
   }
   if (path === '/api/admin/services' && method === 'GET') {
@@ -226,14 +239,7 @@ export async function handleAdmin(db, request, response, path, input) {
   const serviceMatch = /^\/api\/admin\/services\/(\d+)$/.exec(path);
   if (serviceMatch && method === 'PATCH') {
     const id = integer(serviceMatch[1], 'Treatment', 1, 1000000);
-    const [rows] = await db.execute('SELECT * FROM services WHERE id = ?', [id]);
-    if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Treatment not found.');
-    const name = string(input.name ?? rows[0].name, 'Treatment name', 140);
-    const duration = input.durationMinutes === undefined ? rows[0].duration_minutes : integer(input.durationMinutes, 'Duration', 15, 240);
-    const buffer = input.bufferMinutes === undefined ? rows[0].buffer_minutes : integer(input.bufferMinutes, 'Buffer', 0, 120);
-    const active = input.active === undefined ? Boolean(rows[0].active) : input.active === true;
-    await db.execute('UPDATE services SET name=?, duration_minutes=?, buffer_minutes=?, active=? WHERE id=?', [name, duration, buffer, active ? 1 : 0, id]);
-    return json(response, 200, { data: { id, saved: true } });
+    return json(response, 200, { data: await updateServiceSchedule(db, id, input) });
   }
   if (path === '/api/admin/therapists' && method === 'GET') {
     const [rows] = await db.query('SELECT * FROM therapists ORDER BY sort_order, id');

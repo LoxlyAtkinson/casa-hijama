@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import mysql from 'mysql2/promise';
+import { passwordHash } from '../api-utils.mjs';
+
+// Use only an isolated local MySQL instance with a user allowed to create databases.
+const rootPassword = process.env.TEST_DB_PASSWORD;
+if (!rootPassword || process.env.TEST_DB_HOST && !['127.0.0.1', 'localhost'].includes(process.env.TEST_DB_HOST)) {
+  throw new Error('Set TEST_DB_PASSWORD for an isolated local MySQL instance.');
+}
+const host = process.env.TEST_DB_HOST || '127.0.0.1';
+const port = Number(process.env.TEST_DB_PORT || 3307);
+const dbName = `casa_schedule_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+const admin = await mysql.createConnection({ host, port, user: 'root', password: rootPassword });
+await admin.query(`CREATE DATABASE \`${dbName}\``);
+const appPort = Number(process.env.TEST_APP_PORT || 4188);
+const base = `http://127.0.0.1:${appPort}`;
+const child = spawn(process.execPath, ['server.mjs'], {
+  cwd: new URL('../..', import.meta.url),
+  env: {
+    ...process.env, PORT: String(appPort), DB_HOST: host, DB_PORT: String(port), DB_NAME: dbName,
+    DB_USER: 'root', DB_PASSWORD: rootPassword, CMS_BOOTSTRAP_EMAIL: 'schedule@casahijama.local',
+    CMS_BOOTSTRAP_PASSWORD_HASH: passwordHash('TestSchedule123!'),
+  },
+  stdio: 'ignore',
+});
+let cookie = '';
+let csrf = '';
+async function call(path, method = 'GET', payload, expected = 200, auth = false) {
+  const headers = { Accept: 'application/json' };
+  if (payload !== undefined) { headers['Content-Type'] = 'application/json'; headers.Origin = base; }
+  if (auth) { headers.Cookie = cookie; headers['X-CSRF-Token'] = csrf; }
+  const response = await fetch(base + path, { method, headers, body: payload === undefined ? undefined : JSON.stringify(payload) });
+  const result = await response.json();
+  assert.equal(response.status, expected, `${method} ${path}: ${JSON.stringify(result)}`);
+  return { response, result: result.data };
+}
+function futureDate() {
+  const date = new Date(Date.now() + 4 * 86400000);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Johannesburg', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+try {
+  let ready = false;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    try { const response = await fetch(base + '/api/health'); if (response.ok) { ready = true; break; } } catch { /* Startup. */ }
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  assert(ready, 'Local test server did not start');
+  const login = await call('/api/admin/login', 'POST', { email: 'schedule@casahijama.local', password: 'TestSchedule123!' });
+  cookie = login.response.headers.get('set-cookie').split(';')[0];
+  csrf = login.result.csrfToken;
+  const services = (await call('/api/admin/services', 'GET', undefined, 200, true)).result.services;
+  assert(services.every(item => item.bufferMinutes === 60), 'Fresh service default must be 60 minutes');
+  const hours = Object.fromEntries(Array.from({ length: 7 }, (_, day) => [day, [['09:00', '18:00']]]));
+  await call('/api/admin/settings', 'PATCH', { opening_hours: hours, booking_enabled: true }, 200, true);
+  const date = futureDate();
+  const request = time => ({ requestId: randomUUID(), name: 'Schedule Test', phone: '0712345678',
+    serviceId: 1, therapistId: 1, date, time, people: 1, consent: true });
+  const first = (await call('/api/booking/request', 'POST', request('09:00'), 201)).result;
+  const beforeAvailability = (await call(`/api/booking/availability?date=${date}&serviceId=2&therapistId=1`)).result;
+  assert(beforeAvailability.slots.some(slot => slot.time === '11:00' && !slot.available));
+  const rows = (await call('/api/admin/bookings', 'GET', undefined, 200, true)).result.bookings;
+  const firstId = rows.find(row => row.reference === first.reference).id;
+  const db = await mysql.createConnection({ host, port, user: 'root', password: rootPassword, database: dbName });
+  try {
+    const before = await db.execute('SELECT end_minute FROM bookings WHERE id=?', [firstId]);
+    assert.equal(before[0][0].end_minute, 675);
+    const reduced = (await call('/api/admin/services/1', 'PATCH', { bufferMinutes: 30 }, 200, true)).result;
+    assert.equal(reduced.adjustedFutureBookings, 1);
+    assert.equal(reduced.bufferMinutes, 30);
+    const afterAvailability = (await call(`/api/booking/availability?date=${date}&serviceId=2&therapistId=1`)).result;
+    assert(afterAvailability.slots.some(slot => slot.time === '11:00' && slot.available));
+    const shortened = await db.execute('SELECT end_minute FROM bookings WHERE id=?', [firstId]);
+    assert.equal(shortened[0][0].end_minute, 645);
+    const holds = await db.execute('SELECT COUNT(*) AS n FROM booking_slots WHERE booking_id=?', [firstId]);
+    assert.equal(holds[0][0].n, 7);
+    const second = (await call('/api/booking/request', 'POST', request('11:30'), 201)).result;
+    const laterRows = (await call('/api/admin/bookings', 'GET', undefined, 200, true)).result.bookings;
+    const secondId = laterRows.find(row => row.reference === second.reference).id;
+    await call('/api/admin/services/1', 'PATCH', { bufferMinutes: 90 }, 409, true);
+    const unchangedService = (await call('/api/admin/services', 'GET', undefined, 200, true)).result.services.find(item => item.id === 1);
+    assert.equal(unchangedService.bufferMinutes, 30);
+    const afterConflict = await db.execute('SELECT end_minute FROM bookings WHERE id=?', [firstId]);
+    assert.equal(afterConflict[0][0].end_minute, 645);
+    const moved = (await call(`/api/admin/bookings/${firstId}/schedule`, 'PATCH', { serviceId: 1, therapistId: 1, date, time: '14:00' }, 200, true)).result;
+    assert.equal(moved.status, 'REQUESTED');
+    assert.equal(moved.needsClientConfirmation, true);
+    await call(`/api/admin/bookings/${firstId}/schedule`, 'PATCH', { serviceId: 1, therapistId: 1, date, time: '11:30' }, 409, true);
+    const current = await db.execute('SELECT start_minute, status FROM bookings WHERE id=?', [firstId]);
+    assert.equal(current[0][0].start_minute, 840);
+    assert.equal(current[0][0].status, 'REQUESTED');
+    const other = await db.execute('SELECT start_minute FROM bookings WHERE id=?', [secondId]);
+    assert.equal(other[0][0].start_minute, 690);
+    await call(`/api/admin/bookings/${firstId}/schedule`, 'PATCH', { serviceId: 1, therapistId: 1, date, time: '19:00' }, 400, true);
+    const released = (await call(`/api/booking/availability?date=${date}&serviceId=1&therapistId=1`)).result;
+    assert(released.slots.some(slot => slot.time === '09:00' && slot.available));
+  } finally { await db.end(); }
+  console.log('Casa schedule integration: fresh default, buffer recalculation/conflict rollback, reschedule/conflict rollback passed');
+} finally {
+  child.kill();
+  await admin.query(`DROP DATABASE IF EXISTS \`${dbName}\``);
+  await admin.end();
+}

@@ -51,6 +51,8 @@ async function initialize(db) {
     const [existing] = await connection.query('SELECT version FROM schema_migrations WHERE version = ?', [version]);
     if (!existing.length) await connection.query('INSERT INTO schema_migrations (version) VALUES (?)', [version]);
     await seed(connection);
+    await migrateDefaultBuffer(connection);
+    await migrateAdminRoles(connection);
     await bootstrapAdmin(connection);
   } finally {
     try { await connection.query('SELECT RELEASE_LOCK(?)', ['casa_cms_schema']); } catch { /* Connection may have failed. */ }
@@ -68,7 +70,7 @@ async function seed(connection) {
       ON DUPLICATE KEY UPDATE id = id`, [product.id, product.name, product.cat, product.desc, product.price == null ? null : Math.round(product.price * 100), product.priceLabel, image, product.featured ? 1 : 0]);
   }
   for (const [id, name, duration] of [[1, 'Wet Cupping / Hijama', 75], [2, 'Dry Cupping', 60], [3, 'Massage', 60], [4, 'Hijama + Massage', 90]]) {
-    await connection.execute('INSERT INTO services (id, name, duration_minutes, buffer_minutes, sort_order) VALUES (?, ?, ?, 15, ?) ON DUPLICATE KEY UPDATE id = id', [id, name, duration, id]);
+    await connection.execute('INSERT INTO services (id, name, duration_minutes, buffer_minutes, sort_order) VALUES (?, ?, ?, 60, ?) ON DUPLICATE KEY UPDATE id = id', [id, name, duration, id]);
   }
   for (const [id, name] of [[1, 'Female therapist'], [2, 'Male therapist']]) {
     await connection.execute('INSERT INTO therapists (id, name, sort_order) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE id = id', [id, name, id]);
@@ -93,13 +95,51 @@ async function seed(connection) {
   }
 }
 
+async function migrateDefaultBuffer(connection) {
+  const migration = '002-buffer-default-60';
+  const [applied] = await connection.execute('SELECT version FROM schema_migrations WHERE version = ?', [migration]);
+  if (applied.length) return;
+  // Old installs seeded four services at 15 minutes. Only an untouched catalog with
+  // no bookings is distinguishable from a deliberate 15-minute studio preference.
+  const [rows] = await connection.query('SELECT id, name, duration_minutes, buffer_minutes, active FROM services ORDER BY id');
+  const pristine = [
+    [1, 'Wet Cupping / Hijama', 75],
+    [2, 'Dry Cupping', 60],
+    [3, 'Massage', 60],
+    [4, 'Hijama + Massage', 90],
+  ];
+  const oldSeed = rows.length === pristine.length && rows.every((row, index) => {
+    const [id, name, duration] = pristine[index];
+    return row.id === id && row.name === name && row.duration_minutes === duration && row.buffer_minutes === 15 && Number(row.active) === 1;
+  });
+  if (oldSeed) {
+    const [[count]] = await connection.query('SELECT COUNT(*) AS n FROM bookings');
+    if (Number(count.n) === 0) await connection.query('UPDATE services SET buffer_minutes = 60 WHERE id IN (1,2,3,4)');
+  }
+  await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
 async function bootstrapAdmin(connection) {
   const email = process.env.CMS_BOOTSTRAP_EMAIL?.trim().toLowerCase();
   const hash = process.env.CMS_BOOTSTRAP_PASSWORD_HASH?.trim();
   if (!email || !hash || !/^scrypt\$[a-f0-9]{32}\$[a-f0-9]{128}$/.test(hash)) return;
   const [rows] = await connection.execute('SELECT id FROM admin_users LIMIT 1');
   if (rows.length) return;
-  await connection.execute('INSERT INTO admin_users (email, password_hash, display_name) VALUES (?, ?, ?)', [email, hash, 'Casa Hijama Admin']);
+  await connection.execute("INSERT INTO admin_users (email, password_hash, display_name, role) VALUES (?, ?, ?, 'SUPER_ADMIN')", [email, hash, 'Casa Hijama Admin']);
+}
+
+async function migrateAdminRoles(connection) {
+  const migration = '003-admin-roles';
+  const [applied] = await connection.execute('SELECT version FROM schema_migrations WHERE version = ?', [migration]);
+  if (applied.length) return;
+  const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admin_users' AND COLUMN_NAME = 'role'`);
+  if (!columns.length) await connection.query("ALTER TABLE admin_users ADD COLUMN role ENUM('STAFF','SUPER_ADMIN') NOT NULL DEFAULT 'STAFF'");
+  const [[superCount]] = await connection.query("SELECT COUNT(*) AS n FROM admin_users WHERE role = 'SUPER_ADMIN'");
+  if (Number(superCount.n) === 0) {
+    const [oldest] = await connection.query('SELECT id FROM admin_users ORDER BY id LIMIT 1');
+    if (oldest.length) await connection.execute("UPDATE admin_users SET role = 'SUPER_ADMIN' WHERE id = ?", [oldest[0].id]);
+  }
+  await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
 }
 
 export async function settings(db) {

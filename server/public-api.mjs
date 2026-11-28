@@ -1,11 +1,12 @@
 import { bad, email, HttpError, integer, phone, requestId, string, whatsapp } from './api-utils.mjs';
 import { settings } from './db.mjs';
+import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
 
 const zone = 'Africa/Johannesburg';
 const displayMoney = cents => `R${(cents / 100).toLocaleString('en-ZA', { maximumFractionDigits: 2 })}`;
 const minLeadMs = 12 * 60 * 60 * 1000;
 
-function localToday() {
+export function localToday() {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(part => [part.type, part.value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
@@ -16,7 +17,7 @@ function addDays(date, days) {
   return result.toISOString().slice(0, 10);
 }
 
-function validateDate(value) {
+export function validateDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw bad('Choose a valid date.');
   const parsed = new Date(`${value}T00:00:00Z`);
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) throw bad('Choose a valid date.');
@@ -25,23 +26,23 @@ function validateDate(value) {
   return value;
 }
 
-function minutes(value) {
+export function minutes(value) {
   if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw bad('Choose a valid time.');
   const [hour, minute] = value.split(':').map(Number);
   return hour * 60 + minute;
 }
 
-function clock(value) { return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`; }
+export function clock(value) { return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`; }
 
-function serviceLength(service) { return Math.ceil((Number(service.duration_minutes) + Number(service.buffer_minutes)) / 15) * 15; }
+export function serviceLength(service) { return Math.ceil((Number(service.duration_minutes) + Number(service.buffer_minutes)) / 15) * 15; }
 
-function windowsFor(config, date) {
+export function windowsFor(config, date) {
   const day = new Date(`${date}T00:00:00Z`).getUTCDay();
   const rows = config?.[day] ?? config?.[String(day)] ?? [];
   return Array.isArray(rows) ? rows.filter(row => Array.isArray(row) && row.length === 2).map(row => [minutes(row[0]), minutes(row[1])]) : [];
 }
 
-function candidateTimes(config, date, service) {
+export function candidateTimes(config, date, service) {
   const length = serviceLength(service);
   const windows = windowsFor(config, date);
   const result = [];
@@ -76,7 +77,7 @@ async function reserved(db, date) {
   return byTherapist;
 }
 
-function slotIndexes(start, length) {
+export function slotIndexes(start, length) {
   const result = [];
   for (let minute = start; minute < start + length; minute += 15) result.push(minute / 15);
   return result;
@@ -260,16 +261,29 @@ export async function createBooking(db, input) {
     const [existing] = await db.execute('SELECT id FROM bookings WHERE request_id = ?', [uniqueRequest]);
     if (existing.length) return bookingResponse(db, existing[0].id, phoneNumber);
   }
-  const service = await activeService(db, serviceId);
-  const therapists = await activeTherapists(db, requestedTherapist);
-  if (!candidateTimes(config.opening_hours, date, service).includes(start)) throw bad('That time is outside available hours.');
-  const indexes = slotIndexes(start, serviceLength(service));
-  const occupied = await reserved(db, date);
-  const therapist = therapists.find(row => freeFor(occupied, row.id, indexes));
-  if (!therapist) throw new HttpError(409, 'SLOT_TAKEN', 'That time has just been requested. Please choose another.');
   const connection = await db.getConnection();
+  let locked = false;
+  let inTransaction = false;
   try {
+    await acquireScheduleLock(connection);
+    locked = true;
     await connection.beginTransaction();
+    inTransaction = true;
+    if (uniqueRequest) {
+      const [repeat] = await connection.execute('SELECT id FROM bookings WHERE request_id = ?', [uniqueRequest]);
+      if (repeat.length) {
+        await connection.rollback();
+        inTransaction = false;
+        return bookingResponse(db, repeat[0].id, phoneNumber);
+      }
+    }
+    const service = await activeService(connection, serviceId);
+    const therapists = await activeTherapists(connection, requestedTherapist);
+    if (!candidateTimes(config.opening_hours, date, service).includes(start)) throw bad('That time is outside available hours.');
+    const indexes = slotIndexes(start, serviceLength(service));
+    const occupied = await reserved(connection, date);
+    const therapist = therapists.find(row => freeFor(occupied, row.id, indexes));
+    if (!therapist) throw new HttpError(409, 'SLOT_TAKEN', 'That time has just been requested. Please choose another.');
     const [created] = await connection.execute(`INSERT INTO bookings
       (request_id, customer_name, customer_phone, customer_email, service_id, service_name, therapist_id, therapist_name, booking_date, start_minute, end_minute, people, notes)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`, [uniqueRequest, name, contact, contactEmail, service.id, service.name, therapist.id, therapist.name, date, start, start + serviceLength(service), notes]);
@@ -277,14 +291,18 @@ export async function createBooking(db, input) {
     await connection.execute('UPDATE bookings SET reference = ? WHERE id = ?', [reference, created.insertId]);
     for (const slotIndex of indexes) await connection.execute('INSERT INTO booking_slots (therapist_id, booking_date, slot_index, booking_id) VALUES (?, ?, ?, ?)', [therapist.id, date, slotIndex, created.insertId]);
     await connection.commit();
+    inTransaction = false;
     return bookingResponse(db, created.insertId, phoneNumber);
   } catch (error) {
-    await connection.rollback();
+    if (inTransaction) await connection.rollback();
     if (uniqueRequest && error.code === 'ER_DUP_ENTRY') {
       const [existing] = await db.execute('SELECT id FROM bookings WHERE request_id = ?', [uniqueRequest]);
       if (existing.length) return bookingResponse(db, existing[0].id, phoneNumber);
     }
     if (error.code === 'ER_DUP_ENTRY') throw new HttpError(409, 'SLOT_TAKEN', 'That time has just been requested. Please choose another.');
     throw error;
-  } finally { connection.release(); }
+  } finally {
+    if (locked) await releaseScheduleLock(connection);
+    connection.release();
+  }
 }

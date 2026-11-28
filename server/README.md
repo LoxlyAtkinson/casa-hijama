@@ -14,6 +14,10 @@ The catalog starts with the 30 products in `products.json`. Editors can change p
 
 Online booking starts disabled, with no opening hours. Configure hours and treatments in `/admin` before enabling it. Appointment submissions reserve 15-minute segments against a therapist, so overlapping requests cannot be accepted. They remain **requests** until staff confirms them. Rejecting or cancelling a request releases its slot. The booking timezone is `Africa/Johannesburg`, with a 12-hour lead and 60-day horizon.
 
+Each treatment starts with a 60-minute post-session gap. `PATCH /api/admin/services/:id` accepts `durationMinutes` and `bufferMinutes` in 15-minute increments (15–240 minutes for duration; 0–180 for gap). A change recalculates slot holds and end times for future pending/confirmed appointments without moving their starts. The whole edit is rejected with HTTP 409 `SCHEDULE_CONFLICT` if a new interval overlaps another appointment. The response includes `adjustedFutureBookings` and `clientUpdateNeeded`; staff should contact affected clients when treatment duration changes. The one-time default migration updates only the unmistakably untouched four-service 15-minute seed with no bookings; it preserves customized or already-booked schedules for staff review.
+
+`PATCH /api/admin/bookings/:id/schedule` accepts `{serviceId,therapistId,date,time}` for a pending or confirmed appointment. It uses the same active treatment/therapist, opening-hours, 12-hour lead, 60-day horizon, and collision rules as the public calendar. A changed schedule atomically releases and reassigns slot holds, returns the new details and `needsClientConfirmation: true`, and sets the status to `REQUESTED`. No message is sent automatically; staff must contact the client to confirm the new time. A collision returns HTTP 409 `SLOT_TAKEN` without changing the appointment. Both admin endpoints require a valid admin session and `X-CSRF-Token`.
+
 Admin login uses a one-day HttpOnly, SameSite=Strict cookie. Every admin mutation requires the CSRF token returned by `/api/admin/me` in `X-CSRF-Token`. Login and public submissions are rate limited. Request IDs on order and booking submissions are optional UUIDs that prevent duplicate records on retry.
 
 There is no outgoing email or payment gateway configured. WhatsApp URLs are returned to the browser for customer-initiated handoff; the site does not send WhatsApp messages itself.
@@ -25,3 +29,5 @@ The Home “People you talk to” title, introduction, and five journey captions
 ## Local verification
 
 Use an isolated MySQL database; never point tests at the GoDaddy database. With `DB_*` and `PORT=4180` set, run `npm run build`, `npm start`, and in another process `node server/tests/integration.mjs`. The test exercises the HTTP catalog, order idempotency and pricing, admin session, booking availability and collision, slot release, and dashboard. It creates test order and appointment records in the chosen database.
+
+For the scheduling transaction checks, set `TEST_DB_PASSWORD` to the local MySQL root password and run `node server/tests/schedule.mjs`. This test creates and removes its own isolated database and checks the initial one-hour gap, future slot recalculation, overlap rollback, reschedule, and rejected reschedule rollback. Never use a production MySQL host for this test.

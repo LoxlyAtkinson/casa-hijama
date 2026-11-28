@@ -54,7 +54,7 @@ export const statements = [
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(140) NOT NULL,
     duration_minutes INT NOT NULL,
-    buffer_minutes INT NOT NULL DEFAULT 15,
+    buffer_minutes INT NOT NULL DEFAULT 60,
     active TINYINT(1) NOT NULL DEFAULT 1,
     sort_order INT NOT NULL DEFAULT 0
   ) ENGINE=InnoDB`,
@@ -106,6 +106,7 @@ export const statements = [
     email VARCHAR(180) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     display_name VARCHAR(140) NOT NULL,
+    role ENUM('STAFF','SUPER_ADMIN') NOT NULL DEFAULT 'STAFF',
     active TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB`,
