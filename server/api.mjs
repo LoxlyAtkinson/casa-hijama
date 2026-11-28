@@ -5,6 +5,7 @@ import { availability, bookingOptions, catalog, createBooking, createEnquiry, cr
 import { createBodyCheckin } from './body-checkins.mjs';
 import { extendedContentKeys } from '../shared/content-fields.mjs';
 import { serveMedia } from './media-cms.mjs';
+import { handleTestWebhook, paymentStatus, startTestCheckout } from './payment-checkout.mjs';
 
 export async function handleApi(request, response, url) {
   const path = url.pathname;
@@ -23,6 +24,9 @@ export async function handleApi(request, response, url) {
     if (!databaseConfigured()) throw unavailable();
     const db = await readyDb();
     if (!db) throw unavailable();
+    if (path === '/api/payments/yoco-test/webhook' && request.method === 'POST') {
+      return json(response, 200, { data: await handleTestWebhook(db, request) });
+    }
     const input = ['POST', 'PATCH', 'PUT'].includes(request.method) && !(path === '/api/admin/media' && request.method === 'POST') ? await body(request) : null;
     if (path.startsWith('/api/admin/')) {
       await handleAdmin(db, request, response, path, input);
@@ -43,6 +47,17 @@ export async function handleApi(request, response, url) {
       checkOrigin(request);
       rateLimit(request, 'order-request', 12, 60 * 60 * 1000);
       return json(response, 201, { data: await createOrder(db, input) });
+    }
+    const testCheckout = /^\/api\/orders\/(CHO-\d{6,20})\/test-checkout$/.exec(path);
+    if (request.method === 'POST' && testCheckout) {
+      checkOrigin(request);
+      rateLimit(request, 'test-checkout', 15, 60 * 60 * 1000);
+      return json(response, 200, { data: await startTestCheckout(db, testCheckout[1], input?.accessToken) });
+    }
+    const testStatus = /^\/api\/orders\/(CHO-\d{6,20})\/test-payment$/.exec(path);
+    if (request.method === 'GET' && testStatus) {
+      rateLimit(request, 'test-payment-status', 60, 10 * 60 * 1000);
+      return json(response, 200, { data: await paymentStatus(db, testStatus[1], request.headers['x-order-access']) });
     }
     if (request.method === 'POST' && path === '/api/enquiries') {
       checkOrigin(request);

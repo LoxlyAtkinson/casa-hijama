@@ -127,7 +127,7 @@ export function initShop() {
     const body = document.querySelector('.shop-bag-body');
     const footer = document.querySelector('.shop-bag-footer');
     if (completedOrder) {
-      body.innerHTML = `<div class="shop-order-complete"><span class="eyebrow">REQUEST RECEIVED</span><h3>We have your order request.</h3><p>Reference <strong>${escapeHtml(completedOrder.reference)}</strong>. The Casa Hijama team will confirm stock, delivery and the amount before payment.</p><a class="button button-primary shop-whatsapp" href="${escapeHtml(completedOrder.whatsappUrl || whatsappFallback(completedOrder.entries))}" target="_blank" rel="noopener">Continue on WhatsApp <span aria-hidden="true">↗</span></a><p>Your order is not paid or confirmed yet. If WhatsApp does not open, use the link above again.</p></div>`;
+      body.innerHTML = `<div class="shop-order-complete"><span class="eyebrow">REQUEST RECEIVED</span><h3>We have your order request.</h3><p>Reference <strong>${escapeHtml(completedOrder.reference)}</strong>. The Casa Hijama team will confirm stock, delivery and the amount before payment.</p><a class="button button-primary shop-whatsapp" href="${escapeHtml(completedOrder.whatsappUrl || whatsappFallback(completedOrder.entries))}" target="_blank" rel="noopener">Continue on WhatsApp <span aria-hidden="true">↗</span></a>${completedOrder.testCheckoutAccessToken ? `<a class="shop-payment-link" href="/order-payment?reference=${encodeURIComponent(completedOrder.reference)}&amp;access=${encodeURIComponent(completedOrder.testCheckoutAccessToken)}">Save private order status link ↗</a><p>Test checkout may appear there after the team confirms a fully priced collection order. Keep this private link for your own use.</p>` : ''}<p>Your order is not paid or confirmed yet. If WhatsApp does not open, use the link above again.</p></div>`;
       footer.innerHTML = '';
       return;
     }
@@ -268,7 +268,7 @@ export function initShop() {
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.data?.reference) throw new Error(result?.error?.message || 'We could not save your request online.');
       const providedUrl = String(result.data.whatsappUrl || '');
-      completedOrder = { reference: result.data.reference, whatsappUrl: /^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(providedUrl) ? providedUrl : whatsappFallback(entries), entries };
+      completedOrder = { reference: result.data.reference, whatsappUrl: /^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(providedUrl) ? providedUrl : whatsappFallback(entries), testCheckoutAccessToken: typeof result.data.testCheckoutAccessToken === 'string' ? result.data.testCheckoutAccessToken : '', entries };
       bag = {}; saveBag(); orderState = 'idle'; requestId = null;
       renderBag();
       bagDialog.querySelector('.shop-bag-body').scrollTop = 0;

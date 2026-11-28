@@ -127,6 +127,12 @@ async function protectFutureBookings(connection, next) {
 async function orders(db) {
   const [rows] = await db.query('SELECT * FROM orders ORDER BY created_at DESC LIMIT 200');
   if (!rows.length) return [];
+  const [attemptRows] = await db.query(`SELECT order_id,state,amount_cents,currency,provider_mode,checkout_id,expires_at,last_error_code
+    FROM payment_attempts WHERE order_id IN (${rows.map(() => '?').join(',')})`, rows.map(row => row.id));
+  const providerPayments = new Map(attemptRows.map(row => [String(row.order_id), {
+    state: row.state, amount: Number(row.amount_cents) / 100, currency: row.currency, mode: row.provider_mode,
+    checkoutId: row.checkout_id, expiresAt: row.expires_at, issue: row.last_error_code,
+  }]));
   const [items] = await db.query(`SELECT order_id, product_name, quantity, unit_price_cents, price_label FROM order_items WHERE order_id IN (${rows.map(() => '?').join(',')}) ORDER BY id`, rows.map(row => row.id));
   const [events] = await db.query(`SELECT subject_id,details_json,created_at FROM admin_audit_events
     WHERE subject_type='ORDER' AND action='ORDER_UPDATED' AND subject_id IN (${rows.map(() => '?').join(',')}) ORDER BY id DESC`, rows.map(row => String(row.id)));
@@ -142,6 +148,7 @@ async function orders(db) {
     customerEmail: row.customer_email, fulfillmentMethod: row.fulfillment_method, deliveryAddress: row.delivery_address, notes: row.notes,
     knownSubtotal: row.known_subtotal_cents / 100, hasUnknownPrices: Boolean(row.has_unknown_prices), paymentLink: row.payment_link,
     manualPayment: payments.get(String(row.id)) || null,
+    providerPayment: providerPayments.get(String(row.id)) || null,
     createdAt: row.created_at, items: items.filter(item => item.order_id === row.id).map(item => ({ productName: item.product_name, quantity: item.quantity, unitPrice: item.unit_price_cents == null ? null : item.unit_price_cents / 100, priceLabel: item.price_label })),
   }));
 }
@@ -402,6 +409,12 @@ export async function handleAdmin(db, request, response, path, input) {
       const [rows] = await connection.execute('SELECT status, payment_link, known_subtotal_cents, has_unknown_prices, fulfillment_method FROM orders WHERE id = ? FOR UPDATE', [id]);
       if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Order not found.');
       const status = input.status === undefined ? rows[0].status : string(input.status, 'Status', 32);
+      if (['PAID', 'CANCELLED'].includes(status) && status !== rows[0].status) {
+        const [[attempt]] = await connection.execute('SELECT state FROM payment_attempts WHERE order_id=? FOR UPDATE', [id]);
+        if (attempt && ['CREATING', 'READY', 'EXPIRY_REVIEW'].includes(attempt.state)) {
+          throw new HttpError(409, 'CHECKOUT_IN_PROGRESS', 'A hosted test checkout may still succeed. Review its payment status before recording payment or cancelling this order.');
+        }
+      }
       const paymentEvidence = validateOrderTransition(rows[0].status, status, input.paymentEvidence,
         { knownSubtotalCents: rows[0].known_subtotal_cents, hasUnknownPrices: Boolean(rows[0].has_unknown_prices), fulfillmentMethod: rows[0].fulfillment_method });
       let stockChange = null;

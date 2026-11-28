@@ -63,7 +63,7 @@
         "evidence-ledger.md#E26",
         ".experience/casa-cms-recovery/evidence/recovery-dashboard.png"
       ],
-      "receipt": "Activity log/private export and guarded local business-data restore integrated. Isolated DB/browser shows forced-change recovery admin, old-admin denial, restored booking/product/media and booking off. Prior inbox receipt proofs are invalidated on restore. Adversarial high calendar-reopen finding repaired and scoped re-review passed. Full hosting backup and final acceptance remain open.",
+      "receipt": "Activity log/private export and guarded local business-data restore integrated. Isolated DB/browser shows forced-change recovery admin, old-admin denial, restored booking/product/media and booking off. A separate encrypted full MySQL dump now restores 23 tables with a real MySQL 8 client into a target-only local schema, quarantines active records and marks the copy inspection-only. The app refuses that copy before listener/workers; independent r3 review is pending. Actual GoDaddy snapshot, off-host copy, runnable full recovery and final acceptance remain open.",
       "critic": "",
       "blocker": "",
       "next_action": "Audit existing operational controls and implement missing recovery paths.",
@@ -159,12 +159,13 @@
         "shared/content-fields.mjs",
         "evidence-ledger.md#E23",
         "evidence-ledger.md#E25",
-        "evidence-ledger.md#E27"
+        "evidence-ledger.md#E27",
+        "evidence-ledger.md#E33"
       ],
-      "receipt": "Versioned draft/preview/publish/rollback includes Home, treatment, information/FAQ/footer text and uploaded image library. Isolated DB/browser and restore checks support media persistence; conditional editor browser checks cover search/rejection/quota/fallback. Staff can delete an unused image to reclaim capacity; referenced versions are protected. Full historical-media capacity policy, whole-page fields and final independent acceptance remain open.",
+      "receipt": "Versioned draft/preview/publish/rollback includes Home, treatment, information/FAQ/footer text and uploaded image library. Isolated DB/browser and restore checks support media persistence; conditional editor browser checks cover search/rejection/quota/fallback. Staff can delete an unused image to reclaim capacity; referenced versions are protected. Shop opening/journey/catalogue fields now have independent scoped r2 PASS and a validated judge record after cookie-free public, current-build and failure-state recapture. Full historical-media capacity policy, remaining page fields and final acceptance remain open.",
       "critic": "",
       "blocker": "",
-      "next_action": "Audit editable content and add missing public-connected controls with versioning.",
+      "next_action": "Implement `content-field-inventory-next.md` slice 1: structured address/phone/map and live product facts across public pages, then remaining versioned editorial fields with isolated browser and independent review.",
       "exit_criteria": "Owner edit appears in preview/live and rollback restores prior content; export/recovery verified",
       "failure_action": "Trace version/cache/publish failure and repair"
     },
@@ -228,18 +229,22 @@
       "id": "CMS-09",
       "phase": "Paid commerce",
       "task": "Implement owner-authorized checkout, settlement, fulfilment, cancellation and refund states",
-      "status": "NOT STARTED",
+      "status": "IN PROGRESS",
       "owner": "Codex",
       "skill": "build-custom-cms; database-verification; browser-testing-with-devtools",
       "dependencies": [
         "CMS-05",
         "CMS-G3"
       ],
-      "evidence": [],
-      "receipt": "",
+      "evidence": [
+        "evidence-ledger.md#E32",
+        ".experience/casa-checkout-test/reviews/independent-r5.md",
+        ".experience/casa-checkout-test/reviews/judge-verdict-r5.json"
+      ],
+      "receipt": "Disabled Yoco TEST-mode checkout with fake gateway, signed webhook, stock expiry review, customer status page and ordinary Shop fallback is implemented locally. Independent r5 passes frozen local synthetic C1–C6 with 32 source/build-bound browser captures and a validated judge record. Real merchant authorization, provider sandbox proof, stock baseline, settlement, refund/tax/policy and production readiness remain open.",
       "critic": "",
       "blocker": "",
-      "next_action": "After provider/policy decision, implement sandbox checkout and applicable pickup/shipping, tax and refund flows.",
+      "next_action": "Use the owner provider/policy decision for real sandbox checkout, settlement, shipping/tax and refund flow; reconcile physical stock, messages and hosting rollback before enabling live Pay.",
       "exit_criteria": "Controlled paid customer order and staff fulfilment reconcile product, stock, money and applicable policy states",
       "failure_action": "Trace payment/order/stock state mismatch, repair and rerun"
     },

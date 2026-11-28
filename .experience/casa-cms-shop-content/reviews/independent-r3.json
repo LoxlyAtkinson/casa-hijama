@@ -1,0 +1,337 @@
+{
+  "reviewer": "Independent Shop CMS reviewer R3",
+  "authored_by": "Independent Shop CMS reviewer R3",
+  "builders": [
+    "Shop CMS implementation agent"
+  ],
+  "run_id": "casa-shop-cms-r3-20261129",
+  "contract": {
+    "path": "../contract-and-section-map.md",
+    "sha256": "8f2f19628ae62c614658cf77819ba1744a7b2b1563524e14a09fc5d8df52d9df"
+  },
+  "sources": [
+    {
+      "path": "../../../shared/content-fields.mjs",
+      "sha256": "f856074fcced272c9a0fd257bb48748e2d3deb6f2df1539a5645c231424f3aca"
+    },
+    {
+      "path": "../../../src/expanded-content.js",
+      "sha256": "3a15b9a9d7465cd69911fe8f1781ab56043ec5df590d6dcb2360c50c1c0fb967"
+    },
+    {
+      "path": "../../../src/content-editor.js",
+      "sha256": "678372c9da67a88d0b3679bc45b67655842197a99b09bef1495554e77ed76c10"
+    },
+    {
+      "path": "../../../src/shop.js",
+      "sha256": "c167c23a215131b9e518d9cebfea42ccb5ee3daaed53414cf4a93912749fc3bf"
+    },
+    {
+      "path": "../../../src/shop.css",
+      "sha256": "ce0642ac76fafa5fb6dfa5f35e4162587b990a01b198e91faa719924ea98dfce"
+    },
+    {
+      "path": "../../../src/main.js",
+      "sha256": "fcdf0d3fb1ed41ff9dbfe09b95242e7b4c2f7e13cf6a9afba7ef8c3c714ef10c"
+    },
+    {
+      "path": "../../../src/order-payment.js",
+      "sha256": "f950e14dfe23652c4dbec5d241d9067eab839eeca1b12c538d0d146c7e3a7977"
+    },
+    {
+      "path": "../../../src/order-payment.css",
+      "sha256": "e8749ee2e75d65ea4d80fe3ad2d7742fd51f4263c9a2355385c1cbaa48975509"
+    },
+    {
+      "path": "../../../server/content-cms.mjs",
+      "sha256": "46380424871fca98ba06ec56df6cf37263139596aa2ec2ed5a32fb4c440905c6"
+    },
+    {
+      "path": "../../../server/media-cms.mjs",
+      "sha256": "232c22e5cb70e0800b8f0752fc62e708ac40bd8bf94e343d6f4bcede02254217"
+    },
+    {
+      "path": "../../../dist/index.html",
+      "sha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393"
+    }
+  ],
+  "artifacts": {
+    "shop-fields-390.png": {
+      "path": "../evidence/shop-fields-390.png",
+      "sha256": "e04237991065c2524323248c6f1815e5ccf8c73b855b381f214e48aba556b15a",
+      "kind": "screenshot",
+      "route": "/admin",
+      "state": "shop-fields-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T22:56:33.351Z"
+    },
+    "shop-fields-1280.png": {
+      "path": "../evidence/shop-fields-1280.png",
+      "sha256": "742de9d7824bcafbc613ceea45e2df6d50275a8f366238316c98700d95fbd2a4",
+      "kind": "screenshot",
+      "route": "/admin",
+      "state": "shop-fields-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:56:33.624Z"
+    },
+    "shop-hero-draft-1280.png": {
+      "path": "../evidence/shop-hero-draft-1280.png",
+      "sha256": "f3e5be12bd63bb5b537c4c86ebdd43be02bebbaf1a635a429288243c3caef521",
+      "kind": "screenshot",
+      "route": "/products?cms-preview=1",
+      "state": "shop-hero-draft-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:56:40.405Z"
+    },
+    "shop-journey-draft-1280.png": {
+      "path": "../evidence/shop-journey-draft-1280.png",
+      "sha256": "a27b0b5444e2ed5bdc06ec1bc9e149389695005c21575c5c0518ada5509aeaed",
+      "kind": "screenshot",
+      "route": "/products?cms-preview=1",
+      "state": "shop-journey-draft-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:56:40.758Z"
+    },
+    "shop-catalogue-draft-1280.png": {
+      "path": "../evidence/shop-catalogue-draft-1280.png",
+      "sha256": "fe1ff992cc89ca0b594ed47b1365bbfc423dfa3da392ae987bf609bc380ffb49",
+      "kind": "screenshot",
+      "route": "/products?cms-preview=1",
+      "state": "shop-catalogue-draft-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:56:40.940Z"
+    },
+    "shop-hero-draft-390.png": {
+      "path": "../evidence/shop-hero-draft-390.png",
+      "sha256": "5e8bcb45493a9a50deec31cef867eefc6454559c075dc3397abb2dc79632ff28",
+      "kind": "screenshot",
+      "route": "/products?cms-preview=1",
+      "state": "shop-hero-draft-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T22:56:41.455Z"
+    },
+    "shop-journey-draft-390.png": {
+      "path": "../evidence/shop-journey-draft-390.png",
+      "sha256": "fb7dafb23af7a126a4e706c601aadbd8300b3f2562c774656433a4be5f53912b",
+      "kind": "screenshot",
+      "route": "/products?cms-preview=1",
+      "state": "shop-journey-draft-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T22:56:41.604Z"
+    },
+    "shop-journey-spotlight-390.png": {
+      "path": "../evidence/shop-journey-spotlight-390.png",
+      "sha256": "4cf3a7bf159c31188b42736e8cebd10da27efb7a28e131c751d0968ba4ae5106",
+      "kind": "screenshot",
+      "route": "/products?cms-preview=1",
+      "state": "shop-journey-spotlight-transition-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T22:56:41.695Z"
+    },
+    "shop-catalogue-draft-390.png": {
+      "path": "../evidence/shop-catalogue-draft-390.png",
+      "sha256": "ecd786868fc4d1cf604d65ae5cbf21c16f469a9ea591ed4a0742a2322d7486be",
+      "kind": "screenshot",
+      "route": "/products?cms-preview=1",
+      "state": "shop-catalogue-draft-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T22:56:41.825Z"
+    },
+    "shop-published-1280.png": {
+      "path": "../evidence/shop-published-1280.png",
+      "sha256": "92b2a9ceb1b4c9ea2ee9aeaf1ae1064bc9643c3770b697341bc7b2193141d2b5",
+      "kind": "screenshot",
+      "route": "/products",
+      "state": "shop-published-unsigned-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:56:44.789Z"
+    },
+    "shop-api-failure-390.png": {
+      "path": "../evidence/shop-api-failure-390.png",
+      "sha256": "c5b3b9f1dc0e835903dc093e9e541656e7b7f8aa886024206e7993c3467cc3b6",
+      "kind": "screenshot",
+      "route": "/products",
+      "state": "shop-content-api-failure-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T22:56:47.630Z"
+    },
+    "shop-restored-1280.png": {
+      "path": "../evidence/shop-restored-1280.png",
+      "sha256": "521d87b23018e01f474f657ac9f80ee1d9c48ab63f1a00617bde7cb3bb1ebb59",
+      "kind": "screenshot",
+      "route": "/products",
+      "state": "shop-restored-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:56:50.275Z"
+    },
+    "shop-unsigned-preview-390.png": {
+      "path": "../evidence/shop-unsigned-preview-390.png",
+      "sha256": "4cceb0f9213b314c567af0e24c3c51e35a75c1827ddbe5a253025d9bb9ef9f9f",
+      "kind": "screenshot",
+      "route": "/products?cms-preview=1",
+      "state": "shop-unsigned-preview-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T22:56:51.665Z"
+    },
+    "shop-media-failure-390.png": {
+      "path": "../evidence/shop-media-failure-390.png",
+      "sha256": "c5b3b9f1dc0e835903dc093e9e541656e7b7f8aa886024206e7993c3467cc3b6",
+      "kind": "screenshot",
+      "route": "/products",
+      "state": "shop-uploaded-media-failure-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T22:56:55.299Z"
+    },
+    "browser-log": {
+      "path": "../evidence/browser-log.json",
+      "sha256": "3ffa340e390782de70c58504193d15eea6895b744bd91b2564f619118e6d2ace",
+      "kind": "browser_log"
+    }
+  },
+  "criteria": {
+    "C1": "PASS",
+    "C2": "PASS",
+    "C3": "PASS",
+    "C4": "PASS",
+    "C5": "PASS"
+  },
+  "gates": {
+    "coverage": {
+      "status": "PASS",
+      "evidence": [
+        "browser-log",
+        "shop-hero-draft-390.png",
+        "shop-published-1280.png",
+        "shop-restored-1280.png",
+        "shop-unsigned-preview-390.png",
+        "shop-journey-spotlight-390.png",
+        "shop-api-failure-390.png",
+        "shop-media-failure-390.png"
+      ]
+    },
+    "composition": {
+      "status": "PASS",
+      "evidence": [
+        "browser-log",
+        "shop-hero-draft-390.png",
+        "shop-published-1280.png",
+        "shop-restored-1280.png",
+        "shop-unsigned-preview-390.png",
+        "shop-journey-spotlight-390.png",
+        "shop-api-failure-390.png",
+        "shop-media-failure-390.png"
+      ]
+    },
+    "behaviour": {
+      "status": "PASS",
+      "evidence": [
+        "browser-log",
+        "shop-hero-draft-390.png",
+        "shop-published-1280.png",
+        "shop-restored-1280.png",
+        "shop-unsigned-preview-390.png",
+        "shop-journey-spotlight-390.png",
+        "shop-api-failure-390.png",
+        "shop-media-failure-390.png"
+      ]
+    },
+    "evidence": {
+      "status": "PASS",
+      "evidence": [
+        "browser-log",
+        "shop-hero-draft-390.png",
+        "shop-published-1280.png",
+        "shop-restored-1280.png",
+        "shop-unsigned-preview-390.png",
+        "shop-journey-spotlight-390.png",
+        "shop-api-failure-390.png",
+        "shop-media-failure-390.png"
+      ]
+    },
+    "independence": {
+      "status": "PASS",
+      "evidence": [
+        "browser-log",
+        "shop-hero-draft-390.png",
+        "shop-published-1280.png",
+        "shop-restored-1280.png",
+        "shop-unsigned-preview-390.png",
+        "shop-journey-spotlight-390.png",
+        "shop-api-failure-390.png",
+        "shop-media-failure-390.png"
+      ]
+    },
+    "repair_loop": {
+      "status": "PASS",
+      "evidence": [
+        "browser-log",
+        "shop-hero-draft-390.png",
+        "shop-published-1280.png",
+        "shop-restored-1280.png",
+        "shop-unsigned-preview-390.png",
+        "shop-journey-spotlight-390.png",
+        "shop-api-failure-390.png",
+        "shop-media-failure-390.png"
+      ]
+    },
+    "completion": {
+      "status": "PASS",
+      "evidence": [
+        "browser-log",
+        "shop-hero-draft-390.png",
+        "shop-published-1280.png",
+        "shop-restored-1280.png",
+        "shop-unsigned-preview-390.png",
+        "shop-journey-spotlight-390.png",
+        "shop-api-failure-390.png",
+        "shop-media-failure-390.png"
+      ]
+    }
+  },
+  "score": 100,
+  "verdict": "PASS",
+  "unresolved": [],
+  "unverified": []
+}

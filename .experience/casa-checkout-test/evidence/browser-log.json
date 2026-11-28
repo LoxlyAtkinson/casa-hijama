@@ -1,0 +1,673 @@
+{
+  "testResult": "PASS",
+  "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+  "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5",
+  "visual": [
+    {
+      "state": "ready",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:52:52.532Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Open private link after staff approval",
+      "expected": "Eligible priced collection order and checkout action",
+      "actual": {
+        "heading": "Ready for the next step.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "ready-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "hosted",
+      "route": "/checkout/ch_test_000001",
+      "capturedAt": "2026-11-28T22:52:52.795Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Click checkout action",
+      "expected": "Browser reaches fake hosted test checkout",
+      "actual": {
+        "heading": "Fake Yoco test checkout",
+        "checkoutActionVisible": false,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": null
+      },
+      "screenshotId": "hosted-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "returned-pending",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:52:53.149Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Click fake provider return link",
+      "expected": "Casa shows pending and does not claim payment",
+      "actual": {
+        "heading": "Payment awaiting verification.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "returned-pending-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "resume-ready",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:52:55.392Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Open same order in another viewport after attempt creation",
+      "expected": "Same hosted checkout can be resumed",
+      "actual": {
+        "heading": "Payment awaiting verification.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "resume-ready-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "hosted",
+      "route": "/checkout/ch_test_000001",
+      "capturedAt": "2026-11-28T22:52:55.953Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Click checkout action",
+      "expected": "Browser reaches fake hosted test checkout",
+      "actual": {
+        "heading": "Fake Yoco test checkout",
+        "checkoutActionVisible": false,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": null
+      },
+      "screenshotId": "hosted-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "returned-pending",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:52:56.640Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Click fake provider return link",
+      "expected": "Casa shows pending and does not claim payment",
+      "actual": {
+        "heading": "Payment awaiting verification.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "returned-pending-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "failed-retry",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:05.117Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Receive signed payment.failed and reopen private link",
+      "expected": "Distinct failure with same-checkout retry and contact",
+      "actual": {
+        "heading": "Test payment did not go through.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "failed-retry-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "contact-recovery",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:05.380Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Keyboard focus Ask Casa Hijama and press Enter",
+      "expected": "Enquiry dialog opens",
+      "actual": {
+        "heading": "Ask usanything.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": true,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "contact-recovery-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "contact-action",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:05.623Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Scroll mobile dialogue action into view",
+      "expected": "Submit control is reachable",
+      "actual": {
+        "heading": "Ask usanything.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": true,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "contact-action-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "contact-saved",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:06.104Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Submit disposable contact form",
+      "expected": "Casa saves enquiry and offers WhatsApp handoff",
+      "actual": {
+        "heading": "Your enquiry is saved.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": true,
+        "whatsappHandoffVisible": true,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "contact-saved-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "failed-retry",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:08.243Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Receive signed payment.failed and reopen private link",
+      "expected": "Distinct failure with same-checkout retry and contact",
+      "actual": {
+        "heading": "Test payment did not go through.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "failed-retry-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "contact-recovery",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:08.603Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Keyboard focus Ask Casa Hijama and press Enter",
+      "expected": "Enquiry dialog opens",
+      "actual": {
+        "heading": "Ask usanything.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": true,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "contact-recovery-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "contact-action",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:08.965Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Scroll mobile dialogue action into view",
+      "expected": "Submit control is reachable",
+      "actual": {
+        "heading": "Ask usanything.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": true,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "contact-action-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "contact-saved",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:09.613Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Submit disposable contact form",
+      "expected": "Casa saves enquiry and offers WhatsApp handoff",
+      "actual": {
+        "heading": "Your enquiry is saved.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": true,
+        "whatsappHandoffVisible": true,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "contact-saved-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "invalid-link",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:12.198Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Open guessed private link",
+      "expected": "Access is denied without personal data",
+      "actual": {
+        "heading": "We could not check this order.",
+        "checkoutActionVisible": false,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": true,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 15.21,
+          "panel": 12.79
+        }
+      },
+      "screenshotId": "invalid-link-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "dark-reduced",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:12.994Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Open private link with dark scheme and reduced motion",
+      "expected": "Dark theme and reduced motion are active",
+      "actual": {
+        "heading": "Test payment did not go through.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": true,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 15.21,
+          "panel": 12.79
+        }
+      },
+      "screenshotId": "dark-reduced-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "invalid-link",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:15.123Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Open guessed private link",
+      "expected": "Access is denied without personal data",
+      "actual": {
+        "heading": "We could not check this order.",
+        "checkoutActionVisible": false,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": true,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 15.21,
+          "panel": 12.79
+        }
+      },
+      "screenshotId": "invalid-link-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "dark-reduced",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:16.096Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Open private link with dark scheme and reduced motion",
+      "expected": "Dark theme and reduced motion are active",
+      "actual": {
+        "heading": "Test payment did not go through.",
+        "checkoutActionVisible": true,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": true,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 15.21,
+          "panel": 12.79
+        }
+      },
+      "screenshotId": "dark-reduced-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "paid-verified",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:26.242Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Receive signed payment.succeeded and reopen private link",
+      "expected": "Paid verified and checkout action hidden",
+      "actual": {
+        "heading": "Test payment verified.",
+        "checkoutActionVisible": false,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "paid-verified-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "paid-verified",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:28.489Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Receive signed payment.succeeded and reopen private link",
+      "expected": "Paid verified and checkout action hidden",
+      "actual": {
+        "heading": "Test payment verified.",
+        "checkoutActionVisible": false,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "paid-verified-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "expiry-review",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:37.366Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Receive signed checkout.expired",
+      "expected": "Payment remains pending and stock held",
+      "actual": {
+        "heading": "Payment awaiting verification.",
+        "checkoutActionVisible": false,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "expiry-review-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "expiry-review",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:53:39.582Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Receive signed checkout.expired",
+      "expected": "Payment remains pending and stock held",
+      "actual": {
+        "heading": "Payment awaiting verification.",
+        "checkoutActionVisible": false,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "expiry-review-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "expired-recovery",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:54:27.876Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Provider confirms expiry after grace",
+      "expected": "Checkout expired and customer directed to Casa",
+      "actual": {
+        "heading": "This checkout expired.",
+        "checkoutActionVisible": false,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "expired-recovery-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "expired-recovery",
+      "route": "/order-payment",
+      "capturedAt": "2026-11-28T22:54:30.158Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Provider confirms expiry after grace",
+      "expected": "Checkout expired and customer directed to Casa",
+      "actual": {
+        "heading": "This checkout expired.",
+        "checkoutActionVisible": false,
+        "contactDialogOpen": false,
+        "whatsappHandoffVisible": false,
+        "overflow": false,
+        "pageErrors": [],
+        "dark": false,
+        "reducedMotion": true,
+        "contrast": {
+          "page": 12.25,
+          "panel": 1.56
+        }
+      },
+      "screenshotId": "expired-recovery-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    }
+  ]
+}

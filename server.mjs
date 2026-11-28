@@ -4,11 +4,12 @@ import { createServer } from 'node:http';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleApi } from './server/api.mjs';
-import { readyDb } from './server/db.mjs';
+import { databaseConfigured, readyDb } from './server/db.mjs';
 import { startOutboxWorker } from './server/notifications.mjs';
+import { startTestPaymentWorker } from './server/payment-checkout.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), 'dist');
-const pageRoutes = new Set(['/', '/products', '/cupping-therapy', '/more-information', '/admin', '/super-admin']);
+const pageRoutes = new Set(['/', '/products', '/cupping-therapy', '/more-information', '/admin', '/super-admin', '/order-payment']);
 const mimeTypes = {
   '.css': 'text/css; charset=utf-8',
   '.glb': 'model/gltf-binary',
@@ -99,6 +100,7 @@ const server = createServer(async (request, response) => {
     'Content-Length': String(end - start + 1),
     'Content-Type': mimeTypes[extname(file).toLowerCase()] ?? 'application/octet-stream',
     'Cache-Control': extname(file).toLowerCase() === '.html' ? 'no-cache' : 'public, max-age=3600',
+    ...(pathname === '/order-payment' ? { 'Referrer-Policy': 'no-referrer' } : {}),
   };
   if (range) headers['Content-Range'] = `bytes ${start}-${end}/${metadata.size}`;
   response.writeHead(range ? 206 : 200, headers);
@@ -110,7 +112,10 @@ const server = createServer(async (request, response) => {
 });
 
 const port = Number(process.env.PORT ?? 3000);
+// A restored database must be inspected without opening public routes or workers.
+if (databaseConfigured()) await readyDb();
 server.listen(port, '0.0.0.0', () => {
   console.log(`Casa Hijama listening on ${port}`);
   startOutboxWorker(readyDb);
+  startTestPaymentWorker(readyDb);
 });
