@@ -23,7 +23,7 @@ export function adminPage() {
 export function initAdmin() {
   const root = document.querySelector('#admin-root');
   if (!root) return;
-  const state = { admin: null, csrfToken: '', view: 'dashboard', payload: {}, selectedProductId: null, bootstrapAvailable: false, notice: '', noticeType: 'success' };
+  const state = { admin: null, csrfToken: '', view: 'dashboard', payload: {}, selectedProductId: null, rescheduledBookingId: null, bootstrapAvailable: false, notice: '', noticeType: 'success' };
 
   async function api(path, options = {}) {
     const response = await fetch(path, {
@@ -104,20 +104,37 @@ export function initAdmin() {
     shell(`<section class="admin-page-heading"><div><span class="admin-kicker">PRODUCT ORDERS</span><h1>Every request,<br><em>considered.</em></h1><p>Confirm stock, the final amount and collection or delivery with each client.</p></div><span class="admin-count-chip">${items.length} requests</span></section><div class="admin-record-list">${items.length ? items.map(order => `<article class="admin-record"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(order.reference || `Order #${order.id}`)}</span><h2>${escapeHtml(order.customerName || 'Customer')}</h2><p>${escapeHtml(order.customerPhone || '')} · ${dateTime(order.createdAt)}</p></div><span class="admin-status admin-status--${escapeHtml((order.status || 'requested').toLowerCase())}">${escapeHtml(order.status || 'REQUESTED')}</span></div><div class="admin-record-summary"><span>${(order.items || []).map(item => `${escapeHtml(item.productName)} × ${Number(item.quantity) || 1}`).join(' · ') || 'Items to review'}</span><strong>${money(order.knownSubtotal)}${order.hasUnknownPrices ? ' + quote items' : ''}</strong></div><p class="admin-record-detail">${escapeHtml(order.fulfillmentMethod || 'Collection')}${order.deliveryAddress ? ` · ${escapeHtml(order.deliveryAddress)}` : ''}${order.notes ? ` · ${escapeHtml(order.notes)}` : ''}</p><form data-admin-form="order" data-id="${order.id}" class="admin-record-actions"><label>Status<select name="status">${statusOptions(order.status, [['REQUESTED','Requested'],['CONFIRMED','Confirmed'],['AWAITING_PAYMENT','Awaiting payment'],['PAID','Paid'],['FULFILLED','Fulfilled'],['CANCELLED','Cancelled']])}</select></label><label>Payment link<input name="paymentLink" type="url" value="${escapeHtml(order.paymentLink || '')}" placeholder="Add after confirming total"></label><button class="admin-outline" type="submit">Save</button><a class="admin-soft-link" href="${phoneLink(order.customerPhone, `Assalamu alaikum, this is Casa Hijama about your order ${order.reference || ''}.`)}" target="_blank" rel="noopener">WhatsApp ↗</a></form></article>`).join('') : empty('No order requests yet.', 'New requests from the shop will appear here for your team to review.')}</div>`);
   }
 
+  function bookingMessage(booking) {
+    const appointment = `${booking.serviceName || 'your treatment'} on ${booking.date || 'the agreed date'} at ${booking.time || 'the agreed time'}`;
+    const reference = booking.reference ? ` (${booking.reference})` : '';
+    if (booking.status === 'CONFIRMED') return `Assalamu alaikum, this is Casa Hijama. Your appointment${reference} for ${appointment} is confirmed. Please reply if you have any questions.`;
+    if (booking.status === 'REJECTED' || booking.status === 'CANCELLED') return `Assalamu alaikum, this is Casa Hijama about your appointment request${reference} for ${appointment}. We are unable to keep this booking. Please reply so we can discuss another time.`;
+    return `Assalamu alaikum, this is Casa Hijama about your appointment request${reference} for ${appointment}. Please reply so we can confirm the details together.`;
+  }
+
   function bookingActions(booking) {
-    const whatsappLink = `<a class="admin-soft-link" href="${phoneLink(booking.phone, `Assalamu alaikum, this is Casa Hijama about your appointment request ${booking.reference || ''}.`)}" target="_blank" rel="noopener">WhatsApp ↗</a>`;
+    const whatsappLink = `<a class="admin-soft-link" href="${escapeHtml(phoneLink(booking.phone, bookingMessage(booking)))}" target="_blank" rel="noopener">Message client on WhatsApp ↗</a>`;
     const transitions = booking.status === 'REQUESTED' ? [['CONFIRMED', 'Confirm'], ['REJECTED', 'Reject'], ['CANCELLED', 'Cancel']] : booking.status === 'CONFIRMED' ? [['CANCELLED', 'Cancel appointment']] : [];
     if (!transitions.length) return `<div class="admin-record-actions"><span class="admin-closed-note">This request is closed.</span>${whatsappLink}</div>`;
     return `<form data-admin-form="booking" data-id="${booking.id}" class="admin-record-actions"><label>Change status<select name="status" required><option value="">Choose action</option>${statusOptions('', transitions)}</select></label><button class="admin-outline" type="submit">Save status</button>${whatsappLink}</form>`;
   }
 
-  function renderBookings(items) {
+  function bookingSchedule(booking, services, therapists, today) {
+    if (!['REQUESTED', 'CONFIRMED'].includes(booking.status) || String(booking.date || '') < today) return '';
+    const serviceOptions = services.filter(service => service.active !== false || Number(service.id) === Number(booking.serviceId));
+    const therapistOptions = therapists.filter(therapist => therapist.active !== false || Number(therapist.id) === Number(booking.therapistId));
+    if (!serviceOptions.length || !therapistOptions.length) return '';
+    return `<details class="admin-reschedule"><summary>Edit treatment or time</summary><form data-admin-form="booking-schedule" data-id="${booking.id}" class="admin-schedule-form"><div class="admin-form-row"><label>Treatment<select name="serviceId" required>${serviceOptions.map(service => `<option value="${Number(service.id)}" ${Number(service.id) === Number(booking.serviceId) ? 'selected' : ''}>${escapeHtml(service.name)}${service.active === false ? ' (not offered)' : ''}</option>`).join('')}</select></label><label>Therapist<select name="therapistId" required>${therapistOptions.map(therapist => `<option value="${Number(therapist.id)}" ${Number(therapist.id) === Number(booking.therapistId) ? 'selected' : ''}>${escapeHtml(therapist.name)}${therapist.active === false ? ' (unavailable)' : ''}</option>`).join('')}</select></label></div><div class="admin-form-row"><label>Date<input name="date" type="date" min="${today}" value="${escapeHtml(booking.date)}" required></label><label>Start time<input name="time" type="time" step="900" value="${escapeHtml(String(booking.time || '').slice(0, 5))}" required></label></div><p class="admin-schedule-help">Saving checks the new slot against treatment length and the gap after it. A conflict will stop the change. Please confirm changes with the client; no message is sent automatically.</p><p class="admin-schedule-feedback" role="alert" hidden></p><button class="admin-outline" type="submit">Save appointment change</button></form></details>`;
+  }
+
+  function renderBookings(items, services, therapists) {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const ordered = [...items].sort((a, b) => ({ REQUESTED: 0, CONFIRMED: 1, REJECTED: 2, CANCELLED: 3 }[a.status] ?? 4) - ({ REQUESTED: 0, CONFIRMED: 1, REJECTED: 2, CANCELLED: 3 }[b.status] ?? 4));
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">STUDIO CALENDAR</span><h1>Upcoming care.</h1><p>Approve or decline requests after reviewing the client and therapist details.</p></div><button type="button" class="admin-outline" data-admin-view="availability">Manage availability ↗</button></section><div class="admin-record-list">${ordered.length ? ordered.map(booking => `<article class="admin-record"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(booking.reference || `Booking #${booking.id}`)}</span><h2>${escapeHtml(booking.name || 'Client')}</h2><p>${escapeHtml(booking.phone || '')} · ${escapeHtml(booking.date || '')} at ${escapeHtml(booking.time || '')}</p></div><span class="admin-status admin-status--${escapeHtml((booking.status || 'requested').toLowerCase())}">${escapeHtml(booking.status || 'REQUESTED')}</span></div><div class="admin-record-summary"><span>${escapeHtml(booking.serviceName || 'Treatment')} · ${escapeHtml(booking.therapistName || 'Therapist to assign')}</span><strong>${booking.people || 1} ${Number(booking.people) === 1 ? 'person' : 'people'}</strong></div>${booking.notes ? `<p class="admin-record-detail">${escapeHtml(booking.notes)}</p>` : ''}${bookingActions(booking)}</article>`).join('') : empty('The calendar is clear.', 'Appointment requests will appear here when clients choose a slot.')}</div>`);
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">STUDIO CALENDAR</span><h1>Upcoming care.</h1><p>Review, reschedule and confirm requests with each client. Changes to a confirmed appointment return it to Requested until your team confirms it again.</p></div><button type="button" class="admin-outline" data-admin-view="availability">Manage availability ↗</button></section><div class="admin-record-list">${ordered.length ? ordered.map(booking => `<article class="admin-record"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(booking.reference || `Booking #${booking.id}`)}</span><h2>${escapeHtml(booking.name || 'Client')}</h2><p>${escapeHtml(booking.phone || '')} · ${escapeHtml(booking.date || '')} at ${escapeHtml(booking.time || '')}</p></div><span class="admin-status admin-status--${escapeHtml((booking.status || 'requested').toLowerCase())}">${escapeHtml(booking.status || 'REQUESTED')}</span></div><div class="admin-record-summary"><span>${escapeHtml(booking.serviceName || 'Treatment')} · ${escapeHtml(booking.therapistName || 'Therapist to assign')}</span><strong>${booking.people || 1} ${Number(booking.people) === 1 ? 'person' : 'people'}</strong></div>${booking.notes ? `<p class="admin-record-detail">${escapeHtml(booking.notes)}</p>` : ''}${Number(state.rescheduledBookingId) === Number(booking.id) ? '<p class="admin-schedule-saved" role="status">Appointment changed. It is pending confirmation. Please tell the client the new details, then confirm the request.</p>' : ''}${bookingSchedule(booking, services, therapists, today)}${bookingActions(booking)}</article>`).join('') : empty('The calendar is clear.', 'Appointment requests will appear here when clients choose a slot.')}</div>`);
   }
 
   function renderAvailability(services, therapists) {
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">YOUR STUDIO RHYTHM</span><h1>Availability.</h1><p>Keep treatment lengths and therapist availability current before opening the calendar to visitors.</p></div><button type="button" class="admin-outline" data-admin-view="settings">Opening hours ↗</button></section><div class="admin-two-columns"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">TREATMENTS</span><h2>Services</h2></div>${services.map(service => `<form class="admin-compact-form" data-admin-form="service" data-id="${service.id}"><label>Service name<input name="name" value="${escapeHtml(service.name)}" required></label><div class="admin-form-row"><label>Minutes<input name="durationMinutes" type="number" min="15" step="15" value="${service.durationMinutes || 60}" required></label><label>Buffer<input name="bufferMinutes" type="number" min="0" step="15" value="${service.bufferMinutes || 0}" required></label></div><div class="admin-form-tail"><label><input name="active" type="checkbox" ${service.active !== false ? 'checked' : ''}> Offered</label><button class="admin-outline" type="submit">Save</button></div></form>`).join('')}</section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">YOUR TEAM</span><h2>Therapists</h2></div>${therapists.map(therapist => `<form class="admin-compact-form" data-admin-form="therapist" data-id="${therapist.id}"><label>Therapist name<input name="name" value="${escapeHtml(therapist.name)}" required></label><div class="admin-form-tail"><label><input name="active" type="checkbox" ${therapist.active !== false ? 'checked' : ''}> Accepting requests</label><button class="admin-outline" type="submit">Save</button></div></form>`).join('')}</section></div>`);
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">YOUR STUDIO RHYTHM</span><h1>Availability.</h1><p>Set each treatment’s session length and the recovery gap before the next appointment. The usual gap is one hour; you can choose 30, 45 or 60 minutes in 15-minute steps.</p></div><button type="button" class="admin-outline" data-admin-view="settings">Opening hours ↗</button></section><div class="admin-two-columns"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">TREATMENTS</span><h2>Services</h2><p>Changing either value recalculates future availability. Existing appointment start times stay in place; a change that overlaps another booking is rejected.</p></div>${services.map(service => `<form class="admin-compact-form" data-admin-form="service" data-id="${service.id}"><label>Service name<input name="name" value="${escapeHtml(service.name)}" required></label><div class="admin-form-row"><label>Session length (minutes)<input name="durationMinutes" type="number" min="15" step="15" value="${service.durationMinutes ?? 60}" required></label><label>Gap after session (minutes)<input name="bufferMinutes" type="number" min="15" step="15" value="${service.bufferMinutes ?? 60}" required></label></div><div class="admin-form-tail"><label><input name="active" type="checkbox" ${service.active !== false ? 'checked' : ''}> Offered</label><button class="admin-outline" type="submit">Save</button></div></form>`).join('')}</section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">YOUR TEAM</span><h2>Therapists</h2></div>${therapists.map(therapist => `<form class="admin-compact-form" data-admin-form="therapist" data-id="${therapist.id}"><label>Therapist name<input name="name" value="${escapeHtml(therapist.name)}" required></label><div class="admin-form-tail"><label><input name="active" type="checkbox" ${therapist.active !== false ? 'checked' : ''}> Accepting requests</label><button class="admin-outline" type="submit">Save</button></div></form>`).join('')}</section></div>`);
   }
 
   function renderSettings(settings) {
@@ -145,7 +162,10 @@ export function initAdmin() {
         renderProducts(state.payload.products);
       }
       else if (view === 'orders') renderOrders((await api('/api/admin/orders')).orders || []);
-      else if (view === 'bookings') renderBookings((await api('/api/admin/bookings')).bookings || []);
+      else if (view === 'bookings') {
+        const [bookings, services, therapists] = await Promise.all([api('/api/admin/bookings'), api('/api/admin/services'), api('/api/admin/therapists')]);
+        renderBookings(bookings.bookings || [], services.services || [], therapists.therapists || []);
+      }
       else if (view === 'availability') {
         const [services, therapists] = await Promise.all([api('/api/admin/services'), api('/api/admin/therapists')]);
         renderAvailability(services.services || [], therapists.therapists || []);
@@ -208,12 +228,19 @@ export function initAdmin() {
         await load('orders'); notice('Order updated. Remember to tell the customer about the next step.');
       } else if (kind === 'booking') {
         await api(`/api/admin/bookings/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status: new FormData(form).get('status') }) });
-        await load('bookings'); notice('Appointment updated. Please confirm the outcome with the client.');
+        state.rescheduledBookingId = null;
+        await load('bookings'); notice('Appointment status saved. Use the WhatsApp link on the appointment to tell the client; no message was sent automatically.');
+      } else if (kind === 'booking-schedule') {
+        const data = new FormData(form);
+        const updated = await api(`/api/admin/bookings/${form.dataset.id}/schedule`, { method: 'PATCH', body: JSON.stringify({ serviceId: Number(data.get('serviceId')), therapistId: Number(data.get('therapistId')), date: String(data.get('date')), time: String(data.get('time')) }) });
+        if (updated.changed === false) { notice('No appointment details changed.'); return; }
+        state.rescheduledBookingId = Number(form.dataset.id);
+        await load('bookings'); notice('Appointment changed and returned to Requested. Please confirm the new details with the client; no message was sent automatically.');
       } else if (kind === 'service' || kind === 'therapist') {
         const data = new FormData(form);
         const payload = kind === 'service' ? { name: String(data.get('name')).trim(), durationMinutes: Number(data.get('durationMinutes')), bufferMinutes: Number(data.get('bufferMinutes')), active: data.has('active') } : { name: String(data.get('name')).trim(), active: data.has('active') };
-        await api(`/api/admin/${kind === 'service' ? 'services' : 'therapists'}/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
-        await load('availability'); notice(`${kind === 'service' ? 'Service' : 'Therapist'} saved.`);
+        const saved = await api(`/api/admin/${kind === 'service' ? 'services' : 'therapists'}/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        await load('availability'); notice(kind === 'service' ? `Treatment saved. Future availability uses its updated length and gap.${saved.clientUpdateNeeded ? ` ${Number(saved.adjustedFutureBookings) || 0} future appointment(s) have an updated end time; please tell affected clients. No message was sent automatically.` : ''}` : 'Therapist saved.');
       } else if (kind === 'settings') {
         const data = new FormData(form);
         const opening_hours = {};
@@ -224,7 +251,13 @@ export function initAdmin() {
       }
     } catch (error) {
       if (kind === 'login' || kind === 'bootstrap') root.querySelector('.admin-login-error').textContent = error.message;
-      else notice(error.message, 'error');
+      else {
+        notice(error.message, 'error');
+        if (kind === 'booking-schedule') {
+          const feedback = form.querySelector('.admin-schedule-feedback');
+          if (feedback) { feedback.textContent = error.status === 409 ? `That change conflicts with another appointment or the required gap. ${error.message}` : error.message; feedback.hidden = false; }
+        }
+      }
     } finally {
       if (button?.isConnected) button.disabled = false;
     }
