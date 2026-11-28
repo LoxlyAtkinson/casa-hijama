@@ -1,14 +1,26 @@
-import products from '../products.json';
+import seedProducts from '../products.json';
 import stageCrops from './shop-crops.json';
 import './shop.css';
 
 const categories = ['all', 'supplements', 'oils', 'skincare', 'tablets', 'soaps', 'zamzam', 'equipment'];
 const labels = { all: 'All', supplements: 'Supplements', oils: 'Oils', skincare: 'Skincare', tablets: 'Tablets', soaps: 'Soaps', zamzam: 'ZamZam', equipment: 'Equipment' };
-const image = product => `${import.meta.env.BASE_URL}assets/product-${product.id}.${[24, 25].includes(product.id) ? 'png' : 'jpg'}`;
+let products = seedProducts;
+const image = product => {
+  const candidate = String(product.image || '');
+  if (candidate.startsWith('/assets/') || /^https:\/\//i.test(candidate)) return candidate;
+  return `${import.meta.env.BASE_URL}assets/product-${product.id}.${[24, 25].includes(product.id) ? 'png' : 'jpg'}`;
+};
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 const money = value => `R${value.toLocaleString('en-ZA')}`;
 const bagKey = 'casa-hijama-bag';
-const heroProduct = products.find(product => product.id === 23);
+let shopPhone = '27838738292';
+let refreshBagLinks = null;
+export function setShopWhatsappPhone(value) {
+  if (!/^\d{8,15}$/.test(String(value))) return;
+  shopPhone = String(value);
+  refreshBagLinks?.();
+}
+let heroProduct = products.find(product => product.id === 23);
 const showroomBands = [
   { title: 'Begin with botanicals.', copy: 'Explore the first six formulas in the Casa edit.', ids: [3, 1, 2, 4, 5, 6], tone: 'sage' },
   { title: 'Leaves, roots & seeds.', copy: 'A closer look at familiar ingredients from the collection.', ids: [8, 7, 9, 10, 11], tone: 'ivory' },
@@ -20,9 +32,9 @@ const showroomBands = [
 // Original catalog art is a mix of photos and vendor flyers. These crop windows
 // show the photographed item instead of embedding each full promotional flyer.
 function productStage(product, className = '', loading = 'lazy') {
-  const crop = stageCrops[product.id];
+  const crop = product.image && !String(product.image).includes(`product-${product.id}.`) ? { x: 0, y: 0, w: 1, h: 1, aspect: 1 } : stageCrops[product.id] || { x: 0, y: 0, w: 1, h: 1, aspect: 1 };
   const style = `--crop-img-w:${100 / crop.w}%;--crop-img-h:${100 / crop.h}%;--crop-left:${-100 * crop.x / crop.w}%;--crop-top:${-100 * crop.y / crop.h}%;--crop-aspect:${crop.aspect}`;
-  return `<div class="shop-product-stage ${className}" data-product-id="${product.id}"><div class="shop-product-cutout" style="${style}"><img src="${image(product)}" alt="${escapeHtml(product.name)}" loading="${loading}" onerror="this.closest('.shop-product-stage').classList.add('image-unavailable');this.remove()"></div><span class="image-unavailable-label">Image unavailable</span></div>`;
+  return `<div class="shop-product-stage ${className}" data-product-id="${product.id}"><div class="shop-product-cutout" style="${style}"><img src="${escapeHtml(image(product))}" alt="${escapeHtml(product.name)}" loading="${loading}" onerror="this.closest('.shop-product-stage').classList.add('image-unavailable');this.remove()"></div><span class="image-unavailable-label">Image unavailable</span></div>`;
 }
 
 function readBag() {
@@ -54,6 +66,19 @@ export function initShop() {
   let sort = 'default';
   let bag = readBag();
   let focusReturn = null;
+  let orderDraft = { name: '', phone: '', email: '', method: 'collection', address: '', notes: '', consent: false };
+  let orderState = 'idle';
+  let orderError = '';
+  let completedOrder = null;
+  let requestId = null;
+  const invalidateOrder = () => { requestId = null; orderState = 'idle'; orderError = ''; completedOrder = null; };
+
+  const orderMessage = entries => {
+    const lines = entries.map(({ product, quantity }) => `- ${quantity} × ${product.name}${product.price == null ? ' (please confirm price)' : ` (${money(Number(product.price))} each)`}`);
+    return `Assalamu alaikum Casa Hijama, I would like to request these products:\n\n${lines.join('\n')}\n\nName: ${orderDraft.name || 'Not provided'}\nPhone: ${orderDraft.phone || 'Not provided'}\nFulfillment: ${orderDraft.method === 'delivery' ? 'Delivery (please confirm cost)' : 'Collection'}\n\nPlease confirm stock, final prices and payment details. I understand this request is not yet a paid order.`;
+  };
+  const whatsappFallback = entries => `https://wa.me/${shopPhone}?text=${encodeURIComponent(orderMessage(entries))}`;
+  const orderForm = () => `<section class="shop-order-section" aria-labelledby="shop-order-title"><span class="eyebrow">NEXT STEP</span><h3 id="shop-order-title">Request this order.</h3><p>We’ll save your request so the team can check stock and confirm the final amount. You can then continue the conversation on WhatsApp.</p><form class="shop-order-form"><div class="shop-order-fields"><label>Full name <input name="name" autocomplete="name" required value="${escapeHtml(orderDraft.name)}"></label><label>WhatsApp number <input name="phone" type="tel" autocomplete="tel" required value="${escapeHtml(orderDraft.phone)}"></label><label>Email (optional) <input name="email" type="email" autocomplete="email" value="${escapeHtml(orderDraft.email)}"></label><label>How would you like your order? <select name="method"><option value="collection"${orderDraft.method === 'collection' ? ' selected' : ''}>Collect at Casa Hijama</option><option value="delivery"${orderDraft.method === 'delivery' ? ' selected' : ''}>Ask about delivery</option></select></label><label class="shop-delivery-address"${orderDraft.method === 'delivery' ? '' : ' hidden'}>Delivery address or area <textarea name="address" rows="2" placeholder="Your area or address for a delivery quote">${escapeHtml(orderDraft.address)}</textarea></label><label class="shop-order-notes">Order notes (optional) <textarea name="notes" rows="2" placeholder="Product choices or collection questions">${escapeHtml(orderDraft.notes)}</textarea></label></div><label class="shop-order-consent"><input type="checkbox" name="consent" required${orderDraft.consent ? ' checked' : ''}><span>I understand this is a request. Stock, delivery and payment will be confirmed by Casa Hijama.</span></label><button class="button button-primary shop-order-submit" type="submit"${orderState === 'loading' ? ' disabled' : ''}>${orderState === 'loading' ? 'Saving your request…' : 'Send order request'} <span aria-hidden="true">↗</span></button><p class="shop-order-feedback" role="status" aria-live="polite">${orderState === 'error' ? escapeHtml(orderError) : ''}</p></form></section>`;
 
   const announce = message => { status.textContent = ''; requestAnimationFrame(() => { status.textContent = message; }); };
   const saveBag = () => { try { localStorage.setItem(bagKey, JSON.stringify(bag)); } catch { /* Bag still works for this visit. */ } };
@@ -66,7 +91,7 @@ export function initShop() {
     if (sort === 'az') matching.sort((a, b) => a.name.localeCompare(b.name));
     return matching;
   };
-  const card = (product, featured = false) => `<article class="product-card${featured ? ' shop-feature-card' : ''}" style="--shop-index:${Math.min(7, products.indexOf(product))}"><div class="shop-card-stage"><button type="button" class="product-open" data-shop-open="${product.id}" aria-label="View ${escapeHtml(product.name)} details">${productStage(product, '', featured ? 'eager' : 'lazy')}</button><span class="shop-card-pill">${featured ? 'IN FOCUS' : 'CASA EDIT'}</span><button type="button" class="shop-card-add" data-shop-add="${product.id}" aria-label="Add ${escapeHtml(product.name)} to enquiry bag">Add to enquiry bag <span aria-hidden="true">+</span></button></div><div class="shop-card-info"><span class="product-category">${labels[product.cat]}</span><h3><button type="button" data-shop-open="${product.id}" aria-label="View ${escapeHtml(product.name)} details">${escapeHtml(product.name)}</button></h3><p>${escapeHtml(product.desc)}</p><div class="product-footer"><strong>${escapeHtml(product.priceLabel)}</strong><span aria-hidden="true">↗</span></div></div></article>`;
+  const card = (product, featured = false) => `<article class="product-card${featured ? ' shop-feature-card' : ''}" style="--shop-index:${Math.min(7, products.indexOf(product))}"><div class="shop-card-stage"><button type="button" class="product-open" data-shop-open="${product.id}" aria-label="View ${escapeHtml(product.name)} details">${productStage(product, '', featured ? 'eager' : 'lazy')}</button><span class="shop-card-pill">${product.stockStatus === 'unavailable' ? 'UNAVAILABLE' : featured ? 'IN FOCUS' : 'CASA EDIT'}</span><button type="button" class="shop-card-add" data-shop-add="${product.id}" aria-label="${product.stockStatus === 'unavailable' ? 'Currently unavailable: ' : 'Add to enquiry bag: '}${escapeHtml(product.name)}"${product.stockStatus === 'unavailable' ? ' disabled' : ''}>${product.stockStatus === 'unavailable' ? 'Currently unavailable' : 'Add to enquiry bag'} <span aria-hidden="true">${product.stockStatus === 'unavailable' ? '×' : '+'}</span></button></div><div class="shop-card-info"><span class="product-category">${labels[product.cat] || 'Wellness'}</span><h3><button type="button" data-shop-open="${product.id}" aria-label="View ${escapeHtml(product.name)} details">${escapeHtml(product.name)}</button></h3><p>${escapeHtml(product.desc)}</p><div class="product-footer"><strong>${escapeHtml(product.priceLabel)}</strong><span aria-hidden="true">↗</span></div></div></article>`;
   const showroom = () => showroomBands.map((band, index) => {
     const [featuredId, ...otherIds] = band.ids;
     const featured = products.find(product => product.id === featuredId);
@@ -75,7 +100,7 @@ export function initShop() {
   }).join('');
   const renderProducts = () => {
     const matching = filterProducts();
-    const curated = category === 'all' && !search.value.trim() && sort === 'default';
+    const curated = category === 'all' && !search.value.trim() && sort === 'default' && showroomBands.every(band => band.ids.every(id => products.some(product => product.id === id)));
     grid.classList.toggle('has-showroom', curated);
     grid.innerHTML = curated ? showroom() : matching.map(product => card(product)).join('');
     document.querySelector('.result-count').textContent = `${matching.length} ${matching.length === 1 ? 'product' : 'products'} ${search.value.trim() || category !== 'all' ? 'found' : 'in the collection'}`;
@@ -91,6 +116,11 @@ export function initShop() {
     document.querySelector('.shop-bag-title-count').textContent = `(${itemCount})`;
     const body = document.querySelector('.shop-bag-body');
     const footer = document.querySelector('.shop-bag-footer');
+    if (completedOrder) {
+      body.innerHTML = `<div class="shop-order-complete"><span class="eyebrow">REQUEST RECEIVED</span><h3>We have your order request.</h3><p>Reference <strong>${escapeHtml(completedOrder.reference)}</strong>. The Casa Hijama team will confirm stock, delivery and the amount before payment.</p><a class="button button-primary shop-whatsapp" href="${escapeHtml(completedOrder.whatsappUrl || whatsappFallback(completedOrder.entries))}" target="_blank" rel="noopener">Continue on WhatsApp <span aria-hidden="true">↗</span></a><p>Your order is not paid or confirmed yet. If WhatsApp does not open, use the link above again.</p></div>`;
+      footer.innerHTML = '';
+      return;
+    }
     if (!entries.length) {
       body.innerHTML = `<div class="shop-bag-empty"><span aria-hidden="true">◒</span><h3>Begin with curiosity.</h3><p>Your bag is empty. Explore the collection and save products you would like to ask us about.</p><button type="button" class="button button-primary shop-continue">Explore products <span aria-hidden="true">↗</span></button></div>`;
       footer.innerHTML = '';
@@ -98,18 +128,18 @@ export function initShop() {
     }
     const selectedIds = new Set(entries.map(({ product }) => product.id));
     const related = [heroProduct, products.find(product => product.id === 24), products.find(product => product.id === 27)].filter(product => product && !selectedIds.has(product.id)).slice(0, 2);
-    body.innerHTML = entries.map(({ product, quantity }) => `<article class="shop-bag-item">${productStage(product, 'shop-bag-stage')}<div><span class="product-category">${labels[product.cat]}</span><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(product.desc)}</p><strong>${escapeHtml(product.priceLabel)}</strong><div class="shop-bag-actions"><div class="shop-qty"><button type="button" data-shop-qty="${product.id}" data-direction="-1" aria-label="Remove one ${escapeHtml(product.name)}">−</button><span aria-label="Quantity ${quantity}">${quantity}</span><button type="button" data-shop-qty="${product.id}" data-direction="1" aria-label="Add one ${escapeHtml(product.name)}">+</button></div><button type="button" class="shop-remove" data-shop-remove="${product.id}" aria-label="Remove ${escapeHtml(product.name)} from bag">Remove</button></div></div></article>`).join('') + (related.length ? `<section class="shop-related" aria-label="Explore more products"><h3>Explore more</h3><div class="shop-related-grid">${related.map(product => `<article>${productStage(product, 'shop-related-stage')}<div><strong>${escapeHtml(product.name)}</strong><span>${escapeHtml(product.priceLabel)}</span><button type="button" data-shop-add="${product.id}" aria-label="Add ${escapeHtml(product.name)} to enquiry bag">Add <span aria-hidden="true">+</span></button></div></article>`).join('')}</div></section>` : '');
+    body.innerHTML = entries.map(({ product, quantity }) => `<article class="shop-bag-item">${productStage(product, 'shop-bag-stage')}<div><span class="product-category">${labels[product.cat] || 'Wellness'}</span><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(product.desc)}</p><strong>${escapeHtml(product.priceLabel)}</strong><div class="shop-bag-actions"><div class="shop-qty"><button type="button" data-shop-qty="${product.id}" data-direction="-1" aria-label="Remove one ${escapeHtml(product.name)}">−</button><span aria-label="Quantity ${quantity}">${quantity}</span><button type="button" data-shop-qty="${product.id}" data-direction="1" aria-label="Add one ${escapeHtml(product.name)}">+</button></div><button type="button" class="shop-remove" data-shop-remove="${product.id}" aria-label="Remove ${escapeHtml(product.name)} from bag">Remove</button></div></div></article>`).join('') + (related.length ? `<section class="shop-related" aria-label="Explore more products"><h3>Explore more</h3><div class="shop-related-grid">${related.map(product => `<article>${productStage(product, 'shop-related-stage')}<div><strong>${escapeHtml(product.name)}</strong><span>${escapeHtml(product.priceLabel)}</span><button type="button" data-shop-add="${product.id}" aria-label="Add ${escapeHtml(product.name)} to enquiry bag">Add <span aria-hidden="true">+</span></button></div></article>`).join('')}</div></section>` : '') + orderForm();
     const known = entries.reduce((total, entry) => total + (entry.product.price || 0) * entry.quantity, 0);
     const unknown = entries.some(entry => entry.product.price == null);
     const hasKnownPrice = entries.some(entry => entry.product.price != null);
-    const lines = entries.map(({ product, quantity }) => `- ${quantity} × ${product.name}${product.price == null ? ' (please confirm price)' : ` (${money(product.price)} each)`}`);
-    const message = `Assalamu alaikum Casa Hijama, I would like to enquire about these products:\n\n${lines.join('\n')}\n\n${known ? `Known-price subtotal: ${money(known)}${unknown ? ' (excluding items awaiting a price)' : ''}\n` : ''}Please confirm availability, prices and collection or delivery arrangements. I understand this is an enquiry until confirmed.`;
-    const url = `https://wa.me/27838738292?text=${encodeURIComponent(message)}`;
-    footer.innerHTML = `<div class="shop-bag-total"><span>${hasKnownPrice ? 'Known-price subtotal' : 'Pricing'}</span><strong>${hasKnownPrice ? money(known) : 'To confirm'}</strong></div>${unknown ? '<p>Items awaiting a confirmed price are excluded from the subtotal.</p>' : ''}<p>Availability and final prices are confirmed by Casa Hijama. Sending this enquiry does not place or pay for an order.</p><a class="button button-primary shop-whatsapp" href="${url}" target="_blank" rel="noopener">Enquire on WhatsApp <span aria-hidden="true">↗</span></a><a class="shop-fallback-link" href="${url}" target="_blank" rel="noopener">If WhatsApp does not open, use this link ↗</a>`;
+    const url = whatsappFallback(entries);
+    footer.innerHTML = `<div class="shop-bag-total"><span>${hasKnownPrice ? 'Known-price subtotal' : 'Pricing'}</span><strong>${hasKnownPrice ? money(known) : 'To confirm'}</strong></div>${unknown ? '<p>Items awaiting a confirmed price are excluded from the subtotal.</p>' : ''}<p>Final stock, prices and delivery costs are confirmed before payment.</p><a class="shop-order-jump" href="#shop-order-title">Continue to order request ↓</a><a class="shop-fallback-link" href="${url}" target="_blank" rel="noopener">Prefer WhatsApp only? Send an enquiry ↗</a>`;
   };
   const add = id => {
     const product = products.find(item => item.id === Number(id));
     if (!product) return;
+    if (product.stockStatus === 'unavailable') { announce(`${product.name} is currently unavailable.`); return; }
+    invalidateOrder();
     bag[id] = Math.min(99, (bag[id] || 0) + 1);
     saveBag(); renderBag(); announce(`${product.name} added to your enquiry bag. ${count()} items total.`);
     document.querySelector('.shop-bag-trigger').classList.remove('shop-bag-pop');
@@ -119,7 +149,7 @@ export function initShop() {
     const product = products.find(item => item.id === Number(id));
     if (!product) return;
     focusReturn = trigger;
-    productDialog.querySelector('.modal-content').innerHTML = `<div class="modal-image">${productStage(product, 'shop-detail-stage')}</div><div class="modal-text"><span class="eyebrow">${labels[product.cat]} / THE WELLNESS EDIT</span><h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.desc)}</p><div class="shop-detail-bottom"><strong>${escapeHtml(product.priceLabel)}</strong><p>Ask our team to confirm availability and product details.</p><button class="button button-primary" type="button" data-shop-add="${product.id}">Add to enquiry bag <span aria-hidden="true">+</span></button><button class="shop-detail-bag" type="button">View enquiry bag <span aria-hidden="true">↗</span></button></div></div>`;
+    productDialog.querySelector('.modal-content').innerHTML = `<div class="modal-image">${productStage(product, 'shop-detail-stage')}</div><div class="modal-text"><span class="eyebrow">${labels[product.cat] || 'Wellness'} / THE WELLNESS EDIT</span><h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.desc)}</p><div class="shop-detail-bottom"><strong>${escapeHtml(product.priceLabel)}</strong><p>${product.stockStatus === 'unavailable' ? 'This product is currently unavailable. Ask our team when it may return.' : 'The team will confirm stock and final product details.'}</p><button class="button button-primary" type="button" data-shop-add="${product.id}"${product.stockStatus === 'unavailable' ? ' disabled' : ''}>${product.stockStatus === 'unavailable' ? 'Currently unavailable' : 'Add to enquiry bag'} <span aria-hidden="true">${product.stockStatus === 'unavailable' ? '×' : '+'}</span></button><button class="shop-detail-bag" type="button">View enquiry bag <span aria-hidden="true">↗</span></button></div></div>`;
     productDialog.showModal();
   };
   const openBag = trigger => {
@@ -160,17 +190,105 @@ export function initShop() {
     if (event.target.closest('.shop-detail-bag')) openBag(document.querySelector('.shop-bag-trigger'));
     if (event.target === productDialog) productDialog.close();
   });
+  bagDialog.addEventListener('input', event => {
+    const field = event.target.closest('.shop-order-form [name]');
+    if (!field) return;
+    orderDraft[field.name] = field.type === 'checkbox' ? field.checked : field.value;
+    if (field.name === 'method') {
+      bagDialog.querySelector('.shop-delivery-address').hidden = field.value !== 'delivery';
+      bagDialog.querySelector('textarea[name="address"]').required = field.value === 'delivery';
+    }
+  });
+  bagDialog.addEventListener('change', event => {
+    const field = event.target.closest('.shop-order-form [name]');
+    if (!field) return;
+    orderDraft[field.name] = field.type === 'checkbox' ? field.checked : field.value;
+    if (field.name === 'method') {
+      bagDialog.querySelector('.shop-delivery-address').hidden = field.value !== 'delivery';
+      bagDialog.querySelector('textarea[name="address"]').required = field.value === 'delivery';
+    }
+  });
+  bagDialog.addEventListener('submit', async event => {
+    if (!event.target.matches('.shop-order-form')) return;
+    event.preventDefault();
+    const form = event.target;
+    if (!form.reportValidity() || orderState === 'loading') return;
+    const entries = bagEntries();
+    if (!entries.length) return;
+    const fields = new FormData(form);
+    orderDraft = {
+      name: String(fields.get('name') || '').trim(), phone: String(fields.get('phone') || '').trim(),
+      email: String(fields.get('email') || '').trim(), method: String(fields.get('method') || 'collection'),
+      address: String(fields.get('address') || '').trim(), notes: String(fields.get('notes') || '').trim(), consent: fields.get('consent') === 'on',
+    };
+    requestId ||= crypto.randomUUID();
+    orderState = 'loading';
+    const button = form.querySelector('.shop-order-submit');
+    button.disabled = true;
+    button.firstChild.textContent = 'Saving your request… ';
+    const feedback = form.querySelector('.shop-order-feedback');
+    feedback.textContent = 'Saving your request…';
+    try {
+      const response = await fetch('/api/orders/request', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId, customer: { name: orderDraft.name, phone: orderDraft.phone, email: orderDraft.email }, fulfillment: { method: orderDraft.method, address: orderDraft.address }, items: entries.map(({ product, quantity }) => ({ id: product.id, quantity })), notes: orderDraft.notes, consent: true }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.data?.reference) throw new Error(result?.error?.message || 'We could not save your request online.');
+      const providedUrl = String(result.data.whatsappUrl || '');
+      completedOrder = { reference: result.data.reference, whatsappUrl: /^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(providedUrl) ? providedUrl : whatsappFallback(entries), entries };
+      bag = {}; saveBag(); orderState = 'idle'; requestId = null;
+      renderBag();
+      bagDialog.querySelector('.shop-bag-body').scrollTop = 0;
+      announce(`Order request ${result.data.reference} saved. Continue on WhatsApp to speak with Casa Hijama.`);
+    } catch (error) {
+      orderState = 'error';
+      orderError = error instanceof TypeError ? 'We could not reach the order service.' : error.message || 'We could not save your request.';
+      button.disabled = false;
+      button.firstChild.textContent = 'Try saving again ';
+      feedback.textContent = `${orderError} No online order was saved. `;
+      const link = document.createElement('a');
+      link.href = whatsappFallback(entries); link.target = '_blank'; link.rel = 'noopener';
+      link.textContent = 'Send an enquiry on WhatsApp instead ↗';
+      feedback.append(link);
+    }
+  });
   bagDialog.addEventListener('click', event => {
     if (event.target.closest('.shop-bag-close') || event.target === bagDialog) { bagDialog.close(); return; }
+    if (event.target.closest('.shop-order-jump')) { event.preventDefault(); bagDialog.querySelector('.shop-order-section')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); bagDialog.querySelector('.shop-order-form input[name=name]')?.focus({ preventScroll: true }); return; }
     if (event.target.closest('.shop-continue')) { bagDialog.close(); document.querySelector('#shop-discover').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); search.focus({ preventScroll: true }); return; }
     const relatedAdd = event.target.closest('[data-shop-add]');
     if (relatedAdd) { add(relatedAdd.dataset.shopAdd); bagDialog.querySelector('.shop-bag-close').focus(); return; }
     const remove = event.target.closest('[data-shop-remove]');
-    if (remove) { const name = products.find(product => product.id === Number(remove.dataset.shopRemove))?.name; delete bag[remove.dataset.shopRemove]; saveBag(); renderBag(); bagDialog.querySelector('.shop-bag-close').focus(); announce(`${name} removed from your enquiry bag.`); return; }
+    if (remove) { const name = products.find(product => product.id === Number(remove.dataset.shopRemove))?.name; invalidateOrder(); delete bag[remove.dataset.shopRemove]; saveBag(); renderBag(); bagDialog.querySelector('.shop-bag-close').focus(); announce(`${name} removed from your enquiry bag.`); return; }
     const quantity = event.target.closest('[data-shop-qty]');
-    if (quantity) { const id = quantity.dataset.shopQty; const direction = quantity.dataset.direction; bag[id] = Math.min(99, (bag[id] || 0) + Number(direction)); if (bag[id] <= 0) delete bag[id]; saveBag(); renderBag(); (bag[id] ? bagDialog.querySelector(`[data-shop-qty="${id}"][data-direction="${direction}"]`) : bagDialog.querySelector('.shop-bag-close'))?.focus(); announce(`Enquiry bag updated. ${count()} items total.`); }
+    if (quantity) { invalidateOrder(); const id = quantity.dataset.shopQty; const direction = quantity.dataset.direction; bag[id] = Math.min(99, (bag[id] || 0) + Number(direction)); if (bag[id] <= 0) delete bag[id]; saveBag(); renderBag(); (bag[id] ? bagDialog.querySelector(`[data-shop-qty="${id}"][data-direction="${direction}"]`) : bagDialog.querySelector('.shop-bag-close'))?.focus(); announce(`Enquiry bag updated. ${count()} items total.`); }
   });
   productDialog.addEventListener('close', () => { if (focusReturn?.isConnected && !bagDialog.open) focusReturn.focus(); });
   bagDialog.addEventListener('close', () => { if (focusReturn?.isConnected) focusReturn.focus(); });
+  refreshBagLinks = renderBag;
   renderProducts(); renderBag();
+  fetch('/api/catalog', { headers: { Accept: 'application/json' } }).then(async response => {
+    if (!response.ok) throw new Error('Catalog service unavailable');
+    const result = await response.json();
+    if (!Array.isArray(result.data?.products)) throw new Error('Invalid catalog data');
+    products = result.data.products.map(product => ({ ...product, id: Number(product.id), price: product.price == null ? null : Number(product.price) }));
+    heroProduct = products.find(product => product.id === 23);
+    const spotlight = document.querySelector('.shop-spotlight');
+    if (spotlight) {
+      spotlight.hidden = !heroProduct;
+      if (heroProduct) {
+        spotlight.querySelector('.shop-spotlight-copy p').textContent = `Meet ${heroProduct.name}. Explore the product, then keep it in your bag while you discover the rest.`;
+        spotlight.querySelector('.shop-spotlight-caption strong').textContent = heroProduct.name;
+        spotlight.querySelector('.shop-spotlight-caption span').textContent = `${heroProduct.priceLabel} · Explore ↗`;
+        spotlight.querySelector('.shop-spotlight-stage').outerHTML = productStage(heroProduct, 'shop-spotlight-stage');
+      }
+    }
+    bag = Object.fromEntries(Object.entries(bag).filter(([id]) => products.some(product => product.id === Number(id) && product.stockStatus !== 'unavailable')));
+    saveBag(); renderProducts(); renderBag();
+  }).catch(() => {
+    const note = document.createElement('p');
+    note.className = 'shop-catalog-fallback'; note.textContent = 'Live stock information is unavailable. You can still explore the collection and enquire on WhatsApp.';
+    document.querySelector('.catalog-intro')?.append(note);
+  });
 }

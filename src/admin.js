@@ -1,0 +1,229 @@
+import './admin.css';
+
+const sections = [
+  ['dashboard', 'Overview', '◫'],
+  ['orders', 'Orders', '◈'],
+  ['bookings', 'Appointments', '◷'],
+  ['products', 'Products', '▦'],
+  ['availability', 'Availability', '◌'],
+  ['settings', 'Site settings', '⚙'],
+];
+
+const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[character]));
+const money = value => value == null ? 'Price to confirm' : `R${Number(value).toLocaleString('en-ZA')}`;
+const dateTime = value => value ? new Date(value).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg', dateStyle: 'medium', timeStyle: 'short' }) : '—';
+const phoneLink = (phone, message) => `https://wa.me/${String(phone || '').replace(/\D/g, '')}?text=${encodeURIComponent(message)}`;
+
+export function adminPage() {
+  return `<header class="admin-topbar"><a class="admin-brand" href="/" aria-label="Casa Hijama home"><span class="admin-brand-mark">CH<span>·</span></span><span>CASA HIJAMA<small>STUDIO MANAGEMENT</small></span></a><div class="admin-topbar-actions"><a href="/" class="admin-public-link">View website <span aria-hidden="true">↗</span></a><button class="theme-toggle admin-theme-toggle" type="button" aria-label="Switch theme">◐</button></div></header><main id="admin-root" class="admin-page"><div class="admin-loading" role="status"><span class="admin-loading-mark" aria-hidden="true">CH</span><p>Opening your workspace…</p></div></main>`;
+}
+
+export function initAdmin() {
+  const root = document.querySelector('#admin-root');
+  if (!root) return;
+  const state = { admin: null, csrfToken: '', view: 'dashboard', payload: {}, selectedProductId: null, bootstrapAvailable: false, notice: '', noticeType: 'success' };
+
+  async function api(path, options = {}) {
+    const response = await fetch(path, {
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.method && options.method !== 'GET' && state.csrfToken ? { 'X-CSRF-Token': state.csrfToken } : {}),
+        ...options.headers,
+      },
+      ...options,
+    });
+    let body;
+    try { body = await response.json(); } catch { body = {}; }
+    if (!response.ok) {
+      const error = new Error(body.error?.message || (response.status === 503 ? 'The CMS database is unavailable. Please try again shortly.' : `Request failed (${response.status}).`));
+      error.status = response.status;
+      throw error;
+    }
+    return body.data ?? body;
+  }
+
+  function notice(message, type = 'success') {
+    state.notice = message;
+    state.noticeType = type;
+    const target = root.querySelector('.admin-feedback');
+    if (target) {
+      target.textContent = message;
+      target.dataset.type = type;
+      target.hidden = !message;
+    }
+  }
+
+  function renderLogin(message = '') {
+    root.innerHTML = `<section class="admin-login-wrap"><div class="admin-login-copy"><span class="admin-kicker">A PRIVATE SPACE FOR THE CASA TEAM</span><h1>Care behind<br><em>the scenes.</em></h1><p>Manage your collection, appointment requests and everyday studio details in one place.</p><div class="admin-login-note"><span aria-hidden="true">✳</span><span>Only authorised Casa Hijama staff can enter this workspace.</span></div></div><form class="admin-login-card" data-admin-form="login"><span class="admin-kicker">WELCOME BACK</span><h2>Sign in.</h2><p>Use your staff account to continue.</p><label>Email address<input name="email" type="email" autocomplete="username" required placeholder="you@casahijema.com"></label><label>Password<span class="admin-password-wrap"><input name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="Your password"><button type="button" data-admin-action="toggle-password" aria-label="Show password">Show</button></span></label><p class="admin-login-error" role="alert">${escapeHtml(message)}</p><button class="admin-primary" type="submit">Open workspace <span aria-hidden="true">↗</span></button>${state.bootstrapAvailable ? '<button type="button" class="admin-setup-link" data-admin-action="show-setup">Set up your first staff account →</button>' : ''}<a href="/" class="admin-back-link">← Return to website</a></form></section>`;
+    root.querySelector('input[name=email]')?.focus({ preventScroll: true });
+  }
+
+  function renderSetup(message = '') {
+    root.innerHTML = `<section class="admin-login-wrap"><div class="admin-login-copy"><span class="admin-kicker">FIRST TIME SETUP</span><h1>A calm place<br><em>to manage care.</em></h1><p>Create the first staff account using the one-time setup code configured in GoDaddy hosting.</p><div class="admin-login-note"><span aria-hidden="true">✳</span><span>After the first account is created, this setup form closes automatically.</span></div></div><form class="admin-login-card" data-admin-form="bootstrap"><span class="admin-kicker">CASA HIJAMA CMS</span><h2>Create admin.</h2><p>Choose the details your team will use to sign in.</p><label>Your name<input name="displayName" autocomplete="name" required maxlength="100" placeholder="Your name"></label><label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@casahijema.com"></label><label>Password<input name="password" type="password" autocomplete="new-password" required minlength="12" placeholder="At least 12 characters"></label><label>One-time setup code<input name="setupToken" type="password" autocomplete="off" required placeholder="From GoDaddy hosting settings"></label><p class="admin-login-error" role="alert">${escapeHtml(message)}</p><button class="admin-primary" type="submit">Create staff account <span aria-hidden="true">↗</span></button><button type="button" class="admin-setup-link" data-admin-action="show-login">I already have an account</button></form></section>`;
+    root.querySelector('input[name=displayName]')?.focus({ preventScroll: true });
+  }
+
+  async function showLogin(message = '') {
+    try { state.bootstrapAvailable = Boolean((await api('/api/admin/bootstrap-status')).available); }
+    catch { state.bootstrapAvailable = false; }
+    renderLogin(message);
+  }
+
+  function shell(content) {
+    const name = state.admin?.displayName || state.admin?.email?.split('@')[0] || 'Casa team';
+    root.innerHTML = `<div class="admin-shell"><aside class="admin-sidebar"><div class="admin-sidebar-heading"><span class="admin-kicker">THE CASA WORKSPACE</span><strong>Studio overview</strong></div><nav aria-label="Admin sections">${sections.map(([id, label, icon]) => `<button type="button" class="admin-nav-item${state.view === id ? ' is-current' : ''}" data-admin-view="${id}" ${state.view === id ? 'aria-current="page"' : ''}><span aria-hidden="true">${icon}</span>${label}</button>`).join('')}</nav><button type="button" class="admin-mobile-signout" data-admin-action="logout">Sign out ↗</button><div class="admin-sidebar-bottom"><span class="admin-avatar" aria-hidden="true">${escapeHtml(name.slice(0, 1).toUpperCase())}</span><span class="admin-person"><strong>${escapeHtml(name)}</strong><small>Casa Hijama team</small></span><button type="button" class="admin-signout" data-admin-action="logout">Sign out</button></div></aside><div class="admin-main"><div class="admin-main-top"><span class="admin-kicker">CASA HIJAMA / ${escapeHtml(sections.find(([id]) => id === state.view)?.[1].toUpperCase() || 'WORKSPACE')}</span><span class="admin-today">${new Date().toLocaleDateString('en-ZA', { timeZone: 'Africa/Johannesburg', weekday: 'long', day: 'numeric', month: 'long' })}</span></div><div class="admin-feedback" role="status" aria-live="polite" data-type="${state.noticeType}" ${state.notice ? '' : 'hidden'}>${escapeHtml(state.notice)}</div>${content}</div></div>`;
+  }
+
+  function empty(title, body) {
+    return `<div class="admin-empty"><span aria-hidden="true">✳</span><h3>${title}</h3><p>${body}</p></div>`;
+  }
+
+  function renderDashboard(data) {
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">GOOD TO SEE YOU</span><h1>Today at Casa.</h1><p>Everything your team needs to keep care moving.</p></div><a class="admin-soft-link" href="/" target="_blank" rel="noopener">View live website ↗</a></section><div class="admin-stat-grid"><button type="button" data-admin-view="orders" class="admin-stat-card"><span>ORDER REQUESTS</span><strong>${Number(data.pendingOrders || 0)}</strong><small>Waiting for your reply <b>↗</b></small></button><button type="button" data-admin-view="bookings" class="admin-stat-card admin-stat-card--sage"><span>APPOINTMENTS</span><strong>${Number(data.pendingBookings || 0)}</strong><small>Awaiting confirmation <b>↗</b></small></button><button type="button" data-admin-view="products" class="admin-stat-card admin-stat-card--warm"><span>LOW STOCK</span><strong>${Number(data.lowStock || 0)}</strong><small>Products to review <b>↗</b></small></button></div><section class="admin-next-card"><div><span class="admin-kicker">YOUR DAILY FLOW</span><h2>A considered rhythm.</h2><p>Review new requests, confirm the details with each client, then keep the collection and calendar current for the next visitor.</p></div><ol><li><span>01</span>Review orders and confirm stock</li><li><span>02</span>Approve appointment requests</li><li><span>03</span>Update products and availability</li></ol></section>`);
+  }
+
+  function productForm(product) {
+    const p = product || {};
+    return `<form class="admin-edit-form" data-admin-form="product" data-id="${p.id ?? ''}"><div class="admin-form-head"><span class="admin-kicker">${p.id ? `PRODUCT ${p.id}` : 'NEW PRODUCT'}</span><h2>${p.id ? 'Edit product' : 'Add product'}</h2></div><label>Product name<input name="name" required maxlength="160" value="${escapeHtml(p.name)}"></label><div class="admin-form-row"><label>Category<select name="cat">${['supplements','oils','skincare','tablets','soaps','zamzam','equipment'].map(cat => `<option value="${cat}" ${p.cat === cat ? 'selected' : ''}>${cat[0].toUpperCase() + cat.slice(1)}</option>`).join('')}</select></label><label>Price (ZAR)<input name="price" type="number" min="0" step="0.01" value="${p.price ?? ''}" placeholder="Leave blank to confirm"></label></div><label>Short description<textarea name="desc" rows="4" maxlength="700">${escapeHtml(p.desc)}</textarea></label><label>Image path or URL<input name="image" value="${escapeHtml(p.image)}" placeholder="/assets/product-1.jpg"></label><div class="admin-form-row"><label>Stock status<select name="stockStatus"><option value="available" ${p.stockStatus === 'available' ? 'selected' : ''}>Available</option><option value="low" ${p.stockStatus === 'low' ? 'selected' : ''}>Low stock</option><option value="unavailable" ${p.stockStatus === 'unavailable' ? 'selected' : ''}>Unavailable</option></select></label><label>Quantity on hand<input name="stockQuantity" type="number" min="0" step="1" value="${p.stockQuantity ?? ''}" placeholder="Not tracked"></label></div><div class="admin-check-row"><label><input name="active" type="checkbox" ${p.active !== false ? 'checked' : ''}> Visible in shop</label><label><input name="featured" type="checkbox" ${p.featured ? 'checked' : ''}> Featured</label></div><button class="admin-primary" type="submit">Save product <span aria-hidden="true">↗</span></button></form>`;
+  }
+
+  function renderProducts(items) {
+    const selected = items.find(item => item.id === state.selectedProductId) || items[0];
+    state.selectedProductId = selected?.id ?? null;
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">THE WELLNESS EDIT</span><h1>Your collection.</h1><p>Keep prices and product details accurate for every visitor.</p></div><button class="admin-outline" type="button" data-admin-action="new-product">+ Add product</button></section><div class="admin-split"><section class="admin-list-panel"><div class="admin-list-head"><strong>${items.length} products</strong><span>Choose an item to edit</span></div><div class="admin-product-list">${items.map(item => `<button type="button" class="admin-product-row${state.selectedProductId === item.id ? ' is-selected' : ''}" data-product-id="${item.id}"><span class="admin-product-thumb">${item.image ? `<img src="${escapeHtml(item.image)}" alt="">` : '✳'}</span><span class="admin-product-meta"><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.cat)} · ${money(item.price)}</small></span><span class="admin-product-state ${item.active === false ? 'is-off' : ''}">${item.active === false ? 'Hidden' : item.stockStatus === 'out' ? 'Sold out' : 'Live'}</span></button>`).join('')}</div></section><section class="admin-detail-panel">${productForm(selected)}</section></div>`);
+  }
+
+  function statusOptions(current, options) {
+    return options.map(([value, label]) => `<option value="${value}" ${current === value ? 'selected' : ''}>${label}</option>`).join('');
+  }
+
+  function renderOrders(items) {
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">PRODUCT ORDERS</span><h1>Every request,<br><em>considered.</em></h1><p>Confirm stock, the final amount and collection or delivery with each client.</p></div><span class="admin-count-chip">${items.length} requests</span></section><div class="admin-record-list">${items.length ? items.map(order => `<article class="admin-record"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(order.reference || `Order #${order.id}`)}</span><h2>${escapeHtml(order.customerName || 'Customer')}</h2><p>${escapeHtml(order.customerPhone || '')} · ${dateTime(order.createdAt)}</p></div><span class="admin-status admin-status--${escapeHtml((order.status || 'requested').toLowerCase())}">${escapeHtml(order.status || 'REQUESTED')}</span></div><div class="admin-record-summary"><span>${(order.items || []).map(item => `${escapeHtml(item.productName)} × ${Number(item.quantity) || 1}`).join(' · ') || 'Items to review'}</span><strong>${money(order.knownSubtotal)}${order.hasUnknownPrices ? ' + quote items' : ''}</strong></div><p class="admin-record-detail">${escapeHtml(order.fulfillmentMethod || 'Collection')}${order.deliveryAddress ? ` · ${escapeHtml(order.deliveryAddress)}` : ''}${order.notes ? ` · ${escapeHtml(order.notes)}` : ''}</p><form data-admin-form="order" data-id="${order.id}" class="admin-record-actions"><label>Status<select name="status">${statusOptions(order.status, [['REQUESTED','Requested'],['CONFIRMED','Confirmed'],['AWAITING_PAYMENT','Awaiting payment'],['PAID','Paid'],['FULFILLED','Fulfilled'],['CANCELLED','Cancelled']])}</select></label><label>Payment link<input name="paymentLink" type="url" value="${escapeHtml(order.paymentLink || '')}" placeholder="Add after confirming total"></label><button class="admin-outline" type="submit">Save</button><a class="admin-soft-link" href="${phoneLink(order.customerPhone, `Assalamu alaikum, this is Casa Hijama about your order ${order.reference || ''}.`)}" target="_blank" rel="noopener">WhatsApp ↗</a></form></article>`).join('') : empty('No order requests yet.', 'New requests from the shop will appear here for your team to review.')}</div>`);
+  }
+
+  function renderBookings(items) {
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">STUDIO CALENDAR</span><h1>Upcoming care.</h1><p>Approve or decline requests after reviewing the client and therapist details.</p></div><button type="button" class="admin-outline" data-admin-view="availability">Manage availability ↗</button></section><div class="admin-record-list">${items.length ? items.map(booking => `<article class="admin-record"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(booking.reference || `Booking #${booking.id}`)}</span><h2>${escapeHtml(booking.name || 'Client')}</h2><p>${escapeHtml(booking.phone || '')} · ${escapeHtml(booking.date || '')} at ${escapeHtml(booking.time || '')}</p></div><span class="admin-status admin-status--${escapeHtml((booking.status || 'requested').toLowerCase())}">${escapeHtml(booking.status || 'REQUESTED')}</span></div><div class="admin-record-summary"><span>${escapeHtml(booking.serviceName || 'Treatment')} · ${escapeHtml(booking.therapistName || 'Therapist to assign')}</span><strong>${booking.people || 1} ${Number(booking.people) === 1 ? 'person' : 'people'}</strong></div>${booking.notes ? `<p class="admin-record-detail">${escapeHtml(booking.notes)}</p>` : ''}<form data-admin-form="booking" data-id="${booking.id}" class="admin-record-actions"><label>Status<select name="status">${statusOptions(booking.status, [['REQUESTED','Requested'],['CONFIRMED','Confirmed'],['REJECTED','Rejected'],['CANCELLED','Cancelled']])}</select></label><button class="admin-outline" type="submit">Save status</button><a class="admin-soft-link" href="${phoneLink(booking.phone, `Assalamu alaikum, this is Casa Hijama about your appointment request ${booking.reference || ''}.`)}" target="_blank" rel="noopener">WhatsApp ↗</a></form></article>`).join('') : empty('The calendar is clear.', 'Appointment requests will appear here when clients choose a slot.')}</div>`);
+  }
+
+  function renderAvailability(services, therapists) {
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">YOUR STUDIO RHYTHM</span><h1>Availability.</h1><p>Keep treatment lengths and therapist availability current before opening the calendar to visitors.</p></div><button type="button" class="admin-outline" data-admin-view="settings">Opening hours ↗</button></section><div class="admin-two-columns"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">TREATMENTS</span><h2>Services</h2></div>${services.map(service => `<form class="admin-compact-form" data-admin-form="service" data-id="${service.id}"><label>Service name<input name="name" value="${escapeHtml(service.name)}" required></label><div class="admin-form-row"><label>Minutes<input name="durationMinutes" type="number" min="15" step="15" value="${service.durationMinutes || 60}" required></label><label>Buffer<input name="bufferMinutes" type="number" min="0" step="15" value="${service.bufferMinutes || 0}" required></label></div><div class="admin-form-tail"><label><input name="active" type="checkbox" ${service.active !== false ? 'checked' : ''}> Offered</label><button class="admin-outline" type="submit">Save</button></div></form>`).join('')}</section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">YOUR TEAM</span><h2>Therapists</h2></div>${therapists.map(therapist => `<form class="admin-compact-form" data-admin-form="therapist" data-id="${therapist.id}"><label>Therapist name<input name="name" value="${escapeHtml(therapist.name)}" required></label><div class="admin-form-tail"><label><input name="active" type="checkbox" ${therapist.active !== false ? 'checked' : ''}> Accepting requests</label><button class="admin-outline" type="submit">Save</button></div></form>`).join('')}</section></div>`);
+  }
+
+  function renderSettings(settings) {
+    const hours = typeof settings.opening_hours === 'string' ? JSON.parse(settings.opening_hours || '{}') : (settings.opening_hours || {});
+    const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">CASA DETAILS</span><h1>Site settings.</h1><p>Choose what visitors see and when they can request a time.</p></div></section><form class="admin-settings-form" data-admin-form="settings"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">CONTACT</span><h2>WhatsApp and content</h2></div><label>WhatsApp number, with country code<input name="whatsapp_phone" inputmode="tel" value="${escapeHtml(settings.whatsapp_phone || '')}" placeholder="27838738292" required></label><label>Home headline<input name="home_hero_title" value="${escapeHtml(settings.home_hero_title || '')}" maxlength="140"></label><label>Home introduction<textarea name="home_hero_body" rows="3" maxlength="400">${escapeHtml(settings.home_hero_body || '')}</textarea></label><label>Shop introduction<textarea name="shop_intro" rows="3" maxlength="400">${escapeHtml(settings.shop_intro || '')}</textarea></label></section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">APPOINTMENT CALENDAR</span><h2>Opening hours</h2><p>Set the hours shown to visitors. The calendar stays closed until you enable it below.</p></div><div class="admin-hours-list">${days.map((day, index) => { const window = hours[index]?.[0] || []; return `<div class="admin-hours-row"><label class="admin-day-switch"><input name="day-${index}" type="checkbox" ${window.length ? 'checked' : ''}><span>${day}</span></label><label>From<input name="open-${index}" type="time" value="${escapeHtml(window[0] || '09:00')}"></label><label>Until<input name="close-${index}" type="time" value="${escapeHtml(window[1] || '17:00')}"></label></div>`; }).join('')}</div><label class="admin-enable-booking"><input name="booking_enabled" type="checkbox" ${settings.booking_enabled ? 'checked' : ''}><span><strong>Open live slot requests</strong><small>Turn on after services, therapists and hours have been checked.</small></span></label></section><div class="admin-settings-submit"><button class="admin-primary" type="submit">Save site settings <span aria-hidden="true">↗</span></button></div></form>`);
+  }
+
+  function renderError(message) {
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">TEMPORARY INTERRUPTION</span><h1>We could not load this view.</h1><p>${escapeHtml(message)}</p></div><button type="button" class="admin-outline" data-admin-action="retry">Try again ↗</button></section>`);
+  }
+
+  async function load(view) {
+    state.view = view;
+    state.notice = '';
+    shell(`<div class="admin-loading" role="status"><span class="admin-loading-mark" aria-hidden="true">CH</span><p>Loading ${escapeHtml(sections.find(([id]) => id === view)?.[1].toLowerCase() || 'workspace')}…</p></div>`);
+    try {
+      if (view === 'dashboard') renderDashboard(await api('/api/admin/dashboard'));
+      else if (view === 'products') {
+        state.payload.products = (await api('/api/admin/products')).products || [];
+        renderProducts(state.payload.products);
+      }
+      else if (view === 'orders') renderOrders((await api('/api/admin/orders')).orders || []);
+      else if (view === 'bookings') renderBookings((await api('/api/admin/bookings')).bookings || []);
+      else if (view === 'availability') {
+        const [services, therapists] = await Promise.all([api('/api/admin/services'), api('/api/admin/therapists')]);
+        renderAvailability(services.services || [], therapists.therapists || []);
+      } else if (view === 'settings') renderSettings((await api('/api/admin/settings')).settings || {});
+    } catch (error) {
+      if (error.status === 401) { state.admin = null; await showLogin('Your session ended. Please sign in again.'); }
+      else renderError(error.message);
+    }
+  }
+
+  root.addEventListener('click', async event => {
+    const view = event.target.closest('[data-admin-view]');
+    if (view) { await load(view.dataset.adminView); return; }
+    const product = event.target.closest('[data-product-id]');
+    if (product) { state.selectedProductId = Number(product.dataset.productId); renderProducts(state.payload.products || []); return; }
+    const action = event.target.closest('[data-admin-action]')?.dataset.adminAction;
+    if (action === 'toggle-password') {
+      const input = root.querySelector('input[name=password]');
+      if (input) { input.type = input.type === 'password' ? 'text' : 'password'; event.target.textContent = input.type === 'password' ? 'Show' : 'Hide'; event.target.setAttribute('aria-label', `${input.type === 'password' ? 'Show' : 'Hide'} password`); }
+    }
+    if (action === 'new-product') { state.selectedProductId = null; root.querySelector('.admin-detail-panel').innerHTML = productForm(null); root.querySelector('input[name=name]')?.focus(); }
+    if (action === 'show-setup') renderSetup();
+    if (action === 'show-login') await showLogin();
+    if (action === 'retry') await load(state.view);
+    if (action === 'logout') {
+      try { await api('/api/admin/logout', { method: 'POST', body: '{}' }); } catch { /* Clear local state even if the server is unavailable. */ }
+      state.admin = null; state.csrfToken = ''; await showLogin();
+    }
+  });
+
+  root.addEventListener('submit', async event => {
+    const form = event.target.closest('[data-admin-form]');
+    if (!form) return;
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    const kind = form.dataset.adminForm;
+    const button = form.querySelector('button[type=submit]');
+    if (button) button.disabled = true;
+    try {
+      if (kind === 'login') {
+        const credentials = new FormData(form);
+        const data = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ email: String(credentials.get('email') || '').trim(), password: String(credentials.get('password') || '') }) });
+        state.admin = data.admin; state.csrfToken = data.csrfToken; await load('dashboard');
+      } else if (kind === 'bootstrap') {
+        const credentials = new FormData(form);
+        const email = String(credentials.get('email') || '').trim();
+        const password = String(credentials.get('password') || '');
+        await api('/api/admin/bootstrap', { method: 'POST', body: JSON.stringify({ setupToken: String(credentials.get('setupToken') || ''), email, password, displayName: String(credentials.get('displayName') || '').trim() }) });
+        const data = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+        state.admin = data.admin; state.csrfToken = data.csrfToken; await load('dashboard');
+      } else if (kind === 'product') {
+        const data = new FormData(form);
+        const payload = { name: String(data.get('name')).trim(), cat: data.get('cat'), desc: String(data.get('desc') || '').trim(), price: data.get('price') === '' ? null : Number(data.get('price')), image: String(data.get('image') || '').trim(), stockStatus: data.get('stockStatus'), stockQuantity: data.get('stockQuantity') === '' ? null : Number(data.get('stockQuantity')), active: data.has('active'), featured: data.has('featured') };
+        const id = form.dataset.id;
+        await api(id ? `/api/admin/products/${id}` : '/api/admin/products', { method: id ? 'PATCH' : 'POST', body: JSON.stringify(payload) });
+        state.selectedProductId = id ? Number(id) : null; await load('products'); notice('Product saved. The public collection will use the updated details.');
+      } else if (kind === 'order') {
+        const data = new FormData(form);
+        await api(`/api/admin/orders/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status: data.get('status'), paymentLink: String(data.get('paymentLink') || '').trim() }) });
+        await load('orders'); notice('Order updated. Remember to tell the customer about the next step.');
+      } else if (kind === 'booking') {
+        await api(`/api/admin/bookings/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status: new FormData(form).get('status') }) });
+        await load('bookings'); notice('Appointment updated. Please confirm the outcome with the client.');
+      } else if (kind === 'service' || kind === 'therapist') {
+        const data = new FormData(form);
+        const payload = kind === 'service' ? { name: String(data.get('name')).trim(), durationMinutes: Number(data.get('durationMinutes')), bufferMinutes: Number(data.get('bufferMinutes')), active: data.has('active') } : { name: String(data.get('name')).trim(), active: data.has('active') };
+        await api(`/api/admin/${kind === 'service' ? 'services' : 'therapists'}/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        await load('availability'); notice(`${kind === 'service' ? 'Service' : 'Therapist'} saved.`);
+      } else if (kind === 'settings') {
+        const data = new FormData(form);
+        const opening_hours = {};
+        for (let day = 0; day < 7; day += 1) opening_hours[day] = data.has(`day-${day}`) ? [[data.get(`open-${day}`), data.get(`close-${day}`)]] : [];
+        await api('/api/admin/settings', { method: 'PATCH', body: JSON.stringify({ whatsapp_phone: String(data.get('whatsapp_phone')).replace(/\D/g, ''), booking_enabled: data.has('booking_enabled'), opening_hours, home_hero_title: data.get('home_hero_title'), home_hero_body: data.get('home_hero_body'), shop_intro: data.get('shop_intro') }) });
+        await load('settings'); notice('Site settings saved.');
+      }
+    } catch (error) {
+      if (kind === 'login' || kind === 'bootstrap') root.querySelector('.admin-login-error').textContent = error.message;
+      else notice(error.message, 'error');
+    } finally {
+      if (button?.isConnected) button.disabled = false;
+    }
+  });
+
+  (async () => {
+    try {
+      const data = await api('/api/admin/me');
+      state.admin = data.admin; state.csrfToken = data.csrfToken;
+      await load('dashboard');
+    } catch (error) {
+      await showLogin(error.status === 401 ? '' : 'The staff workspace is temporarily unavailable. Public booking and WhatsApp remain open.');
+    }
+  })();
+}
