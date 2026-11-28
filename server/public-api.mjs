@@ -1,6 +1,7 @@
 import { bad, email, HttpError, integer, phone, requestId, string, whatsapp } from './api-utils.mjs';
 import { settings } from './db.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
+import { enqueueRequestNotice, notificationReadiness } from './notifications.mjs';
 
 const zone = 'Africa/Johannesburg';
 const displayMoney = cents => `R${(cents / 100).toLocaleString('en-ZA', { maximumFractionDigits: 2 })}`;
@@ -213,11 +214,13 @@ export async function createOrder(db, input) {
 
 export async function bookingOptions(db) {
   const config = await settings(db);
+  const emailState = await notificationReadiness(db);
   const [services] = await db.query('SELECT id, name, duration_minutes, buffer_minutes FROM services WHERE active = 1 ORDER BY sort_order, id');
   const [therapists] = await db.query('SELECT id, name FROM therapists WHERE active = 1 ORDER BY sort_order, id');
   const today = localToday();
   return {
-    enabled: Boolean(config.booking_enabled) && Object.values(config.opening_hours || {}).some(rows => Array.isArray(rows) && rows.length),
+    enabled: Boolean(config.booking_enabled) && emailState.ready && Object.values(config.opening_hours || {}).some(rows => Array.isArray(rows) && rows.length),
+    emailNotificationsReady: emailState.ready,
     timezone: zone,
     closedDates: Array.isArray(config.closed_dates) ? config.closed_dates : [],
     weeklyOffDays: Object.values(config.opening_hours || {}).some(rows => Array.isArray(rows) && rows.length)
@@ -237,7 +240,7 @@ export async function availability(db, query) {
   const config = await settings(db);
   if (isClosedDate(config, date)) return { date, slots: [], closed: true, message: 'Casa Hijama is closed on this date. Choose another day.' };
   if (!windowsFor(config.opening_hours, date).length) return { date, slots: [], closed: true, message: 'Casa Hijama is closed on this weekday. Choose another day.' };
-  if (!config.booking_enabled) return { date, slots: [], message: 'Online times are not available yet. Please request a time on WhatsApp.' };
+  if (!config.booking_enabled || !(await notificationReadiness(db)).ready) return { date, slots: [], message: 'Online times are not available yet. Please request a time on WhatsApp.' };
   const service = await activeService(db, serviceId);
   const therapists = await activeTherapists(db, therapistId);
   const candidates = candidateTimes(config.opening_hours, date, service);
@@ -256,7 +259,7 @@ export async function createBooking(db, input) {
   if (input.consent !== true) throw bad('Please confirm this is an appointment request.');
   const name = string(input.name, 'Name', 160);
   const contact = phone(input.phone);
-  const contactEmail = email(input.email);
+  const contactEmail = email(input.email, true);
   const serviceId = integer(input.serviceId, 'Treatment', 1, 1000000);
   const requestedTherapist = input.therapistId === 'any' || input.therapistId == null ? 'any' : integer(input.therapistId, 'Therapist', 1, 1000000);
   const date = validateDate(input.date);
@@ -288,6 +291,8 @@ export async function createBooking(db, input) {
     }
     const currentConfig = await settings(connection);
     if (!currentConfig.booking_enabled) throw new HttpError(409, 'BOOKING_NOT_CONFIGURED', 'Online times are not available yet. Please contact Casa Hijama on WhatsApp.');
+    const emailState = await notificationReadiness(connection);
+    if (!emailState.ready) throw new HttpError(503, 'EMAIL_NOT_READY', 'Online appointment requests are temporarily unavailable. Please contact Casa Hijama on WhatsApp.');
     if (isClosedDate(currentConfig, date)) throw bad('Casa Hijama is closed on this date. Choose another day.');
     if (!windowsFor(currentConfig.opening_hours, date).length) throw bad('Casa Hijama is closed on this weekday. Choose another day.');
     const service = await activeService(connection, serviceId);
@@ -303,6 +308,8 @@ export async function createBooking(db, input) {
     const reference = `CHB-${String(created.insertId).padStart(6, '0')}`;
     await connection.execute('UPDATE bookings SET reference = ? WHERE id = ?', [reference, created.insertId]);
     for (const slotIndex of indexes) await connection.execute('INSERT INTO booking_slots (therapist_id, booking_date, slot_index, booking_id) VALUES (?, ?, ?, ?)', [therapist.id, date, slotIndex, created.insertId]);
+    await enqueueRequestNotice(connection, { id: created.insertId, reference, customer_name: name, customer_email: contactEmail,
+      service_name: service.name, booking_date: date, start_minute: start, notification_version: 1 });
     await connection.commit();
     inTransaction = false;
     return bookingResponse(db, created.insertId, phoneNumber);

@@ -54,6 +54,7 @@ async function initialize(db) {
     await migrateDefaultBuffer(connection);
     await migrateAdminRoles(connection);
     await migrateForcedPasswordChange(connection);
+    await migrateBookingNotifications(connection);
     await bootstrapAdmin(connection);
   } finally {
     try { await connection.query('SELECT RELEASE_LOCK(?)', ['casa_cms_schema']); } catch { /* Connection may have failed. */ }
@@ -150,6 +151,16 @@ async function migrateForcedPasswordChange(connection) {
   if (applied.length) return;
   const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admin_users' AND COLUMN_NAME = 'must_change_password'`);
   if (!columns.length) await connection.query('ALTER TABLE admin_users ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0');
+  await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
+async function migrateBookingNotifications(connection) {
+  const migration = '005-booking-notifications';
+  const [applied] = await connection.execute('SELECT version FROM schema_migrations WHERE version = ?', [migration]);
+  if (applied.length) return;
+  const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings' AND COLUMN_NAME = 'notification_version'`);
+  if (!columns.length) await connection.query('ALTER TABLE bookings ADD COLUMN notification_version INT NOT NULL DEFAULT 1');
   await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
 }
 

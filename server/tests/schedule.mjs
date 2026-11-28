@@ -21,7 +21,7 @@ const child = spawn(process.execPath, ['server.mjs'], {
   env: {
     ...process.env, PORT: String(appPort), DB_HOST: host, DB_PORT: String(port), DB_NAME: dbName,
     DB_USER: 'root', DB_PASSWORD: rootPassword, CMS_BOOTSTRAP_EMAIL: 'schedule@casahijama.local',
-    CMS_BOOTSTRAP_PASSWORD_HASH: passwordHash('TestSchedule123!'),
+    CMS_BOOTSTRAP_PASSWORD_HASH: passwordHash('TestSchedule123!'), CASA_EMAIL_ENABLED: 'true', CASA_EMAIL_POLL_MS: '3600000',
   },
   stdio: 'ignore',
 });
@@ -60,6 +60,10 @@ try {
   const login = await call('/api/admin/login', 'POST', { email: 'schedule@casahijama.local', password: 'TestSchedule123!' });
   cookie = login.response.headers.get('set-cookie').split(';')[0];
   csrf = login.result.csrfToken;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    if ((await call('/api/admin/notifications', 'GET', undefined, 200, true)).result.lastRunAt) break;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
   const services = (await call('/api/admin/services', 'GET', undefined, 200, true)).result.services;
   assert(services.every(item => item.bufferMinutes === 60), 'Fresh service default must be 60 minutes');
   const unsetOptions = (await call('/api/booking/options')).result;
@@ -100,7 +104,7 @@ try {
   assert.deepEqual(afterContentSave.opening_hours[splitDay], splitHours[splitDay]);
   assert.deepEqual(afterContentSave.closed_dates, []);
   await call('/api/admin/settings', 'PATCH', { opening_hours: hours }, 200, true);
-  const request = time => ({ requestId: randomUUID(), name: 'Schedule Test', phone: '0712345678',
+  const request = time => ({ requestId: randomUUID(), name: 'Schedule Test', phone: '0712345678', email: 'schedule@example.test',
     serviceId: 1, therapistId: 1, date, time, people: 1, consent: true });
   const first = (await call('/api/booking/request', 'POST', request('09:00'), 201)).result;
   const beforeAvailability = (await call(`/api/booking/availability?date=${date}&serviceId=2&therapistId=1`)).result;
@@ -149,7 +153,7 @@ try {
     // A 45-minute session with a 30-minute gap holds 09:00–10:15, so the
     // first available 30-minute-grid start is 10:30 for this therapist.
     await call('/api/admin/services/3', 'PATCH', { durationMinutes: 45, bufferMinutes: 30 }, 200, true);
-    const request45 = time => ({ requestId: randomUUID(), name: 'Forty-five Minute Guest', phone: '0712345678',
+    const request45 = time => ({ requestId: randomUUID(), name: 'Forty-five Minute Guest', phone: '0712345678', email: 'schedule45@example.test',
       serviceId: 3, therapistId: 2, date, time, people: 1, consent: true });
     const saved45 = (await call('/api/booking/request', 'POST', request45('09:00'), 201)).result;
     const booking45 = (await call('/api/admin/bookings', 'GET', undefined, 200, true)).result.bookings.find(row => row.reference === saved45.reference);

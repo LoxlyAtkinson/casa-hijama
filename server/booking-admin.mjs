@@ -2,6 +2,7 @@ import { bad, HttpError, integer, string } from './api-utils.mjs';
 import { settings } from './db.mjs';
 import { candidateTimes, clock, isClosedDate, localToday, minutes, serviceLength, slotIndexes, validateDate, windowsFor } from './public-api.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
+import { enqueueConfirmationNotices, invalidateStateBoundNotices } from './notifications.mjs';
 
 const activeStatuses = ['REQUESTED', 'CONFIRMED'];
 
@@ -66,7 +67,8 @@ export async function updateServiceSchedule(db, id, input) {
     const lengthChanged = duration !== previous.duration_minutes || buffer !== previous.buffer_minutes;
     let affected = [];
     if (lengthChanged) {
-      const [bookings] = await connection.execute(`SELECT id, reference, therapist_id, booking_date, start_minute
+      const [bookings] = await connection.execute(`SELECT id, reference, status, customer_name, customer_email, service_name,
+        therapist_id, booking_date, start_minute, notification_version
         FROM bookings WHERE service_id = ? AND status IN ('REQUESTED','CONFIRMED') AND booking_date >= ?
         ORDER BY booking_date, start_minute, id FOR UPDATE`, [id, localToday()]);
       const now = Date.now();
@@ -105,8 +107,11 @@ export async function updateServiceSchedule(db, id, input) {
     await connection.execute('UPDATE services SET name=?, duration_minutes=?, buffer_minutes=?, active=? WHERE id=?', [name, duration, buffer, active ? 1 : 0, id]);
     for (const booking of affected) {
       await connection.execute('DELETE FROM booking_slots WHERE booking_id = ?', [booking.id]);
-      await connection.execute('UPDATE bookings SET end_minute = ? WHERE id = ?', [booking.start_minute + serviceLength(next), booking.id]);
+      const notificationVersion = Number(booking.notification_version) + 1;
+      await connection.execute('UPDATE bookings SET end_minute = ?, notification_version = ? WHERE id = ?', [booking.start_minute + serviceLength(next), notificationVersion, booking.id]);
+      await invalidateStateBoundNotices(connection, booking.id);
       for (const index of booking.indexes) await connection.execute('INSERT INTO booking_slots (therapist_id, booking_date, slot_index, booking_id) VALUES (?, ?, ?, ?)', [booking.therapist_id, booking.booking_date, index, booking.id]);
+      if (booking.status === 'CONFIRMED') await enqueueConfirmationNotices(connection, { ...booking, notification_version: notificationVersion });
     }
     return { id, saved: true, durationMinutes: duration, bufferMinutes: buffer, adjustedFutureBookings: affected.length,
       affectedBookings: affected.map(row => ({ id: row.id, reference: row.reference, date: row.booking_date, time: clock(row.start_minute) })),
@@ -137,8 +142,9 @@ export async function rescheduleBooking(db, id, input) {
       AND slot_index IN (${indexes.map(() => '?').join(',')}) AND booking_id <> ? LIMIT 1 FOR UPDATE`, [therapistId, date, ...indexes, id]);
     if (conflicts.length) throw new HttpError(409, 'SLOT_TAKEN', 'This time overlaps another appointment. Choose another time.');
     await connection.execute('DELETE FROM booking_slots WHERE booking_id = ?', [id]);
-    await connection.execute(`UPDATE bookings SET service_id=?, service_name=?, therapist_id=?, therapist_name=?, booking_date=?, start_minute=?, end_minute=?, status='REQUESTED' WHERE id=?`,
+    await connection.execute(`UPDATE bookings SET service_id=?, service_name=?, therapist_id=?, therapist_name=?, booking_date=?, start_minute=?, end_minute=?, status='REQUESTED', notification_version=notification_version+1 WHERE id=?`,
       [service.id, service.name, therapist.id, therapist.name, date, start, start + serviceLength(service), id]);
+    await invalidateStateBoundNotices(connection, id);
     for (const index of indexes) await connection.execute('INSERT INTO booking_slots (therapist_id, booking_date, slot_index, booking_id) VALUES (?, ?, ?, ?)', [therapistId, date, index, id]);
     return { id, changed: true, reference: previous.reference, status: 'REQUESTED', serviceId, serviceName: service.name, therapistId, therapistName: therapist.name, date, time: clock(start), needsClientConfirmation: true };
   });

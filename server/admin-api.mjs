@@ -4,6 +4,7 @@ import { settings } from './db.mjs';
 import { rescheduleBooking, updateServiceSchedule } from './booking-admin.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
 import { clock, isClosedDate, localToday, validateDate, windowsFor } from './public-api.mjs';
+import { enqueueConfirmationNotices, invalidateStateBoundNotices, notificationReadiness, notificationStatus, reissueNotification, sendControlledTestEmail } from './notifications.mjs';
 
 const cookieName = 'casa_admin_session';
 const oneDay = 24 * 60 * 60;
@@ -341,6 +342,16 @@ export async function handleAdmin(db, request, response, path, input) {
     return json(response, 200, { data: { id, status, paymentLink } });
   }
   if (path === '/api/admin/bookings' && method === 'GET') return json(response, 200, { data: { bookings: await bookings(db) } });
+  if (path === '/api/admin/notifications' && method === 'GET') return json(response, 200, { data: await notificationStatus(db) });
+  if (path === '/api/admin/notifications/test-send' && method === 'POST') {
+    if (auth.role !== 'SUPER_ADMIN') throw denied();
+    return json(response, 201, { data: await sendControlledTestEmail(db, input, auth.id) });
+  }
+  const reissueMatch = /^\/api\/admin\/notifications\/(\d+)\/reissue$/.exec(path);
+  if (reissueMatch && method === 'POST') {
+    const id = integer(reissueMatch[1], 'Email job', 1, Number.MAX_SAFE_INTEGER);
+    return json(response, 201, { data: await reissueNotification(db, id, input, auth.id) });
+  }
   const bookingDetailMatch = /^\/api\/admin\/bookings\/(\d+)$/.exec(path);
   if (bookingDetailMatch && method === 'GET') {
     const id = integer(bookingDetailMatch[1], 'Booking', 1, Number.MAX_SAFE_INTEGER);
@@ -364,12 +375,17 @@ export async function handleAdmin(db, request, response, path, input) {
       await acquireScheduleLock(connection);
       locked = true;
       await connection.beginTransaction();
-      const [rows] = await connection.execute('SELECT status FROM bookings WHERE id = ? FOR UPDATE', [id]);
+      const [rows] = await connection.execute('SELECT * FROM bookings WHERE id = ? FOR UPDATE', [id]);
       if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Appointment not found.');
       const previous = rows[0].status;
       if (!['REQUESTED', 'CONFIRMED'].includes(previous) || (previous === 'CONFIRMED' && status === 'REJECTED')) throw new HttpError(409, 'INVALID_STATE', 'This appointment can no longer be changed to that status.');
-      await connection.execute('UPDATE bookings SET status = ? WHERE id = ?', [status, id]);
-      if (status === 'REJECTED' || status === 'CANCELLED') await connection.execute('DELETE FROM booking_slots WHERE booking_id = ?', [id]);
+      if (status !== previous) {
+        const notificationVersion = Number(rows[0].notification_version) + 1;
+        await connection.execute('UPDATE bookings SET status = ?, notification_version = ? WHERE id = ?', [status, notificationVersion, id]);
+        await invalidateStateBoundNotices(connection, id);
+        if (status === 'REJECTED' || status === 'CANCELLED') await connection.execute('DELETE FROM booking_slots WHERE booking_id = ?', [id]);
+        if (status === 'CONFIRMED') await enqueueConfirmationNotices(connection, { ...rows[0], status, notification_version: notificationVersion });
+      }
       await connection.commit();
     } catch (error) { await connection.rollback(); throw error; }
     finally {
@@ -434,7 +450,8 @@ export async function handleAdmin(db, request, response, path, input) {
       locked = true;
       await connection.beginTransaction();
       inTransaction = true;
-      const next = { ...await settings(connection) };
+      const current = await settings(connection);
+      const next = { ...current };
       for (const [key, value] of entries) {
         if (key === 'whatsapp_phone') next[key] = phone(value).replace(/\D/g, '');
         else if (key === 'booking_enabled') { if (typeof value !== 'boolean') throw bad('Booking enabled must be true or false.'); next[key] = value; }
@@ -448,6 +465,10 @@ export async function handleAdmin(db, request, response, path, input) {
         const [[therapists]] = await connection.query('SELECT COUNT(*) AS n FROM therapists WHERE active = 1');
         if (!Number(services.n)) throw bad('Activate at least one treatment before enabling online booking.');
         if (!Number(therapists.n)) throw bad('Activate at least one therapist before enabling online booking.');
+        if (!current.booking_enabled) {
+          const emailState = await notificationReadiness(connection);
+          if (!emailState.ready) throw new HttpError(409, 'EMAIL_NOT_READY', `${emailState.reason} Live requests remain off.`);
+        }
       }
       if (entries.some(([key]) => key === 'opening_hours' || key === 'closed_dates')) await protectFutureBookings(connection, next);
       for (const [key] of entries) await connection.execute(`INSERT INTO site_settings (setting_key, setting_value)

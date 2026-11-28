@@ -79,6 +79,7 @@ export const statements = [
     booking_date DATE NOT NULL,
     start_minute SMALLINT NOT NULL,
     end_minute SMALLINT NOT NULL,
+    notification_version INT NOT NULL DEFAULT 1,
     people INT NOT NULL DEFAULT 1,
     notes VARCHAR(500) NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -95,6 +96,35 @@ export const statements = [
     PRIMARY KEY (therapist_id, booking_date, slot_index),
     FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
     INDEX idx_booking_slots_booking (booking_id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS notification_outbox (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    booking_id BIGINT NOT NULL,
+    logical_key VARCHAR(180) NOT NULL UNIQUE,
+    event_type ENUM('REQUEST','CONFIRM','REMINDER') NOT NULL,
+    recipient_role ENUM('STAFF','CUSTOMER') NOT NULL,
+    recipient_email VARCHAR(180) NOT NULL,
+    schedule_version INT NOT NULL,
+    snapshot_json TEXT NOT NULL,
+    status ENUM('PENDING','CLAIMED','ACCEPTED','FAILED','UNKNOWN','SKIPPED') NOT NULL DEFAULT 'PENDING',
+    due_at DATETIME NOT NULL,
+    next_attempt_at DATETIME NOT NULL,
+    claim_token CHAR(36) NULL,
+    claim_expires_at DATETIME NULL,
+    attempts INT NOT NULL DEFAULT 0,
+    gateway_message_id VARCHAR(180) NULL,
+    last_error_code VARCHAR(80) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+    INDEX idx_notification_due (status, next_attempt_at, due_at),
+    INDEX idx_notification_booking (booking_id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS notification_worker_state (
+    id TINYINT PRIMARY KEY,
+    last_run_at DATETIME NULL,
+    last_error_code VARCHAR(80) NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS enquiries (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -152,5 +182,29 @@ export const statements = [
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (admin_id) REFERENCES admin_users(id) ON DELETE CASCADE,
     INDEX idx_admin_sessions_expires (expires_at)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS notification_reissues (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    request_id CHAR(36) NOT NULL UNIQUE,
+    original_job_id BIGINT NOT NULL,
+    new_job_id BIGINT NOT NULL,
+    admin_id INT NOT NULL,
+    acknowledged_duplicate_risk TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (original_job_id) REFERENCES notification_outbox(id),
+    FOREIGN KEY (new_job_id) REFERENCES notification_outbox(id),
+    FOREIGN KEY (admin_id) REFERENCES admin_users(id)
+  ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS notification_test_sends (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    request_id CHAR(36) NOT NULL UNIQUE,
+    admin_id INT NOT NULL,
+    recipient_email VARCHAR(180) NOT NULL,
+    status ENUM('CLAIMED','ACCEPTED','FAILED','UNKNOWN') NOT NULL DEFAULT 'CLAIMED',
+    gateway_message_id VARCHAR(180) NULL,
+    last_error_code VARCHAR(80) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (admin_id) REFERENCES admin_users(id)
   ) ENGINE=InnoDB`,
 ];

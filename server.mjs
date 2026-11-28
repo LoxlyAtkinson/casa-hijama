@@ -4,6 +4,8 @@ import { createServer } from 'node:http';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleApi } from './server/api.mjs';
+import { readyDb } from './server/db.mjs';
+import { startOutboxWorker } from './server/notifications.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), 'dist');
 const pageRoutes = new Set(['/', '/products', '/cupping-therapy', '/more-information', '/admin', '/super-admin']);
@@ -108,4 +110,7 @@ const server = createServer(async (request, response) => {
 });
 
 const port = Number(process.env.PORT ?? 3000);
-server.listen(port, '0.0.0.0', () => console.log(`Casa Hijama listening on ${port}`));
+server.listen(port, '0.0.0.0', () => {
+  console.log(`Casa Hijama listening on ${port}`);
+  startOutboxWorker(readyDb);
+});
