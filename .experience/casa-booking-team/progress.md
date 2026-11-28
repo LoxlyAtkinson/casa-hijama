@@ -12,6 +12,6 @@ R3 fresh reviews: `reviews/system-r3.md` PASS and `reviews/craft-r3.md` PASS. `r
 
 Final local review: `reviews/brief-r4.md`, `reviews/system-r3.md` and `reviews/craft-r3.md` all PASS. Fresh independent judge authored `reviews/acceptance-final.json` with 36 source-bound browser observations and C1–C5 PASS. `python scripts/check-experience-acceptance.py .experience/casa-booking-team/reviews/acceptance-final.json` returned exit 0. This is scoped to local Home booking/People; shared workspace and browser runtime limit blinding.
 
-Open work: update the public GitHub branch. GoDaddy preview/production remains pending the commerce contract C8 gate.
+The reviewed branch was pushed to `origin/codex/commerce-cms` at `1c4e9fc`; remote `main` remains `bb5f007`. GoDaddy preview/production remains pending the commerce contract C8 gate.
 
-Exact resume step: push branch and request a read-only GoDaddy preview check of this new ZIP before production cutover. Do not mark production complete while C8 is unverified.
+Exact resume step: upload `release/casa-hijama-godaddy-cms-317518e.zip` as a GoDaddy preview, inspect the public routes and CMS load read-only, and record C8 verdict before production cutover. Do not mark production complete while C8 is unverified.
