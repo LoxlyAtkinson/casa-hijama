@@ -28,3 +28,18 @@
 .admin-schedule-form .admin-outline{justify-self:start}
 .admin-schedule-saved{margin:16px 0 0;padding:13px 15px;border-left:3px solid var(--teal-dark);background:var(--surface-alt);color:var(--ink);font-size:.78rem;line-height:1.55}
 @media(max-width:560px){.admin-schedule-form .admin-outline{width:100%;white-space:normal}.admin-reschedule summary{min-height:44px}}
+.admin-login-error.admin-login-success{color:var(--teal-dark)}
+.admin-accounts-layout{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(300px,1.2fr);gap:20px;align-items:start}
+.admin-account-form,.admin-account-card{display:grid;gap:17px}
+.admin-account-list{display:grid;gap:14px}
+.admin-account-card{padding:20px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.admin-account-card-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.admin-account-card-head strong{font-size:.86rem;overflow-wrap:anywhere}
+.admin-account-card .admin-outline{justify-self:start}
+.admin-account-active{display:flex!important;align-items:center;gap:9px}
+.admin-form-guidance{margin:0;color:var(--muted);font-size:.76rem;line-height:1.55}
+.admin-security-panel{max-width:560px}
+.admin-security-panel .admin-panel-heading{margin-bottom:20px}
+.admin-account-form .admin-primary{margin-top:2px}
+@media(max-width:900px){.admin-accounts-layout{grid-template-columns:1fr}}
+@media(max-width:560px){.admin-account-card{padding:16px}.admin-account-card .admin-outline{width:100%}}
