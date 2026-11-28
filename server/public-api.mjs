@@ -306,3 +306,46 @@ export async function createBooking(db, input) {
     connection.release();
   }
 }
+
+const enquiryCategories = new Set(['consultation', 'availability', 'products', 'bookings', 'other']);
+const enquiryLabels = {
+  consultation: 'Treatment consultation', availability: 'Availability', products: 'Products',
+  bookings: 'Existing booking', other: 'Other question',
+};
+
+async function enquiryResponse(db, id, phoneNumber) {
+  const [[row]] = await db.execute('SELECT * FROM enquiries WHERE id = ?', [id]);
+  const message = `Assalamu alaikum Casa Hijama, I have sent an enquiry (${row.reference}).\n\nName: ${row.customer_name}\nEmail: ${row.customer_email}${row.customer_phone ? `\nPhone: ${row.customer_phone}` : ''}\nAbout: ${enquiryLabels[row.category]}${row.message ? `\nMessage: ${row.message}` : ''}\n\nPlease get back to me when you can.`;
+  return { id: row.id, reference: row.reference, status: row.status, whatsappUrl: whatsapp(phoneNumber, message) };
+}
+
+export async function createEnquiry(db, input) {
+  if (input.consent !== true) throw bad('Please agree to share your contact details with Casa Hijama.');
+  const name = string(input.name, 'Name', 160);
+  const contactEmail = email(input.email, true);
+  const contactPhone = input.phone ? phone(input.phone) : null;
+  const category = string(input.category, 'Enquiry type', 32);
+  if (!enquiryCategories.has(category)) throw bad('Choose a valid enquiry type.');
+  const message = string(input.message, 'Message', 500, false) || null;
+  const uniqueRequest = requestId(input.requestId);
+  const config = await settings(db);
+  const phoneNumber = config.whatsapp_phone || '27838738292';
+  if (uniqueRequest) {
+    const [existing] = await db.execute('SELECT id FROM enquiries WHERE request_id = ?', [uniqueRequest]);
+    if (existing.length) return enquiryResponse(db, existing[0].id, phoneNumber);
+  }
+  try {
+    const [created] = await db.execute(`INSERT INTO enquiries
+      (request_id, customer_name, customer_email, customer_phone, category, message)
+      VALUES (?, ?, ?, ?, ?, ?)`, [uniqueRequest, name, contactEmail, contactPhone, category, message]);
+    const reference = `CHE-${String(created.insertId).padStart(6, '0')}`;
+    await db.execute('UPDATE enquiries SET reference = ? WHERE id = ?', [reference, created.insertId]);
+    return enquiryResponse(db, created.insertId, phoneNumber);
+  } catch (error) {
+    if (uniqueRequest && error.code === 'ER_DUP_ENTRY') {
+      const [existing] = await db.execute('SELECT id FROM enquiries WHERE request_id = ?', [uniqueRequest]);
+      if (existing.length) return enquiryResponse(db, existing[0].id, phoneNumber);
+    }
+    throw error;
+  }
+}

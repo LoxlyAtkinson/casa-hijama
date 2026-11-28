@@ -96,6 +96,20 @@ export const statements = [
     FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
     INDEX idx_booking_slots_booking (booking_id)
   ) ENGINE=InnoDB`,
+  `CREATE TABLE IF NOT EXISTS enquiries (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    request_id CHAR(36) NULL UNIQUE,
+    reference VARCHAR(32) NULL UNIQUE,
+    status ENUM('NEW','CONTACTED','RESOLVED') NOT NULL DEFAULT 'NEW',
+    customer_name VARCHAR(160) NOT NULL,
+    customer_email VARCHAR(180) NOT NULL,
+    customer_phone VARCHAR(40) NULL,
+    category ENUM('consultation','availability','products','bookings','other') NOT NULL,
+    message VARCHAR(500) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_enquiries_status_created (status, created_at)
+  ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS site_settings (
     setting_key VARCHAR(100) PRIMARY KEY,
     setting_value TEXT NOT NULL,
