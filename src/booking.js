@@ -74,6 +74,7 @@ export function initBooking({ whatsapp }) {
   const date = form.elements.date;
   const time = form.elements.time;
   const people = form.elements.people;
+  treatment.querySelectorAll('option').forEach(option => { if (/not sure/i.test(option.textContent || '')) option.remove(); });
   const status = form.querySelector('.form-status');
   const submit = form.querySelector('.form-submit');
   const heading = form.querySelector('.form-heading');
@@ -137,6 +138,11 @@ export function initBooking({ whatsapp }) {
   };
   const longDate = value => new Intl.DateTimeFormat('en-ZA', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${value}T00:00:00Z`));
   const chosenService = () => services.find(service => String(service.id) === String(treatment.value));
+  const hasTreatment = () => Boolean(treatment.value) && !/not sure/i.test(treatment.selectedOptions[0]?.textContent || '');
+  const updateDayGate = () => {
+    date.disabled = !hasTreatment();
+    dayGrid.setAttribute('aria-label', hasTreatment() ? 'Choose a date' : 'Choose a treatment before choosing a date');
+  };
   const liveSpan = start => { const end = sessionEnd(start, chosenService()?.durationMinutes); return end ? `${start}–${end}` : start; };
   const setTimeMode = live => {
     timeHeading.textContent = live ? 'EXACT SESSION TIMES' : 'PREFERRED ARRIVAL WINDOW';
@@ -177,8 +183,8 @@ export function initBooking({ whatsapp }) {
       if (number < 1 || number > daysInMonth) return '<span class="booking-day-spacer" aria-hidden="true"></span>';
       const day = `${visibleMonth}-${String(number).padStart(2, '0')}`;
       const reason = closedReason(day);
-      const unavailable = day < minDate || day > maxDate || Boolean(reason);
-      return `<button type="button" class="booking-day-choice${day === minDate ? ' is-today' : ''}${reason ? ' is-studio-closed' : ''}" data-booking-day="${day}" aria-label="${escapeHtml(longDate(day))}${reason ? `, ${escapeHtml(reason)}` : unavailable ? ', unavailable' : ''}" title="${escapeHtml(reason || '')}" aria-pressed="${String(date.value === day)}" ${unavailable ? 'disabled' : ''}><strong>${number}</strong></button>`;
+      const unavailable = day < minDate || day > maxDate || Boolean(reason) || !hasTreatment();
+      return `<button type="button" class="booking-day-choice${day === minDate ? ' is-today' : ''}${reason ? ' is-studio-closed' : ''}" data-booking-day="${day}" aria-label="${escapeHtml(longDate(day))}${!hasTreatment() ? ', choose a treatment first' : reason ? `, ${escapeHtml(reason)}` : unavailable ? ', unavailable' : ''}" title="${escapeHtml(reason || '')}" aria-pressed="${String(date.value === day)}" ${unavailable ? 'disabled' : ''}><strong>${number}</strong></button>`;
     }).join('');
     dayGrid.innerHTML = headers + cells;
     form.querySelector('.booking-date-prev').disabled = visibleMonth <= minDate.slice(0, 7);
@@ -226,6 +232,12 @@ export function initBooking({ whatsapp }) {
   const manualTimeOptions = () => {
     setTimeMode(false);
     unavailableGrid.hidden = true;
+    if (!hasTreatment() || !date.value) {
+      time.innerHTML = '<option value="">Choose a treatment and day first</option>';
+      time.disabled = true;
+      renderTimeButtons([]);
+      return;
+    }
     time.innerHTML = '<option value="">Select a preferred arrival window</option>' + manualWindows.map(window => `<option>${escapeHtml(window)}</option>`).join('');
     time.disabled = false;
     renderTimeButtons(manualWindows);
@@ -237,21 +249,23 @@ export function initBooking({ whatsapp }) {
     time.value = '';
     unavailableGrid.hidden = true;
     renderServiceNote();
+    updateDayGate();
+    renderDays();
     renderSelection();
     if (!enabled) {
       manualTimeOptions();
-      slotStatus.textContent = 'Choose a preferred arrival window. The range is not treatment duration and no slot is held.';
+      slotStatus.textContent = !hasTreatment() ? 'Choose a treatment first, then a day to see preferred arrival windows.' : !date.value ? 'Choose a day to see preferred arrival windows. Live slots are not open yet.' : 'Choose a preferred arrival window. This is an enquiry and no slot is held.';
       return;
     }
     if (people.value !== '1') {
       manualTimeOptions();
-      slotStatus.textContent = 'For groups, choose a preferred arrival window. The range is not treatment duration and no slot is held.';
+      slotStatus.textContent = !hasTreatment() || !date.value ? 'Choose a treatment and day first, then a preferred arrival window for your group.' : 'For groups, choose a preferred arrival window. No slot is held.';
       flowNote.textContent = 'For two or more people, the team will arrange times directly. No slot is held by this form.';
       return;
     }
     setTimeMode(true);
     flowNote.textContent = 'Times below come from the Casa Hijama calendar. Your selection becomes a pending request until the team confirms it.';
-    if (!treatment.value || !date.value) {
+    if (!hasTreatment() || !date.value) {
       time.innerHTML = '<option value="">Choose treatment and date first</option>';
       time.disabled = true;
       slotStatus.textContent = 'Choose a treatment and date to see available times.';
@@ -293,9 +307,10 @@ export function initBooking({ whatsapp }) {
   date.min = minDate;
   date.max = maxDate;
   livePanel.hidden = false;
+  updateDayGate();
   renderDays();
   manualTimeOptions();
-  slotStatus.textContent = 'Choose a preferred arrival window. The range is not treatment duration and no slot is held.';
+  slotStatus.textContent = 'Choose a treatment first, then a day to see times.';
   fetch('/api/booking/options', { headers: { Accept: 'application/json' } }).then(async response => {
     if (!response.ok) throw new Error('Booking options unavailable');
     const result = await response.json();
@@ -306,13 +321,16 @@ export function initBooking({ whatsapp }) {
     weeklyOffDays = new Set(Array.isArray(options?.weeklyOffDays) ? options.weeklyOffDays.map(Number) : []);
     if (date.value && closedReason(date.value)) date.value = '';
     visibleMonth = minDate.slice(0, 7);
+    updateDayGate();
     renderDays();
     services = Array.isArray(options?.services) ? options.services : [];
-    if (services.length) {
-      treatment.innerHTML = '<option value="">Select a treatment</option>' + services.map(service => `<option value="${escapeHtml(service.id)}">${escapeHtml(service.name)}${Number(service.durationMinutes) > 0 ? ` · ${Number(service.durationMinutes)} min` : ''}</option>`).join('') + (options?.enabled ? '' : '<option>Not sure — please advise</option>');
-    }
+    treatment.innerHTML = '<option value="">Select a treatment</option>' + services.map(service => `<option value="${escapeHtml(service.id)}">${escapeHtml(service.name)}${Number(service.durationMinutes) > 0 ? ` · ${Number(service.durationMinutes)} min` : ''}</option>`).join('');
+    if (!services.length) flowNote.textContent = 'Treatment booking is currently unavailable. Please contact Casa Hijama directly on WhatsApp.';
+    updateDayGate();
+    renderDays();
+    loadSlots();
     if (!options?.enabled || !services.length) {
-      flowNote.textContent = 'Live booking is currently closed. Choose a preferred arrival window; it is not treatment duration and holds no slot.';
+      if (services.length) flowNote.textContent = 'Live booking is currently closed. Choose a treatment and day, then a preferred arrival window. No slot is held.';
       return;
     }
     enabled = true;
@@ -325,7 +343,7 @@ export function initBooking({ whatsapp }) {
 
   form.addEventListener('click', event => {
     const dayButton = event.target.closest('[data-booking-day]');
-    if (dayButton) { date.value = dayButton.dataset.bookingDay; date.dispatchEvent(new Event('change', { bubbles: true })); return; }
+    if (dayButton) { if (!hasTreatment()) { treatment.focus(); return; } date.value = dayButton.dataset.bookingDay; date.dispatchEvent(new Event('change', { bubbles: true })); return; }
     const timeButton = event.target.closest('[data-booking-time]');
     if (timeButton) { time.value = timeButton.dataset.bookingTime; time.dispatchEvent(new Event('change', { bubbles: true })); return; }
     if (event.target.closest('.booking-date-prev')) { visibleMonth = changeMonth(visibleMonth, -1); renderDays(); }
@@ -333,6 +351,7 @@ export function initBooking({ whatsapp }) {
   });
   [treatment, therapist, date, people].forEach(field => field.addEventListener('change', () => {
     requestId = null;
+    if (field === treatment) { date.value = ''; time.value = ''; updateDayGate(); renderDays(); }
     if (field === date && date.value && closedReason(date.value)) {
       date.value = '';
       renderDays();
@@ -348,6 +367,7 @@ export function initBooking({ whatsapp }) {
   form.addEventListener('input', () => { if (!submit.disabled && status.textContent) status.textContent = ''; });
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (!hasTreatment()) { status.textContent = 'Choose a treatment before selecting a day and time.'; treatment.focus(); return; }
     if (!form.reportValidity()) return;
     if (closedReason(date.value)) { status.textContent = 'The studio is closed on that day. Please choose another date.'; date.focus(); return; }
     const fields = new FormData(form);

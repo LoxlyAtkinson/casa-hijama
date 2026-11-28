@@ -13,6 +13,7 @@ C2 Staff can mark a recurring off day such as Sunday and add a specific future c
 C3 Adding a closure or disabling a weekday with existing future REQUESTED/CONFIRMED appointments cannot silently discard them. The CMS shows the affected bookings or blocks the change with an actionable conflict response; staff must confirm/reschedule affected clients. Existing booked start times never move automatically.
 C4 Initial live booking setup is guided by the CMS, but real hours are not silently assumed from a possibly stale third-party listing. The user can save off days and hours and then explicitly enable live slot requests. Calendar fallback remains truthful while closed.
 C5 Browser evidence covers 1440px/390px dashboard/setup, weekly off/day-specific closure add/remove, disabled public day, attempted direct API booking on closed date, and reopened date. Keyboard, light/dark, error recovery and reduced motion are covered. Isolated local MySQL tests and fresh independent review/checker pass before completion; production smoke is read-only.
+C6 In the public booking dialog, a visitor must choose a treatment before choosing a day or slot. Selecting an eligible day then displays the open session start and end times for that treatment on that date, with a clear selected slot. Changing treatment or day clears any stale slot and fetches the new availability. Closed days explain why no slots appear.
 
 ## Section and control map
 
@@ -24,6 +25,7 @@ C5 Browser evidence covers 1440px/390px dashboard/setup, weekly off/day-specific
 | One-off closures | Prevent slots on exceptional dates | Date picker and removable list adjacent to weekly schedule |
 | Open live requests | Deliberate activation | Last step after schedule review, clear pending-confirmation model |
 | Public calendar | Reflect closed dates | Disabled days with accessible reason; no false live slots |
+| Selected-day times | Let visitors choose one exact treatment slot | Follows mandatory treatment and day selection; no decorative motion |
 | Conflict notice | Protect existing appointments | Inline actionable feedback with record references or counts |
 
 ## Boundaries
