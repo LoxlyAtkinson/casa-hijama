@@ -29,7 +29,7 @@ export async function handleApi(request, response, url) {
     if (request.method === 'GET' && path === '/api/catalog') return json(response, 200, { data: await catalog(db) });
     if (request.method === 'GET' && path === '/api/site-content') {
       const values = await settings(db);
-      return json(response, 200, { data: { home_hero_title: values.home_hero_title, home_hero_body: values.home_hero_body, shop_intro: values.shop_intro, whatsapp_phone: values.whatsapp_phone, team_title: values.team_title, team_body: values.team_body, team_caption_1: values.team_caption_1, team_caption_2: values.team_caption_2, team_caption_3: values.team_caption_3, team_caption_4: values.team_caption_4, team_caption_5: values.team_caption_5 } });
+      return json(response, 200, { data: { home_hero_title: values.home_hero_title, home_hero_body: values.home_hero_body, shop_intro: values.shop_intro, whatsapp_phone: values.whatsapp_phone, contact_email: values.contact_email, team_title: values.team_title, team_body: values.team_body, team_caption_1: values.team_caption_1, team_caption_2: values.team_caption_2, team_caption_3: values.team_caption_3, team_caption_4: values.team_caption_4, team_caption_5: values.team_caption_5 } });
     }
     if (request.method === 'POST' && path === '/api/orders/quote') {
       checkOrigin(request);

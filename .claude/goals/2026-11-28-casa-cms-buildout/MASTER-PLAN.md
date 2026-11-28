@@ -18,14 +18,14 @@ NOT STARTED, IN PROGRESS, REVIEW, PARTIAL, FAILED, BLOCKED, PASSED.
 ## Sequence and gates
 | Order | Task | Required proof | Status |
 |---|---|---|---|
-| 1 | CMS-01 Baseline and frozen contract | Capability matrix, source trace, real admin/public browser | NOT STARTED |
-| 2 | CMS-02 Access foundation | Role journeys and sessions | NOT STARTED |
+| 1 | CMS-01 Baseline and frozen contract | `baseline-capability-matrix.md`; authenticated browser and C criteria owed | IN PROGRESS |
+| 2 | CMS-02 Access foundation | Isolated role/password test passed; browser proof owed (E8) | IN PROGRESS |
 | 2b | CMS-08 Operations | Audit/dashboard/backup recovery | NOT STARTED |
-| 3 | CMS-03 Booking | Staff edit → exact public slots → request/reschedule | NOT STARTED |
-| 4 | CMS-04 Communications | Enquiry/check-in handling, WhatsApp and inbox receipt | NOT STARTED |
-| 5 | CMS-05 Commerce groundwork | Catalogue/cart/stock and draft orders | NOT STARTED |
+| 3 | CMS-03 Booking | Manual enquiry and slot-selection checks passed; staff/public and DB proof owed (E9) | IN PROGRESS |
+| 4 | CMS-04 Communications | Booking enquiry pipeline updated; inbox receipt owed (E9) | IN PROGRESS |
+| 5 | CMS-05 Commerce groundwork | CMS additions and stock controls implemented; final browser/data proof owed (E10) | IN PROGRESS |
 | 5b | CMS-09 Paid commerce (after CMS-G3) | Authorized checkout/settlement and fulfilment | NOT STARTED |
-| 6 | CMS-06 Content and publishing | Editor/preview/live/rollback browser journeys | NOT STARTED |
+| 6 | CMS-06 Content and publishing | Contact email editable; preview/live/rollback owed | IN PROGRESS |
 | 7 | CMS-G1/2/3 Owner gates | Client schedule, verified mail receipt, selected payment path | NOT STARTED |
 | 8 | CMS-07 Final independent acceptance | Fresh critics, repaired findings, production smoke | NOT STARTED |
 

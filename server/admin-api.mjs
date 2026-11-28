@@ -10,7 +10,7 @@ const cookieName = 'casa_admin_session';
 const oneDay = 24 * 60 * 60;
 const productCategories = new Set(['supplements', 'oils', 'skincare', 'tablets', 'soaps', 'zamzam', 'equipment']);
 const orderStates = new Set(['REQUESTED', 'CONFIRMED', 'AWAITING_PAYMENT', 'PAID', 'FULFILLED', 'CANCELLED']);
-const settingNames = new Set(['whatsapp_phone', 'booking_enabled', 'opening_hours', 'closed_dates', 'home_hero_title', 'home_hero_body', 'shop_intro', 'team_title', 'team_body', 'team_caption_1', 'team_caption_2', 'team_caption_3', 'team_caption_4', 'team_caption_5']);
+const settingNames = new Set(['whatsapp_phone', 'contact_email', 'booking_enabled', 'opening_hours', 'closed_dates', 'home_hero_title', 'home_hero_body', 'shop_intro', 'team_title', 'team_body', 'team_caption_1', 'team_caption_2', 'team_caption_3', 'team_caption_4', 'team_caption_5']);
 const adminData = row => ({ id: row.id, email: row.email, displayName: row.display_name, role: row.role, mustChangePassword: Boolean(row.must_change_password) });
 const accountData = row => ({ ...adminData(row), active: Boolean(row.active), createdAt: row.created_at });
 function newPassword(value) {
@@ -225,7 +225,7 @@ export async function handleAdmin(db, request, response, path, input) {
       const displayName = string(input.displayName, 'Display name', 140);
       const password = newPassword(input.password);
       try {
-        const [created] = await db.execute("INSERT INTO admin_users (email, password_hash, display_name, role, active) VALUES (?, ?, ?, 'STAFF', 1)", [loginEmail, passwordHash(password), displayName]);
+        const [created] = await db.execute("INSERT INTO admin_users (email, password_hash, display_name, role, active, must_change_password) VALUES (?, ?, ?, 'STAFF', 1, 1)", [loginEmail, passwordHash(password), displayName]);
         return json(response, 201, { data: { id: created.insertId, created: true } });
       } catch (error) {
         if (error.code === 'ER_DUP_ENTRY') throw new HttpError(409, 'ACCOUNT_EXISTS', 'An account with this email already exists.');
@@ -253,7 +253,7 @@ export async function handleAdmin(db, request, response, path, input) {
         }
         const replacingPassword = input.password !== undefined && input.password !== '';
         const hash = replacingPassword ? passwordHash(newPassword(input.password)) : row.password_hash;
-        await connection.execute('UPDATE admin_users SET email = ?, display_name = ?, active = ?, password_hash = ? WHERE id = ?', [loginEmail, displayName, active ? 1 : 0, hash, id]);
+        await connection.execute('UPDATE admin_users SET email = ?, display_name = ?, active = ?, password_hash = ?, must_change_password = ? WHERE id = ?', [loginEmail, displayName, active ? 1 : 0, hash, replacingPassword ? 1 : row.must_change_password, id]);
         if (replacingPassword || !active) await connection.execute('DELETE FROM admin_sessions WHERE admin_id = ?', [id]);
         await connection.commit();
         return json(response, 200, { data: { id, saved: true, sessionsRevoked: replacingPassword || !active } });
@@ -454,6 +454,7 @@ export async function handleAdmin(db, request, response, path, input) {
       const next = { ...current };
       for (const [key, value] of entries) {
         if (key === 'whatsapp_phone') next[key] = phone(value).replace(/\D/g, '');
+        else if (key === 'contact_email') next[key] = email(value, true);
         else if (key === 'booking_enabled') { if (typeof value !== 'boolean') throw bad('Booking enabled must be true or false.'); next[key] = value; }
         else if (key === 'opening_hours') next[key] = validHours(value);
         else if (key === 'closed_dates') next[key] = validClosedDates(value);

@@ -80,6 +80,8 @@ export function initBooking({ whatsapp }) {
   treatment.disabled = true;
   const status = form.querySelector('.form-status');
   const submit = form.querySelector('.form-submit');
+  submit.innerHTML = 'Send to Casa Hijama <span aria-hidden="true">↗</span>';
+  form.querySelector('.form-help').textContent = 'We save your appointment request or preferred-time enquiry before you choose whether to continue on WhatsApp. A slot is held only when you select an available exact session time.';
   const heading = form.querySelector('.form-heading');
   heading.insertAdjacentHTML('afterend', `<div class="booking-flow-note" role="status">Choose your preferred care and time. Casa Hijama confirms every appointment.</div><div class="booking-availability" hidden><div class="booking-picker-head"><span class="eyebrow">CHOOSE A DAY</span><span>South Africa time · SAST</span></div><div class="booking-month-card"><div class="booking-date-nav"><button type="button" class="booking-date-prev" aria-label="Previous month">←</button><strong class="booking-date-range"></strong><button type="button" class="booking-date-next" aria-label="Next month">→</button></div><div class="booking-day-grid" role="group" aria-label="Choose a date"></div></div><div class="booking-time-heading"><span class="eyebrow">AVAILABLE TIMES</span><p class="booking-availability-status" role="status" aria-live="polite">Choose a treatment and date to see available times.</p></div><div class="booking-time-grid" role="group" aria-label="Choose a time"></div></div>`);
   const flowNote = form.querySelector('.booking-flow-note');
@@ -210,12 +212,29 @@ export function initBooking({ whatsapp }) {
     status.append(link);
   };
   const confirmation = form.closest('.booking-dialog')?.querySelector('.booking-confirmation');
-  const showConfirmation = (result, fields, url) => {
+  const showConfirmation = (result, fields, url, live = true) => {
     if (!confirmation) { addStatusLink(`Request ${result.reference} is saved and waiting for confirmation.`, url, 'Continue on WhatsApp ↗'); return; }
+    confirmation.querySelector('.eyebrow').textContent = live ? 'APPOINTMENT REQUEST' : 'PREFERRED-TIME ENQUIRY';
+    confirmation.querySelector('#booking-confirmation-title').textContent = live ? 'Request received.' : 'Enquiry received.';
+    confirmation.querySelector('.booking-confirmation-copy').textContent = live
+      ? 'Your requested session time is held for review. The Casa Hijama team will confirm the appointment with you.'
+      : 'Your preferred date and arrival window are saved for Casa Hijama. No appointment slot is held; the team will arrange a time with you.';
+    if (!live && result.savedContact) {
+      const saved = result.savedContact;
+      const changed = ['name', 'email', 'phone'].some(key => String(fields.get(key) || '').trim() !== String(saved[key] || '').trim());
+      confirmation.querySelector('.booking-confirmation-copy').textContent += changed
+        ? ` This reference was saved for ${saved.name} (${saved.email}${saved.phone ? `, ${saved.phone}` : ''}). Your latest contact edits were not saved; contact Casa Hijama to update them.`
+        : ` Saved contact: ${saved.name} (${saved.email}${saved.phone ? `, ${saved.phone}` : ''}).`;
+    }
+    confirmation.querySelector('[data-booking-confirmation=when]').previousElementSibling.textContent = live ? 'Requested session time' : 'Details saved with Casa';
+    confirmation.querySelector('.booking-confirmation-card dl div:last-child dd').textContent = live ? 'Waiting for Casa Hijama to confirm' : 'Enquiry saved · time to arrange';
+    confirmation.querySelector('.booking-confirmation-footnote').textContent = live
+      ? 'Your request is saved. WhatsApp opens only if you choose to continue there.'
+      : 'Your enquiry is saved in Casa Hijama’s inbox. WhatsApp opens only if you choose to continue there; no slot has been reserved.';
     confirmation.querySelector('[data-booking-confirmation=reference]').textContent = result.reference;
-    confirmation.querySelector('[data-booking-confirmation=treatment]').textContent = treatment.selectedOptions[0]?.textContent?.split(' · ')[0] || 'Treatment to confirm';
-    confirmation.querySelector('[data-booking-confirmation=when]').textContent = `${longDate(String(fields.get('date')))}, ${liveSpan(String(fields.get('time')))} SAST`;
-    confirmation.querySelector('[data-booking-confirmation=therapist]').textContent = therapist.selectedOptions[0]?.textContent || 'No preference';
+    confirmation.querySelector('[data-booking-confirmation=treatment]').textContent = live ? treatment.selectedOptions[0]?.textContent?.split(' · ')[0] || 'Treatment to confirm' : 'Preferred-time enquiry';
+    confirmation.querySelector('[data-booking-confirmation=when]').textContent = live ? `${longDate(String(fields.get('date')))}, ${liveSpan(String(fields.get('time')))} SAST` : String(result.savedMessage || 'Your preferred details are saved with Casa Hijama.');
+    confirmation.querySelector('[data-booking-confirmation=therapist]').textContent = live ? therapist.selectedOptions[0]?.textContent || 'No preference' : 'Casa will confirm your preference';
     confirmation.querySelector('.booking-confirmation-whatsapp').href = url;
     form.hidden = true;
     confirmation.hidden = false;
@@ -235,7 +254,7 @@ export function initBooking({ whatsapp }) {
     requestId = null;
     canReserve = false;
     submit.disabled = false;
-    submit.innerHTML = 'Continue to WhatsApp <span aria-hidden="true">↗</span>';
+    submit.innerHTML = 'Send to Casa Hijama <span aria-hidden="true">↗</span>';
     renderDays();
     loadSlots();
     treatment.focus();
@@ -400,7 +419,29 @@ export function initBooking({ whatsapp }) {
     const fields = new FormData(form);
     const manualUrl = whatsapp(fallbackMessage(fields));
     if (!enabled || people.value !== '1' || !canReserve) {
-      addStatusLink('Your preferred time is ready to send. No slot has been reserved.', manualUrl, 'Open WhatsApp here ↗');
+      if (submit.disabled) return;
+      const message = `Preferred booking enquiry · ${chosenService()?.name || fields.get('treatment')} · ${fields.get('date')} · ${fields.get('time')} · ${fields.get('people')} ${String(fields.get('people')) === '1' ? 'person' : 'people'} · Therapist: ${therapist.selectedOptions[0]?.textContent || 'No preference'}${fields.get('notes') ? ` · Notes: ${fields.get('notes')}` : ''}`;
+      if (message.length > 500) { status.textContent = 'Please shorten the additional information so your booking enquiry can be saved.'; form.elements.notes.focus(); return; }
+      requestId ||= crypto.randomUUID();
+      submit.disabled = true;
+      const original = submit.innerHTML;
+      submit.innerHTML = 'Saving your enquiry… <span aria-hidden="true">↗</span>';
+      status.textContent = 'Saving your preferred date and arrival window…';
+      try {
+        const response = await fetch('/api/enquiries', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requestId, name: String(fields.get('name') || '').trim(), email: String(fields.get('email') || '').trim(), phone: String(fields.get('phone') || '').trim(), category: 'bookings', message, consent: fields.get('confirm') === 'on' }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.data?.reference) throw new Error(result.error?.message || 'We could not save your enquiry.');
+        const url = /^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(String(result.data.whatsappUrl || '')) ? result.data.whatsappUrl : manualUrl;
+        showConfirmation(result.data, fields, url, false);
+      } catch (error) {
+        addStatusLink(`${error.message} Your details are not confirmed as saved. You can ask the team on WhatsApp; no slot will be held.`, manualUrl, 'Ask the team on WhatsApp ↗');
+      } finally {
+        submit.disabled = false;
+        submit.innerHTML = original;
+      }
       return;
     }
     if (submit.disabled) return;

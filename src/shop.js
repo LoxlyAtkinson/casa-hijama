@@ -21,6 +21,8 @@ export function setShopWhatsappPhone(value) {
   refreshBagLinks?.();
 }
 let heroProduct = products.find(product => product.id === 23);
+const unavailable = product => product.stockStatus === 'unavailable' || (product.stockQuantity != null && Number(product.stockQuantity) <= 0);
+const maxQuantity = product => product.stockQuantity == null ? 99 : Math.max(0, Math.min(99, Number(product.stockQuantity)));
 const showroomBands = [
   { title: 'Begin with botanicals.', copy: 'Explore the first six formulas in the Casa edit.', ids: [3, 1, 2, 4, 5, 6], tone: 'sage' },
   { title: 'Leaves, roots & seeds.', copy: 'A closer look at familiar ingredients from the collection.', ids: [8, 7, 9, 10, 11], tone: 'ivory' },
@@ -93,16 +95,20 @@ export function initShop() {
     if (sort === 'az') matching.sort((a, b) => a.name.localeCompare(b.name));
     return matching;
   };
-  const card = (product, featured = false) => `<article class="product-card${featured ? ' shop-feature-card' : ''}" style="--shop-index:${Math.min(7, products.indexOf(product))}"><div class="shop-card-stage"><button type="button" class="product-open" data-shop-open="${product.id}" aria-label="View ${escapeHtml(product.name)} details">${productStage(product, '', featured ? 'eager' : 'lazy')}</button><span class="shop-card-pill">${product.stockStatus === 'unavailable' ? 'UNAVAILABLE' : featured ? 'IN FOCUS' : 'CASA EDIT'}</span><button type="button" class="shop-card-add" data-shop-add="${product.id}" aria-label="${product.stockStatus === 'unavailable' ? 'Currently unavailable: ' : 'Add to enquiry bag: '}${escapeHtml(product.name)}"${product.stockStatus === 'unavailable' ? ' disabled' : ''}>${product.stockStatus === 'unavailable' ? 'Currently unavailable' : 'Add to enquiry bag'} <span aria-hidden="true">${product.stockStatus === 'unavailable' ? '×' : '+'}</span></button></div><div class="shop-card-info"><span class="product-category">${labels[product.cat] || 'Wellness'}</span><h3><button type="button" data-shop-open="${product.id}" aria-label="View ${escapeHtml(product.name)} details">${escapeHtml(product.name)}</button></h3><p>${escapeHtml(product.desc)}</p><div class="product-footer"><strong>${escapeHtml(product.priceLabel)}</strong><span aria-hidden="true">↗</span></div></div></article>`;
-  const showroom = () => showroomBands.map((band, index) => {
-    const [featuredId, ...otherIds] = band.ids;
-    const featured = products.find(product => product.id === featuredId);
-    const others = otherIds.map(id => products.find(product => product.id === id));
-    return `<section class="shop-showroom-band shop-showroom-band--${band.tone}" aria-labelledby="shop-band-title-${index}"><div class="shop-band-heading"><div><span class="eyebrow">THE CASA COLLECTION / ${String(index + 1).padStart(2, '0')}</span><h3 id="shop-band-title-${index}">${band.title}</h3><p>${band.copy}</p></div><span class="shop-band-count">${band.ids.length} PRODUCTS</span></div><div class="shop-band-layout">${card(featured, true)}<div class="shop-band-shelf"><div class="shop-band-shelf-head"><span>MORE TO EXPLORE</span><div class="shop-band-arrows"><button type="button" data-shop-scroll="prev" aria-label="Scroll ${band.title} products left">←</button><button type="button" data-shop-scroll="next" aria-label="Scroll ${band.title} products right">→</button></div></div><div class="shop-band-rail" tabindex="0" role="region" aria-label="${band.title} more products">${others.map(product => card(product)).join('')}</div></div></div></section>`;
-  }).join('');
+  const card = (product, featured = false) => `<article class="product-card${featured ? ' shop-feature-card' : ''}" style="--shop-index:${Math.min(7, products.indexOf(product))}"><div class="shop-card-stage"><button type="button" class="product-open" data-shop-open="${product.id}" aria-label="View ${escapeHtml(product.name)} details">${productStage(product, '', featured ? 'eager' : 'lazy')}</button><span class="shop-card-pill">${unavailable(product) ? 'UNAVAILABLE' : featured ? 'IN FOCUS' : 'CASA EDIT'}</span><button type="button" class="shop-card-add" data-shop-add="${product.id}" aria-label="${unavailable(product) ? 'Currently unavailable: ' : 'Add to enquiry bag: '}${escapeHtml(product.name)}"${unavailable(product) ? ' disabled' : ''}>${unavailable(product) ? 'Currently unavailable' : 'Add to enquiry bag'} <span aria-hidden="true">${unavailable(product) ? '×' : '+'}</span></button></div><div class="shop-card-info"><span class="product-category">${labels[product.cat] || 'Wellness'}</span><h3><button type="button" data-shop-open="${product.id}" aria-label="View ${escapeHtml(product.name)} details">${escapeHtml(product.name)}</button></h3><p>${escapeHtml(product.desc)}</p><div class="product-footer"><strong>${escapeHtml(product.priceLabel)}</strong><span aria-hidden="true">↗</span></div></div></article>`;
+  const showroom = () => {
+    const curatedIds = new Set(showroomBands.flatMap(band => band.ids));
+    const bands = showroomBands.map(band => ({ ...band, items: band.ids.map(id => products.find(product => product.id === id)).filter(Boolean) })).filter(band => band.items.length);
+    const additions = products.filter(product => !curatedIds.has(product.id));
+    if (additions.length) bands.push({ title: 'New to Casa.', copy: 'Fresh additions to the collection, chosen for your everyday rituals.', tone: 'ivory', items: additions });
+    return bands.map((band, index) => {
+      const [featured, ...others] = band.items;
+      return `<section class="shop-showroom-band shop-showroom-band--${band.tone}" aria-labelledby="shop-band-title-${index}"><div class="shop-band-heading"><div><span class="eyebrow">THE CASA COLLECTION / ${String(index + 1).padStart(2, '0')}</span><h3 id="shop-band-title-${index}">${band.title}</h3><p>${band.copy}</p></div><span class="shop-band-count">${band.items.length} ${band.items.length === 1 ? 'PRODUCT' : 'PRODUCTS'}</span></div><div class="shop-band-layout">${card(featured, true)}${others.length ? `<div class="shop-band-shelf"><div class="shop-band-shelf-head"><span>MORE TO EXPLORE</span><div class="shop-band-arrows"><button type="button" data-shop-scroll="prev" aria-label="Scroll ${band.title} products left">←</button><button type="button" data-shop-scroll="next" aria-label="Scroll ${band.title} products right">→</button></div></div><div class="shop-band-rail" tabindex="0" role="region" aria-label="${band.title} more products">${others.map(product => card(product)).join('')}</div></div>` : ''}</div></section>`;
+    }).join('');
+  };
   const renderProducts = () => {
     const matching = filterProducts();
-    const curated = category === 'all' && !search.value.trim() && sort === 'default' && showroomBands.every(band => band.ids.every(id => products.some(product => product.id === id)));
+    const curated = category === 'all' && !search.value.trim() && sort === 'default';
     grid.classList.toggle('has-showroom', curated);
     grid.innerHTML = curated ? showroom() : matching.map(product => card(product)).join('');
     document.querySelector('.result-count').textContent = `${matching.length} ${matching.length === 1 ? 'product' : 'products'} ${search.value.trim() || category !== 'all' ? 'found' : 'in the collection'}`;
@@ -162,9 +168,10 @@ export function initShop() {
   const add = id => {
     const product = products.find(item => item.id === Number(id));
     if (!product) return;
-    if (product.stockStatus === 'unavailable') { announce(`${product.name} is currently unavailable.`); return; }
+    if (unavailable(product)) { announce(`${product.name} is currently unavailable.`); return; }
+    if ((bag[id] || 0) >= maxQuantity(product)) { announce(`Only ${maxQuantity(product)} ${product.name} available. Your bag already has that quantity.`); return; }
     invalidateOrder();
-    bag[id] = Math.min(99, (bag[id] || 0) + 1);
+    bag[id] = Math.min(maxQuantity(product), (bag[id] || 0) + 1);
     saveBag(); renderBag(); announce(`${product.name} added to your enquiry bag. ${count()} items total.`);
     document.querySelector('.shop-bag-trigger').classList.remove('shop-bag-pop');
     requestAnimationFrame(() => document.querySelector('.shop-bag-trigger').classList.add('shop-bag-pop'));
@@ -173,7 +180,7 @@ export function initShop() {
     const product = products.find(item => item.id === Number(id));
     if (!product) return;
     focusReturn = trigger;
-    productDialog.querySelector('.modal-content').innerHTML = `<div class="modal-image">${productStage(product, 'shop-detail-stage')}</div><div class="modal-text"><span class="eyebrow">${labels[product.cat] || 'Wellness'} / THE WELLNESS EDIT</span><h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.desc)}</p><div class="shop-detail-bottom"><strong>${escapeHtml(product.priceLabel)}</strong><p>${product.stockStatus === 'unavailable' ? 'This product is currently unavailable. Ask our team when it may return.' : 'The team will confirm stock and final product details.'}</p><button class="button button-primary" type="button" data-shop-add="${product.id}"${product.stockStatus === 'unavailable' ? ' disabled' : ''}>${product.stockStatus === 'unavailable' ? 'Currently unavailable' : 'Add to enquiry bag'} <span aria-hidden="true">${product.stockStatus === 'unavailable' ? '×' : '+'}</span></button><button class="shop-detail-bag" type="button">View enquiry bag <span aria-hidden="true">↗</span></button></div></div>`;
+    productDialog.querySelector('.modal-content').innerHTML = `<div class="modal-image">${productStage(product, 'shop-detail-stage')}</div><div class="modal-text"><span class="eyebrow">${labels[product.cat] || 'Wellness'} / THE WELLNESS EDIT</span><h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(product.desc)}</p><div class="shop-detail-bottom"><strong>${escapeHtml(product.priceLabel)}</strong><p>${unavailable(product) ? 'This product is currently unavailable. Ask our team when it may return.' : 'The team will confirm stock and final product details.'}</p><button class="button button-primary" type="button" data-shop-add="${product.id}"${unavailable(product) ? ' disabled' : ''}>${unavailable(product) ? 'Currently unavailable' : 'Add to enquiry bag'} <span aria-hidden="true">${unavailable(product) ? '×' : '+'}</span></button><button class="shop-detail-bag" type="button">View enquiry bag <span aria-hidden="true">↗</span></button></div></div>`;
     productDialog.showModal();
   };
   const openBag = trigger => {
@@ -233,8 +240,9 @@ export function initShop() {
     }
   });
   bagDialog.addEventListener('submit', async event => {
-    if (!event.target.matches('.shop-order-form') || !quoteReady) return;
+    if (!event.target.matches('.shop-order-form')) return;
     event.preventDefault();
+    if (!quoteReady) { announce('Your bag is still checking current prices and availability. Please try again in a moment.'); return; }
     const form = event.target;
     if (!form.reportValidity() || orderState === 'loading') return;
     const entries = bagEntries();
@@ -286,7 +294,7 @@ export function initShop() {
     const remove = event.target.closest('[data-shop-remove]');
     if (remove) { const name = products.find(product => product.id === Number(remove.dataset.shopRemove))?.name; invalidateOrder(); delete bag[remove.dataset.shopRemove]; saveBag(); renderBag(); bagDialog.querySelector('.shop-bag-close').focus(); announce(`${name} removed from your enquiry bag.`); return; }
     const quantity = event.target.closest('[data-shop-qty]');
-    if (quantity) { invalidateOrder(); const id = quantity.dataset.shopQty; const direction = quantity.dataset.direction; bag[id] = Math.min(99, (bag[id] || 0) + Number(direction)); if (bag[id] <= 0) delete bag[id]; saveBag(); renderBag(); (bag[id] ? bagDialog.querySelector(`[data-shop-qty="${id}"][data-direction="${direction}"]`) : bagDialog.querySelector('.shop-bag-close'))?.focus(); announce(`Enquiry bag updated. ${count()} items total.`); }
+    if (quantity) { const id = quantity.dataset.shopQty; const direction = quantity.dataset.direction; const product = products.find(item => item.id === Number(id)); if (!product) return; const limit = maxQuantity(product); if (Number(direction) > 0 && (bag[id] || 0) >= limit) { announce(`Only ${limit} ${product.name} available. Your bag already has that quantity.`); return; } invalidateOrder(); bag[id] = Math.min(limit, (bag[id] || 0) + Number(direction)); if (bag[id] <= 0) delete bag[id]; saveBag(); renderBag(); (bag[id] ? bagDialog.querySelector(`[data-shop-qty="${id}"][data-direction="${direction}"]`) : bagDialog.querySelector('.shop-bag-close'))?.focus(); announce(`Enquiry bag updated. ${count()} items total.`); }
   });
   productDialog.addEventListener('close', () => { if (focusReturn?.isConnected && !bagDialog.open) focusReturn.focus(); });
   bagDialog.addEventListener('close', () => { if (focusReturn?.isConnected) focusReturn.focus(); });
@@ -297,6 +305,8 @@ export function initShop() {
     const result = await response.json();
     if (!Array.isArray(result.data?.products)) throw new Error('Invalid catalog data');
     products = result.data.products.map(product => ({ ...product, id: Number(product.id), price: product.price == null ? null : Number(product.price) }));
+    const catalogCount = document.querySelector('.catalog-stat span:first-child');
+    if (catalogCount) catalogCount.innerHTML = `${products.length} <small>CURATED PRODUCTS</small>`;
     heroProduct = products.find(product => product.id === 23);
     const spotlight = document.querySelector('.shop-spotlight');
     if (spotlight) {
@@ -308,7 +318,10 @@ export function initShop() {
         spotlight.querySelector('.shop-spotlight-stage').outerHTML = productStage(heroProduct, 'shop-spotlight-stage');
       }
     }
-    bag = Object.fromEntries(Object.entries(bag).filter(([id]) => products.some(product => product.id === Number(id) && product.stockStatus !== 'unavailable')));
+    bag = Object.fromEntries(Object.entries(bag).map(([id, quantity]) => {
+      const product = products.find(item => item.id === Number(id));
+      return product && !unavailable(product) ? [id, Math.min(quantity, maxQuantity(product))] : [id, 0];
+    }).filter(([, quantity]) => quantity > 0));
     saveBag(); renderProducts(); renderBag();
   }).catch(() => {
     const note = document.createElement('p');

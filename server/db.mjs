@@ -79,6 +79,7 @@ async function seed(connection) {
   }
   const defaults = {
     whatsapp_phone: '27838738292',
+    contact_email: 'casahijama.cpt@gmail.com',
     booking_enabled: false,
     opening_hours: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] },
     closed_dates: [],
