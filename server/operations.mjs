@@ -13,7 +13,7 @@ const AUDIT_TABLE = `CREATE TABLE IF NOT EXISTS admin_audit_events (
   INDEX idx_audit_actor (actor_user_id, id)
 ) ENGINE=InnoDB`;
 
-const safeDetailKeys = new Set(['changedFields', 'fromStatus', 'toStatus', 'active', 'reason', 'bookingDate', 'startMinute']);
+const safeDetailKeys = new Set(['changedFields', 'fromStatus', 'toStatus', 'active', 'reason', 'bookingDate', 'startMinute', 'payment']);
 const exportTables = [
   ['products', 'SELECT * FROM products'],
   ['services', 'SELECT * FROM services'],

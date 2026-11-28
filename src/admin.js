@@ -154,6 +154,49 @@ export function initAdmin() {
 
   function renderOrders(items) {
     shell(`<section class="admin-page-heading"><div><span class="admin-kicker">PRODUCT ORDERS</span><h1>Every request,<br><em>considered.</em></h1><p>Confirm stock, the final amount and collection or delivery with each client.</p></div><span class="admin-count-chip">${items.length} requests</span></section><div class="admin-record-list">${items.length ? items.map(order => `<article class="admin-record"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(order.reference || `Order #${order.id}`)}</span><h2>${escapeHtml(order.customerName || 'Customer')}</h2><p>${escapeHtml(order.customerPhone || '')} · ${dateTime(order.createdAt)}</p></div><span class="admin-status admin-status--${escapeHtml((order.status || 'requested').toLowerCase())}">${escapeHtml(order.status || 'REQUESTED')}</span></div><div class="admin-record-summary"><span>${(order.items || []).map(item => `${escapeHtml(item.productName)} × ${Number(item.quantity) || 1}`).join(' · ') || 'Items to review'}</span><strong>${money(order.knownSubtotal)}${order.hasUnknownPrices ? ' + quote items' : ''}</strong></div><p class="admin-record-detail">${escapeHtml(order.fulfillmentMethod || 'Collection')}${order.deliveryAddress ? ` · ${escapeHtml(order.deliveryAddress)}` : ''}${order.notes ? ` · ${escapeHtml(order.notes)}` : ''}</p><form data-admin-form="order" data-id="${order.id}" class="admin-record-actions"><label>Status<select name="status">${statusOptions(order.status, [['REQUESTED','Requested'],['CONFIRMED','Confirmed'],['AWAITING_PAYMENT','Awaiting payment'],['PAID','Paid'],['FULFILLED','Fulfilled'],['CANCELLED','Cancelled']])}</select></label><label>Payment link<input name="paymentLink" type="url" value="${escapeHtml(order.paymentLink || '')}" placeholder="Add after confirming total"></label><button class="admin-outline" type="submit">Save</button><a class="admin-soft-link" href="${phoneLink(order.customerPhone, `Assalamu alaikum, this is Casa Hijama about your order ${order.reference || ''}.`)}" target="_blank" rel="noopener">WhatsApp ↗</a></form></article>`).join('') : empty('No order requests yet.', 'New requests from the shop will appear here for your team to review.')}</div>`);
+    const allowed = { REQUESTED: ['CONFIRMED', 'CANCELLED'], CONFIRMED: ['AWAITING_PAYMENT', 'CANCELLED'], AWAITING_PAYMENT: ['PAID', 'CANCELLED'], PAID: ['FULFILLED'], FULFILLED: [], CANCELLED: [] };
+    items.forEach(order => {
+      const form = root.querySelector(`form[data-admin-form="order"][data-id="${Number(order.id)}"]`);
+      if (!form) return;
+      form.dataset.currentStatus = order.status;
+      const select = form.elements.status;
+      [...select.options].forEach(option => { option.disabled = (option.value !== order.status && !allowed[order.status]?.includes(option.value)) || (option.value === 'PAID' && (order.hasUnknownPrices || order.fulfillmentMethod === 'delivery') && order.status !== 'PAID'); });
+      const evidence = document.createElement('div');
+      evidence.className = 'admin-payment-evidence';
+      evidence.innerHTML = `<p><strong>${money(order.knownSubtotal)} item subtotal.</strong> For collection, the recorded amount must match this total. Check the provider or bank before recording payment. This is a staff entry, not automatic payment verification.</p><label>Received through<select name="paymentMethod"><option value="">Choose method</option><option value="CARD_LINK">Card or payment link</option><option value="EFT">EFT</option><option value="CASH">Cash</option><option value="OTHER">Other</option></select></label><label>Amount received (ZAR)<input name="paymentAmount" type="number" min="0.01" max="9999999.99" step="0.01" placeholder="0.00"></label><label>Provider or bank reference<input name="paymentReference" maxlength="80" placeholder="Transaction reference"></label>`;
+      form.querySelector('button[type="submit"]').before(evidence);
+      const toggle = () => {
+        const recording = select.value === 'PAID' && order.status !== 'PAID';
+        evidence.hidden = !recording;
+        evidence.querySelectorAll('select, input').forEach(field => { field.required = recording; });
+      };
+      select.addEventListener('change', toggle);
+      toggle();
+      if (['PAID', 'FULFILLED'].includes(order.status)) {
+        const note = document.createElement('p');
+        note.className = 'admin-payment-status-note';
+        note.textContent = 'Payment status is staff-managed. Check the provider or bank before fulfilment.';
+        form.before(note);
+      }
+      if (order.manualPayment) {
+        const note = document.createElement('p');
+        note.className = 'admin-payment-status-note';
+        note.textContent = `Staff record: ${order.manualPayment.method} · ZAR ${order.manualPayment.amount} · ${order.manualPayment.reference} · ${dateTime(order.manualPayment.recordedAt)}. Gateway verification was not performed.`;
+        form.before(note);
+      }
+      if (order.hasUnknownPrices) {
+        const note = document.createElement('p');
+        note.className = 'admin-payment-status-note';
+        note.textContent = 'This order includes a price-on-request item. Paid status is unavailable until a final-price workflow is added.';
+        form.before(note);
+      }
+      if (order.fulfillmentMethod === 'delivery') {
+        const note = document.createElement('p');
+        note.className = 'admin-payment-status-note';
+        note.textContent = 'Delivery needs a final total that includes its charge. Paid status is unavailable until the delivery quote workflow is added.';
+        form.before(note);
+      }
+    });
   }
 
   function renderEnquiries(items) {
@@ -549,7 +592,10 @@ export function initAdmin() {
         state.selectedProductId = id ? Number(id) : null; await load('products'); notice('Product saved. The public collection will use the updated details.');
       } else if (kind === 'order') {
         const data = new FormData(form);
-        await api(`/api/admin/orders/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status: data.get('status'), paymentLink: String(data.get('paymentLink') || '').trim() }) });
+        const paymentEvidence = data.get('status') === 'PAID' && form.dataset.currentStatus !== 'PAID'
+          ? { method: data.get('paymentMethod'), amount: Number(data.get('paymentAmount')).toFixed(2), reference: data.get('paymentReference') }
+          : undefined;
+        await api(`/api/admin/orders/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status: data.get('status'), paymentLink: String(data.get('paymentLink') || '').trim(), paymentEvidence }) });
         await load('orders'); notice('Order updated. Remember to tell the customer about the next step.');
       } else if (kind === 'enquiry') {
         const status = String(new FormData(form).get('status') || '');

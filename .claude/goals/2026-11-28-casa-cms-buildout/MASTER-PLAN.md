@@ -18,14 +18,14 @@ NOT STARTED, IN PROGRESS, REVIEW, PARTIAL, FAILED, BLOCKED, PASSED.
 ## Sequence and gates
 | Order | Task | Required proof | Status |
 |---|---|---|---|
-| 1 | CMS-01 Baseline and frozen contract | `baseline-capability-matrix.md`; authenticated browser and C criteria owed | IN PROGRESS |
+| 1 | CMS-01 Baseline and frozen contract | `baseline-capability-matrix.md`; numbered C1–C12 contract frozen in `.experience/casa-cms-buildout/`; full authenticated browser inventory owed | IN PROGRESS |
 | 2 | CMS-02 Access foundation | Isolated role/password test passed; browser proof owed (E8) | IN PROGRESS |
-| 2b | CMS-08 Operations | Audit and private export built/tested (E15); backup/recovery owed | IN PROGRESS |
+| 2b | CMS-08 Operations | Audit/export (E15), guarded local restore and browser rehearsal (E17–E18); full hosting/media backup owed | IN PROGRESS |
 | 3 | CMS-03 Booking | Manual enquiry and slot-selection checks passed; staff/public and DB proof owed (E9) | IN PROGRESS |
 | 4 | CMS-04 Communications | Preferred-time notice queued/delivered to fake gateway (E13); real inbox receipt owed | IN PROGRESS |
-| 5 | CMS-05 Commerce groundwork | CMS additions and stock controls implemented; final browser/data proof owed (E10) | IN PROGRESS |
+| 5 | CMS-05 Commerce groundwork | CMS additions/stock (E10), guarded manual payment record (E19); gateway and final commerce proof owed | IN PROGRESS |
 | 5b | CMS-09 Paid commerce (after CMS-G3) | Authorized checkout/settlement and fulfilment | NOT STARTED |
-| 6 | CMS-06 Content and publishing | Text draft/Home+Shop preview/publish/rollback browser checks (E14); broader fields/media owed | IN PROGRESS |
+| 6 | CMS-06 Content and publishing | Draft/publish/rollback plus Home/Treatments/Information/FAQ and approved assets (E14, E20); upload/library and full-page fields owed | IN PROGRESS |
 | 7 | CMS-G1/2/3 Owner gates | Client schedule, verified mail receipt, selected payment path | NOT STARTED |
 | 8 | CMS-07 Final independent acceptance | Fresh critics, repaired findings, production smoke | NOT STARTED |
 

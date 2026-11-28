@@ -1,15 +1,18 @@
 import { bad, HttpError, integer, json } from './api-utils.mjs';
 import { recordAdminAudit } from './operations.mjs';
+import { extendedContentFields, extendedContentKeys, extendedContentLimits, normalizeExtendedContent } from '../shared/content-fields.mjs';
 
 export const contentKeys = [
   'home_hero_title', 'home_hero_body', 'shop_intro', 'team_title', 'team_body',
   'team_caption_1', 'team_caption_2', 'team_caption_3', 'team_caption_4', 'team_caption_5',
+  ...extendedContentKeys,
 ];
 
 const limits = { home_hero_title: 140, home_hero_body: 400, shop_intro: 400,
   team_title: 140, team_body: 500, team_caption_1: 100, team_caption_2: 100,
-  team_caption_3: 100, team_caption_4: 100, team_caption_5: 100 };
+  team_caption_3: 100, team_caption_4: 100, team_caption_5: 100, ...extendedContentLimits };
 const requiredAtPublish = new Set(contentKeys);
+const mediaFields = new Map(extendedContentFields.filter(field => field.options).map(field => [field.key, new Set(field.options.map(([path]) => path))]));
 
 function parseObject(raw) {
   try { const value = JSON.parse(raw); return value && typeof value === 'object' && !Array.isArray(value) ? value : {}; }
@@ -24,6 +27,7 @@ function validatePatch(input, complete = false) {
   for (const key of keys) {
     if (typeof input[key] !== 'string' || input[key].length > limits[key]) throw bad(`${key} must be text of at most ${limits[key]} characters.`);
     result[key] = input[key].trim();
+    if (mediaFields.has(key) && !mediaFields.get(key).has(result[key])) throw bad(`Choose an approved image for ${key.replaceAll('_', ' ')}.`);
   }
   if (complete) {
     for (const key of requiredAtPublish) {
@@ -40,7 +44,7 @@ async function publishedSettings(db) {
     try { values[row.setting_key] = String(JSON.parse(row.setting_value) ?? ''); }
     catch { values[row.setting_key] = String(row.setting_value ?? ''); }
   }
-  return Object.fromEntries(contentKeys.map(key => [key, values[key] || '']));
+  return normalizeExtendedContent(Object.fromEntries(contentKeys.filter(key => Object.hasOwn(values, key)).map(key => [key, values[key]])));
 }
 
 async function currentVersion(connection, lock = false) {
@@ -64,6 +68,10 @@ async function writePublished(connection, content) {
 function revision(input) { return integer(input?.revision, 'Draft revision', 0, Number.MAX_SAFE_INTEGER); }
 
 export async function ensureContentCmsSchema(connection) {
+  for (const field of extendedContentFields) {
+    await connection.execute('INSERT INTO site_settings (setting_key,setting_value) VALUES (?,?) ON DUPLICATE KEY UPDATE setting_key=setting_key',
+      [field.key, JSON.stringify(field.fallback)]);
+  }
   await connection.query(`CREATE TABLE IF NOT EXISTS site_content_versions (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     snapshot_json LONGTEXT NOT NULL,
@@ -97,8 +105,8 @@ export async function contentStatus(db) {
   const [history] = await db.query(`SELECT v.id,v.reason,v.source_version_id,v.created_at,u.display_name AS actor
     FROM site_content_versions v LEFT JOIN admin_users u ON u.id=v.created_by ORDER BY v.id DESC LIMIT 25`);
   return {
-    published: { versionId: Number(published.id), content: parseObject(published.snapshot_json) },
-    draft: { content: parseObject(draft.draft_json), revision: Number(draft.revision), baseVersionId: Number(draft.base_version_id), updatedAt: draft.updated_at },
+    published: { versionId: Number(published.id), content: normalizeExtendedContent(parseObject(published.snapshot_json)) },
+    draft: { content: normalizeExtendedContent(parseObject(draft.draft_json)), revision: Number(draft.revision), baseVersionId: Number(draft.base_version_id), updatedAt: draft.updated_at },
     history: history.map(row => ({ id: Number(row.id), reason: row.reason, sourceVersionId: row.source_version_id == null ? null : Number(row.source_version_id), createdAt: row.created_at, actor: row.actor || 'System' })),
   };
 }
@@ -122,7 +130,7 @@ export async function saveContentDraft(db, input, adminId) {
     if (Number(draft.revision) !== revision(input) || Number(draft.base_version_id) !== Number(published.id)) {
       throw new HttpError(409, 'CONTENT_CONFLICT', 'Content changed since you opened it. Reload the editor to review the latest version.');
     }
-    const content = { ...parseObject(draft.draft_json), ...patch };
+    const content = { ...normalizeExtendedContent(parseObject(draft.draft_json)), ...patch };
     await connection.execute('UPDATE site_content_drafts SET draft_json=?,revision=revision+1,updated_by=? WHERE id=1', [JSON.stringify(content), adminId]);
     return { content, revision: Number(draft.revision) + 1, baseVersionId: Number(published.id) };
   });
@@ -135,7 +143,7 @@ export async function publishContentDraft(db, input, actor) {
     if (Number(draft.revision) !== revision(input) || Number(draft.base_version_id) !== Number(published.id)) {
       throw new HttpError(409, 'CONTENT_CONFLICT', 'Content changed since you opened it. Reload the editor before publishing.');
     }
-    const content = validatePatch(parseObject(draft.draft_json), true);
+    const content = validatePatch(normalizeExtendedContent(parseObject(draft.draft_json)), true);
     await writePublished(connection, content);
     const [created] = await connection.execute(`INSERT INTO site_content_versions (snapshot_json,reason,source_version_id,created_by)
       VALUES (?,'PUBLISH',?,?)`, [JSON.stringify(content), published.id, actor.id]);
@@ -153,7 +161,7 @@ export async function resetContentDraft(db, input, adminId) {
     const published = await currentVersion(connection, true);
     if (Number(draft.revision) !== revision(input)) throw new HttpError(409, 'CONTENT_CONFLICT', 'The draft changed. Reload before discarding it.');
     await connection.execute('UPDATE site_content_drafts SET base_version_id=?,draft_json=?,revision=revision+1,updated_by=? WHERE id=1',
-      [published.id, published.snapshot_json, adminId]);
+      [published.id, JSON.stringify(normalizeExtendedContent(parseObject(published.snapshot_json))), adminId]);
     return { revision: Number(draft.revision) + 1, baseVersionId: Number(published.id) };
   });
 }
@@ -170,7 +178,7 @@ export async function rollbackContent(db, input, actor) {
     }
     const [[target]] = await connection.execute('SELECT snapshot_json FROM site_content_versions WHERE id=?', [versionId]);
     if (!target) throw new HttpError(404, 'VERSION_NOT_FOUND', 'That content version is not available.');
-    const content = validatePatch(parseObject(target.snapshot_json));
+    const content = validatePatch(normalizeExtendedContent(parseObject(target.snapshot_json)), true);
     await writePublished(connection, content);
     const [created] = await connection.execute(`INSERT INTO site_content_versions (snapshot_json,reason,source_version_id,created_by)
       VALUES (?,'ROLLBACK',?,?)`, [JSON.stringify(content), versionId, actor.id]);
@@ -187,7 +195,7 @@ export async function rollbackContent(db, input, actor) {
 export async function recordImmediateContentSettings(connection, next, changedKeys, adminId) {
   if (!changedKeys.some(key => contentKeys.includes(key))) return;
   const previous = await currentVersion(connection, true);
-  const content = validatePatch(Object.fromEntries(contentKeys.map(key => [key, String(next[key] ?? '')])));
+  const content = validatePatch(normalizeExtendedContent({ ...parseObject(previous.snapshot_json), ...Object.fromEntries(contentKeys.filter(key => Object.hasOwn(next, key)).map(key => [key, String(next[key])])) }));
   await connection.execute(`INSERT INTO site_content_versions (snapshot_json,reason,source_version_id,created_by)
     VALUES (?,'DIRECT_EDIT',?,?)`, [JSON.stringify(content), previous.id, adminId]);
 }

@@ -13,9 +13,10 @@
       "skill": "outcome-based-thinking; source-code-context; browser-testing-with-devtools",
       "dependencies": [],
       "evidence": [
-        "baseline-capability-matrix.md"
+        "baseline-capability-matrix.md",
+        ".experience/casa-cms-buildout/contract-and-section-map.md"
       ],
-      "receipt": "Source and isolated-runtime inventory recorded; authenticated browser coverage and frozen C criteria owed.",
+      "receipt": "Source and isolated-runtime inventory recorded; goal-wide numbered C1-C12 experience contract frozen. Authenticated whole-CMS browser inventory remains owed.",
       "critic": "",
       "blocker": "",
       "next_action": "Inspect each admin control and public journey in browser and source; record verified capability/gap matrix.",
@@ -55,9 +56,11 @@
       ],
       "evidence": [
         "evidence-ledger.md#E15",
-        ".experience/casa-cms-operations/evidence/browser-log.json"
+        ".experience/casa-cms-operations/evidence/browser-log.json",
+        "evidence-ledger.md#E17",
+        ".experience/casa-cms-recovery/evidence/recovery-dashboard.png"
       ],
-      "receipt": "Activity log and private business export integrated; isolated DB/browser and role denial pass. Restore-ready backup, full action coverage, and final independent acceptance remain open.",
+      "receipt": "Activity log/private export and guarded local business-data restore integrated. Isolated DB/browser shows forced-change recovery admin, old-admin denial, restored booking/product and booking off. Adversarial high calendar-reopen finding repaired and scoped re-review passed. Full hosting/media backup and final acceptance remain open.",
       "critic": "",
       "blocker": "",
       "next_action": "Audit existing operational controls and implement missing recovery paths.",
@@ -121,9 +124,10 @@
       ],
       "evidence": [
         ".experience/casa-shop-new-products/progress.md",
-        "evidence-ledger.md#E10"
+        "evidence-ledger.md#E10",
+        ".experience/casa-commerce-cms/evidence/browser-log.json"
       ],
-      "receipt": "CMS-added products and stock controls implemented; stock bypass and quote reload repaired after adversarial review. Final browser/data acceptance owed.",
+      "receipt": "CMS-added products/stock and guarded manual order payment state implemented. Amount must match priced collection subtotal, delivery/unpriced orders cannot be marked paid, and structured staff payment record is visible; isolated browser/data evidence is supporting only. Gateway checkout and final acceptance owed.",
       "critic": "",
       "blocker": "",
       "next_action": "Audit products/orders and implement independent catalogue, stock and draft-order paths while payment decision waits.",
@@ -143,9 +147,10 @@
       ],
       "evidence": [
         "evidence-ledger.md#E14",
-        ".experience/casa-content-cms/evidence/browser-log.json"
+        ".experience/casa-content-cms/evidence/browser-log.json",
+        "shared/content-fields.mjs"
       ],
-      "receipt": "Versioned text draft, private Home/Shop previews, publish and rollback integrated; isolated DB/browser pass. Broader page/media controls and final independent acceptance remain open.",
+      "receipt": "Versioned draft/preview/publish/rollback now includes Home, treatment, information/FAQ/footer text and allowlisted existing images; isolated DB/browser checks support the change. Whole-page fields, media upload/library and final independent acceptance remain open.",
       "critic": "",
       "blocker": "",
       "next_action": "Audit editable content and add missing public-connected controls with versioning.",

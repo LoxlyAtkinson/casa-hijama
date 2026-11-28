@@ -7,11 +7,11 @@ import { clock, isClosedDate, localToday, validateDate, windowsFor } from './pub
 import { enqueueConfirmationNotices, invalidateStateBoundNotices, notificationReadiness, notificationStatus, reissueNotification, sendControlledTestEmail } from './notifications.mjs';
 import { handleContentCms, recordImmediateContentSettings } from './content-cms.mjs';
 import { listAdminAudit, recordAdminAudit, sendBusinessExport } from './operations.mjs';
+import { validateOrderTransition } from './order-lifecycle.mjs';
 
 const cookieName = 'casa_admin_session';
 const oneDay = 24 * 60 * 60;
 const productCategories = new Set(['supplements', 'oils', 'skincare', 'tablets', 'soaps', 'zamzam', 'equipment']);
-const orderStates = new Set(['REQUESTED', 'CONFIRMED', 'AWAITING_PAYMENT', 'PAID', 'FULFILLED', 'CANCELLED']);
 const settingNames = new Set(['whatsapp_phone', 'contact_email', 'booking_enabled', 'opening_hours', 'closed_dates', 'home_hero_title', 'home_hero_body', 'shop_intro', 'team_title', 'team_body', 'team_caption_1', 'team_caption_2', 'team_caption_3', 'team_caption_4', 'team_caption_5']);
 const adminData = row => ({ id: row.id, email: row.email, displayName: row.display_name, role: row.role, mustChangePassword: Boolean(row.must_change_password) });
 const accountData = row => ({ ...adminData(row), active: Boolean(row.active), createdAt: row.created_at });
@@ -126,10 +126,20 @@ async function orders(db) {
   const [rows] = await db.query('SELECT * FROM orders ORDER BY created_at DESC LIMIT 200');
   if (!rows.length) return [];
   const [items] = await db.query(`SELECT order_id, product_name, quantity, unit_price_cents, price_label FROM order_items WHERE order_id IN (${rows.map(() => '?').join(',')}) ORDER BY id`, rows.map(row => row.id));
+  const [events] = await db.query(`SELECT subject_id,details_json,created_at FROM admin_audit_events
+    WHERE subject_type='ORDER' AND action='ORDER_UPDATED' AND subject_id IN (${rows.map(() => '?').join(',')}) ORDER BY id DESC`, rows.map(row => String(row.id)));
+  const payments = new Map();
+  for (const event of events) {
+    if (payments.has(String(event.subject_id))) continue;
+    let detail;
+    try { detail = JSON.parse(event.details_json); } catch { continue; }
+    if (detail?.payment?.verification === 'STAFF_RECORDED') payments.set(String(event.subject_id), { ...detail.payment, recordedAt: event.created_at });
+  }
   return rows.map(row => ({
     id: row.id, reference: row.reference, status: row.status, customerName: row.customer_name, customerPhone: row.customer_phone,
     customerEmail: row.customer_email, fulfillmentMethod: row.fulfillment_method, deliveryAddress: row.delivery_address, notes: row.notes,
     knownSubtotal: row.known_subtotal_cents / 100, hasUnknownPrices: Boolean(row.has_unknown_prices), paymentLink: row.payment_link,
+    manualPayment: payments.get(String(row.id)) || null,
     createdAt: row.created_at, items: items.filter(item => item.order_id === row.id).map(item => ({ productName: item.product_name, quantity: item.quantity, unitPrice: item.unit_price_cents == null ? null : item.unit_price_cents / 100, priceLabel: item.price_label })),
   }));
 }
@@ -374,10 +384,11 @@ export async function handleAdmin(db, request, response, path, input) {
   if (orderMatch && method === 'PATCH') {
     const id = integer(orderMatch[1], 'Order', 1, Number.MAX_SAFE_INTEGER);
     const data = await auditedWrite(db, auth, 'ORDER_UPDATED', 'ORDER', async connection => {
-      const [rows] = await connection.execute('SELECT status, payment_link FROM orders WHERE id = ? FOR UPDATE', [id]);
+      const [rows] = await connection.execute('SELECT status, payment_link, known_subtotal_cents, has_unknown_prices, fulfillment_method FROM orders WHERE id = ? FOR UPDATE', [id]);
       if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Order not found.');
       const status = input.status === undefined ? rows[0].status : string(input.status, 'Status', 32);
-      if (!orderStates.has(status)) throw bad('Choose a valid order status.');
+      const paymentEvidence = validateOrderTransition(rows[0].status, status, input.paymentEvidence,
+        { knownSubtotalCents: rows[0].known_subtotal_cents, hasUnknownPrices: Boolean(rows[0].has_unknown_prices), fulfillmentMethod: rows[0].fulfillment_method });
       let paymentLink = input.paymentLink === undefined ? rows[0].payment_link : string(input.paymentLink, 'Payment link', 1000, false) || null;
       if (paymentLink) {
         let parsed;
@@ -386,7 +397,11 @@ export async function handleAdmin(db, request, response, path, input) {
         paymentLink = parsed.toString();
       }
       await connection.execute('UPDATE orders SET status = ?, payment_link = ? WHERE id = ?', [status, paymentLink, id]);
-      return { subjectId: id, details: { changedFields: Object.keys(input), fromStatus: rows[0].status, toStatus: status }, data: { id, status, paymentLink } };
+      return { subjectId: id, details: {
+        changedFields: Object.keys(input), fromStatus: rows[0].status, toStatus: status,
+        ...(paymentEvidence ? { reason: `Staff recorded ${paymentEvidence.method} payment of ZAR ${paymentEvidence.amount}; reference ${paymentEvidence.reference}. Gateway verification not performed.`,
+          payment: { ...paymentEvidence, verification: 'STAFF_RECORDED' } } : {}),
+      }, data: { id, status, paymentLink } };
     });
     return json(response, 200, { data });
   }
