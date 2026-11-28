@@ -9,7 +9,7 @@ const sastToday = () => {
 const addDays = (date, days) => { const value = new Date(`${date}T00:00:00Z`); value.setUTCDate(value.getUTCDate() + days); return value.toISOString().slice(0, 10); };
 
 export function mountBookingDialog({ bookingMarkup, route }) {
-  if (route === '/admin') return;
+  if (route === '/admin' || route === '/super-admin') return;
   const staging = document.createElement('div');
   staging.innerHTML = bookingMarkup;
   const form = document.querySelector('#booking-form') || staging.querySelector('#booking-form');
