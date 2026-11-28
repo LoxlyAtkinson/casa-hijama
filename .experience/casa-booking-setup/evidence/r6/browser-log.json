@@ -1,0 +1,212 @@
+[
+  {
+    "route": "/super-admin",
+    "state": "initial dashboard",
+    "viewport": {
+      "width": 1440,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:20:42.749Z",
+    "action": "Open CMS with no saved weekly hours",
+    "expected": "Booking off and direct setup link",
+    "actual": "BOOKING SETUP\nLive booking is off.\n\nNo weekly hours are saved yet. Visitors can send their preferred date and time as an enquiry while you set up the calendar.\n\nOpen Booking setup ↗",
+    "result": "PASS",
+    "screenshot": "dashboard-initial-1440",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  },
+  {
+    "route": "/super-admin",
+    "state": "initial setup",
+    "viewport": {
+      "width": 1440,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:20:43.469Z",
+    "action": "Keyboard Enter on Booking setup",
+    "expected": "Seven weekly rows, closures and live switch",
+    "actual": "rows=7; no horizontal overflow",
+    "result": "PASS",
+    "screenshot": "setup-initial-1440",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  },
+  {
+    "route": "/super-admin",
+    "state": "initial dashboard",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:20:45.692Z",
+    "action": "Open CMS with no saved weekly hours",
+    "expected": "Booking off and direct setup link",
+    "actual": "BOOKING SETUP\nLive booking is off.\n\nNo weekly hours are saved yet. Visitors can send their preferred date and time as an enquiry while you set up the calendar.\n\nOpen Booking setup ↗",
+    "result": "PASS",
+    "screenshot": "dashboard-initial-390",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  },
+  {
+    "route": "/super-admin",
+    "state": "initial setup",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:20:46.217Z",
+    "action": "Keyboard Enter on Booking setup",
+    "expected": "Seven weekly rows, closures and live switch",
+    "actual": "rows=7; no horizontal overflow",
+    "result": "PASS",
+    "screenshot": "setup-initial-390",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  },
+  {
+    "route": "/super-admin",
+    "state": "weekly hours saved",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:20:50.096Z",
+    "action": "Save Monday-Saturday hours, Sunday off",
+    "expected": "Weekly hours saved; Sunday remains off",
+    "actual": "Weekly hours saved",
+    "result": "PASS",
+    "screenshot": "weekly-sunday-off",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  },
+  {
+    "route": "/super-admin",
+    "state": "live requests on",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:20:51.856Z",
+    "action": "Explicitly enable live requests",
+    "expected": "Live booking open",
+    "actual": "LIVE BOOKING OPEN",
+    "result": "PASS",
+    "screenshot": "live-enabled",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  },
+  {
+    "route": "/super-admin",
+    "state": "closure saved",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:20:52.781Z",
+    "action": "Add and save one-off closure",
+    "expected": "Closure appears in saved list",
+    "actual": "2026-12-03\nRemove",
+    "result": "PASS",
+    "screenshot": "closure-saved",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  },
+  {
+    "route": "/super-admin",
+    "state": "closure removed",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:20:53.658Z",
+    "action": "Remove and save closure",
+    "expected": "Date removed from saved settings",
+    "actual": "No one-off closures added.",
+    "result": "PASS",
+    "screenshot": "closure-removed",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  },
+  {
+    "route": "/?booking=open",
+    "state": "closed public day",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:20:58.012Z",
+    "action": "Focus closed date and press Enter; crafted API booking returns 400",
+    "expected": "No date selected; reason announced; API rejects",
+    "actual": "Thursday, 03 December: studio closed on this date. Please choose another day.; API INVALID_INPUT",
+    "result": "PASS",
+    "screenshot": "public-closure-keyboard",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  },
+  {
+    "route": "/?booking=open",
+    "state": "reopened public day",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:21:01.548Z",
+    "action": "Remove closure and choose day",
+    "expected": "Exact session start/end slots return",
+    "actual": "12 sessions available on 2026-12-03. Each card shows the treatment start and end; the studio gap follows.",
+    "result": "PASS",
+    "screenshot": "public-reopened-slots",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  },
+  {
+    "route": "/super-admin",
+    "state": "closure conflict",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:21:06.577Z",
+    "action": "Save closure over future requested booking",
+    "expected": "Inline actionable conflict and booking reference",
+    "actual": "1 future appointment would be outside the new schedule (CHB-000001). Contact and reschedule the client first.\nCHB-000001 — 2026-12-03 09:00\nReview appointments ↗",
+    "result": "PASS",
+    "screenshot": "closure-conflict",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  },
+  {
+    "route": "/super-admin",
+    "state": "conflict recovered",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:21:09.040Z",
+    "action": "Reschedule existing request, then save closure",
+    "expected": "Closure saved without moving original booking automatically",
+    "actual": "Closed dates saved",
+    "result": "PASS",
+    "screenshot": "conflict-recovered",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  },
+  {
+    "route": "/super-admin",
+    "state": "reopened after conflict",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:21:10.000Z",
+    "action": "Remove closure after conflict recovery",
+    "expected": "Availability restored; crafted reschedule rejected while closed",
+    "actual": "available=12; rejected=INVALID_INPUT",
+    "result": "PASS",
+    "screenshot": "reopened-after-conflict",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  },
+  {
+    "route": "/?booking=open",
+    "state": "availability error fallback",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T12:21:13.712Z",
+    "action": "Fail availability request in dark reduced-motion browser",
+    "expected": "Truthful preferred-arrival enquiry with no held slot",
+    "actual": "We cannot check live times right now. Choose a preferred arrival window; it is not treatment duration and holds no slot.",
+    "result": "PASS",
+    "screenshot": "public-error-dark",
+    "revision": "89a66c4181747d4db0f79c60a119311f4bf5f9ac"
+  }
+]
