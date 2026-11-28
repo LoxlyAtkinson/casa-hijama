@@ -51,7 +51,19 @@ try {
   assert.equal(await noService.locator('#booking-form [name=date]').isDisabled(), true);
   assert.equal(await noService.locator('#booking-form [data-booking-time]').count(), 0);
   await noService.close();
-  process.stdout.write('Booking selection order, selected-day times and stale-slot clearing verified in live, manual, group and no-service modes.\n');
+  const closed = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await closed.route('**/api/booking/options', route => route.fulfill({ json: { data: { enabled: true, minDate: today, maxDate: plusDays(60), closedDates: [testDate], weeklyOffDays: [], services, therapists: [{ id: 1, name: 'Therapist' }] } } }));
+  await closed.goto(`${origin}/?booking=open`, { waitUntil: 'domcontentloaded' });
+  await closed.waitForFunction(() => document.querySelector('#booking-form [name=treatment]')?.options.length === 3);
+  await closed.locator('#booking-form [name=treatment]').selectOption('1');
+  const closedDay = closed.locator(`#booking-form [data-booking-day="${testDate}"]`);
+  assert.equal(await closedDay.getAttribute('aria-disabled'), 'true');
+  await closedDay.focus();
+  await closed.keyboard.press('Enter');
+  assert.match(await closed.locator('#booking-form .booking-availability-status').innerText(), /studio closed/i);
+  assert.equal(await closed.locator('#booking-form [name=date]').inputValue(), '');
+  await closed.close();
+  process.stdout.write('Booking selection, selected-day times, stale-slot clearing and accessible closed-day reason verified.\n');
 } finally {
   await browser.close();
 }

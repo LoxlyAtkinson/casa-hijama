@@ -189,8 +189,10 @@ export function initBooking({ whatsapp }) {
       if (number < 1 || number > daysInMonth) return '<span class="booking-day-spacer" aria-hidden="true"></span>';
       const day = `${visibleMonth}-${String(number).padStart(2, '0')}`;
       const reason = closedReason(day);
-      const unavailable = day < minDate || day > maxDate || Boolean(reason) || !hasTreatment();
-      return `<button type="button" class="booking-day-choice${day === minDate ? ' is-today' : ''}${reason ? ' is-studio-closed' : ''}" data-booking-day="${day}" aria-label="${escapeHtml(longDate(day))}${!hasTreatment() ? ', choose a treatment first' : reason ? `, ${escapeHtml(reason)}` : unavailable ? ', unavailable' : ''}" title="${escapeHtml(reason || '')}" aria-pressed="${String(date.value === day)}" ${unavailable ? 'disabled' : ''}><strong>${number}</strong></button>`;
+      const outsideRange = day < minDate || day > maxDate;
+      const gated = !hasTreatment();
+      const disabled = outsideRange || gated;
+      return `<button type="button" class="booking-day-choice${day === minDate ? ' is-today' : ''}${reason ? ' is-studio-closed' : ''}" data-booking-day="${day}" aria-label="${escapeHtml(longDate(day))}${gated ? ', choose a treatment first' : reason ? `, ${escapeHtml(reason)}` : outsideRange ? ', unavailable' : ''}" title="${escapeHtml(reason || '')}" aria-pressed="${String(date.value === day)}" ${reason && !disabled ? 'aria-disabled="true"' : ''} ${disabled ? 'disabled' : ''}><strong>${number}</strong></button>`;
     }).join('');
     dayGrid.innerHTML = headers + cells;
     form.querySelector('.booking-date-prev').disabled = visibleMonth <= minDate.slice(0, 7);
@@ -350,7 +352,14 @@ export function initBooking({ whatsapp }) {
 
   form.addEventListener('click', event => {
     const dayButton = event.target.closest('[data-booking-day]');
-    if (dayButton) { if (!hasTreatment()) { treatment.focus(); return; } date.value = dayButton.dataset.bookingDay; date.dispatchEvent(new Event('change', { bubbles: true })); return; }
+    if (dayButton) {
+      if (!hasTreatment()) { treatment.focus(); return; }
+      const reason = closedReason(dayButton.dataset.bookingDay);
+      if (reason) { slotStatus.textContent = `${longDate(dayButton.dataset.bookingDay)} is a ${reason}. Please choose another day.`; return; }
+      date.value = dayButton.dataset.bookingDay;
+      date.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
     const timeButton = event.target.closest('[data-booking-time]');
     if (timeButton) { time.value = timeButton.dataset.bookingTime; time.dispatchEvent(new Event('change', { bubbles: true })); return; }
     if (event.target.closest('.booking-date-prev')) { visibleMonth = changeMonth(visibleMonth, -1); renderDays(); }

@@ -56,6 +56,7 @@
 .booking-day-choice.is-today:not([aria-pressed=true]){border-color:color-mix(in srgb,var(--teal-dark) 50%,transparent)}
 .booking-day-choice:disabled{opacity:.3;cursor:not-allowed}
 .booking-day-choice.is-studio-closed:disabled{opacity:.52;background:color-mix(in srgb,var(--muted) 7%,var(--surface))}
+.booking-day-choice.is-studio-closed[aria-disabled=true]{opacity:.64;background:color-mix(in srgb,var(--muted) 7%,var(--surface));cursor:help}
 .booking-day-choice.is-studio-closed strong{text-decoration:line-through;text-decoration-thickness:1px}
 .booking-day-choice[aria-pressed=true],.booking-day-choice[aria-pressed=true]:hover{background:var(--teal-dark);border-color:var(--teal-dark);color:#fff}
 :root[data-theme=dark] .booking-day-choice[aria-pressed=true],:root[data-theme=dark] .booking-day-choice[aria-pressed=true]:hover,:root[data-theme=dark] .booking-day-choice[aria-pressed=true]:focus-visible,:root[data-theme=dark] .booking-time-choice[aria-pressed=true],:root[data-theme=dark] .booking-time-choice[aria-pressed=true]:hover,:root[data-theme=dark] .booking-time-choice[aria-pressed=true]:focus-visible{color:#123639}
