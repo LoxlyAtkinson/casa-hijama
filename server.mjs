@@ -3,9 +3,10 @@ import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { handleApi } from './server/api.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), 'dist');
-const pageRoutes = new Set(['/', '/products', '/cupping-therapy', '/more-information']);
+const pageRoutes = new Set(['/', '/products', '/cupping-therapy', '/more-information', '/admin']);
 const mimeTypes = {
   '.css': 'text/css; charset=utf-8',
   '.glb': 'model/gltf-binary',
@@ -43,14 +44,11 @@ function byteRange(value, size) {
 }
 
 const server = createServer(async (request, response) => {
-  if (request.method !== 'GET' && request.method !== 'HEAD') {
-    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
-    return;
-  }
-
   let pathname;
+  let url;
   try {
-    pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+    url = new URL(request.url, 'http://localhost');
+    pathname = decodeURIComponent(url.pathname);
   } catch {
     response.writeHead(400).end();
     return;
@@ -58,6 +56,16 @@ const server = createServer(async (request, response) => {
 
   if (pathname.includes('\\') || pathname.includes('\0')) {
     response.writeHead(400).end();
+    return;
+  }
+
+  if (pathname.startsWith('/api/')) {
+    await handleApi(request, response, url);
+    return;
+  }
+
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
     return;
   }
 

@@ -1,0 +1,269 @@
+import { timingSafeEqual } from 'node:crypto';
+import { bad, checkOrigin, cookie, email, hashToken, HttpError, integer, json, passwordHash, phone, randomToken, rateLimit, string, verifyPassword } from './api-utils.mjs';
+import { settings } from './db.mjs';
+
+const cookieName = 'casa_admin_session';
+const oneDay = 24 * 60 * 60;
+const productCategories = new Set(['supplements', 'oils', 'skincare', 'tablets', 'soaps', 'zamzam', 'equipment']);
+const orderStates = new Set(['REQUESTED', 'CONFIRMED', 'AWAITING_PAYMENT', 'PAID', 'FULFILLED', 'CANCELLED']);
+const settingNames = new Set(['whatsapp_phone', 'booking_enabled', 'opening_hours', 'home_hero_title', 'home_hero_body', 'shop_intro']);
+const adminData = row => ({ id: row.id, email: row.email, displayName: row.display_name });
+const secureCookie = request => request.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production';
+const sessionCookie = (request, token, age) => `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secureCookie(request) ? '; Secure' : ''}`;
+const cents = value => value == null || value === '' ? null : Math.round(Number(value) * 100);
+
+async function session(db, request) {
+  const raw = cookie(request, cookieName);
+  if (!raw || !/^[a-f0-9]{64}$/.test(raw)) return null;
+  const [rows] = await db.execute(`SELECT u.id, u.email, u.display_name, s.csrf_token
+    FROM admin_sessions s JOIN admin_users u ON u.id = s.admin_id
+    WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP() AND u.active = 1`, [hashToken(raw)]);
+  return rows[0] ?? null;
+}
+
+function requireCsrf(request, auth) {
+  checkOrigin(request);
+  const token = request.headers['x-csrf-token'];
+  if (typeof token !== 'string' || token.length !== auth.csrf_token.length || !timingSafeEqual(Buffer.from(token), Buffer.from(auth.csrf_token))) throw new HttpError(403, 'CSRF_REQUIRED', 'Refresh the admin page and try again.');
+}
+
+function priceLabel(priceCents, explicit) {
+  if (priceCents == null) return string(explicit || 'Ask for price', 'Price label', 80);
+  return `R${(priceCents / 100).toLocaleString('en-ZA', { maximumFractionDigits: 2 })}`;
+}
+
+function productPayload(data, previous = {}) {
+  const name = string(data.name ?? previous.name, 'Product name', 180);
+  const cat = string(data.cat ?? previous.category, 'Category', 40);
+  if (!productCategories.has(cat)) throw bad('Choose a valid product category.');
+  const desc = string(data.desc ?? previous.description, 'Description', 4000);
+  const priceCents = data.price === undefined ? previous.price_cents ?? null : cents(data.price);
+  if (priceCents != null && (!Number.isSafeInteger(priceCents) || priceCents < 0 || priceCents > 100000000)) throw bad('Enter a valid price.');
+  const image = string(data.image ?? previous.image ?? '', 'Image path or URL', 255);
+  const localImage = /^\/assets\/[a-zA-Z0-9_./-]+\.(?:png|jpe?g|webp|svg)$/.test(image) && !image.includes('..');
+  let remoteImage = false;
+  if (!localImage) {
+    try {
+      const parsed = new URL(image);
+      remoteImage = parsed.protocol === 'https:' && !parsed.username && !parsed.password && !parsed.hash && /\.(?:png|jpe?g|webp|svg)$/i.test(parsed.pathname);
+    } catch { /* Invalid URL is rejected below. */ }
+  }
+  if (!localImage && !remoteImage) throw bad('Image must be a local /assets/ path or HTTPS image URL.');
+  const stockStatus = string(data.stockStatus ?? previous.stock_status ?? 'available', 'Stock status', 24);
+  if (!['available', 'low', 'unavailable'].includes(stockStatus)) throw bad('Choose a valid stock status.');
+  const stockQuantity = data.stockQuantity === undefined ? previous.stock_quantity ?? null : data.stockQuantity == null || data.stockQuantity === '' ? null : integer(data.stockQuantity, 'Stock quantity', 0, 1000000);
+  const active = data.active === undefined ? Boolean(previous.active ?? true) : data.active === true;
+  const featured = data.featured === undefined ? Boolean(previous.featured ?? false) : data.featured === true;
+  return { name, cat, desc, priceCents, priceLabel: priceLabel(priceCents, data.priceLabel ?? previous.price_label), image, stockStatus, stockQuantity, active, featured };
+}
+
+const productModel = row => ({ id: row.id, name: row.name, cat: row.category, desc: row.description, price: row.price_cents == null ? null : row.price_cents / 100, priceLabel: row.price_label, image: row.image, stockStatus: row.stock_status, stockQuantity: row.stock_quantity, active: Boolean(row.active), featured: Boolean(row.featured) });
+
+function validHours(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw bad('Opening hours are invalid.');
+  const normalized = {};
+  for (let day = 0; day < 7; day++) {
+    const rows = value[day] ?? value[String(day)] ?? [];
+    if (!Array.isArray(rows) || rows.length > 3) throw bad('Opening hours are invalid.');
+    normalized[day] = rows.map(pair => {
+      if (!Array.isArray(pair) || pair.length !== 2 || !/^([01]\d|2[0-3]):[0-5]\d$/.test(pair[0]) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(pair[1]) || pair[0] >= pair[1]) throw bad('Opening hours are invalid.');
+      return pair;
+    });
+  }
+  return normalized;
+}
+
+async function orders(db) {
+  const [rows] = await db.query('SELECT * FROM orders ORDER BY created_at DESC LIMIT 200');
+  if (!rows.length) return [];
+  const [items] = await db.query(`SELECT order_id, product_name, quantity, unit_price_cents, price_label FROM order_items WHERE order_id IN (${rows.map(() => '?').join(',')}) ORDER BY id`, rows.map(row => row.id));
+  return rows.map(row => ({
+    id: row.id, reference: row.reference, status: row.status, customerName: row.customer_name, customerPhone: row.customer_phone,
+    customerEmail: row.customer_email, fulfillmentMethod: row.fulfillment_method, deliveryAddress: row.delivery_address, notes: row.notes,
+    knownSubtotal: row.known_subtotal_cents / 100, hasUnknownPrices: Boolean(row.has_unknown_prices), paymentLink: row.payment_link,
+    createdAt: row.created_at, items: items.filter(item => item.order_id === row.id).map(item => ({ productName: item.product_name, quantity: item.quantity, unitPrice: item.unit_price_cents == null ? null : item.unit_price_cents / 100, priceLabel: item.price_label })),
+  }));
+}
+
+async function bookings(db) {
+  const [rows] = await db.query('SELECT * FROM bookings ORDER BY booking_date DESC, start_minute DESC LIMIT 200');
+  return rows.map(row => ({
+    id: row.id, reference: row.reference, status: row.status, name: row.customer_name, phone: row.customer_phone, email: row.customer_email,
+    serviceId: row.service_id, serviceName: row.service_name, therapistId: row.therapist_id, therapistName: row.therapist_name,
+    date: row.booking_date, time: `${String(Math.floor(row.start_minute / 60)).padStart(2, '0')}:${String(row.start_minute % 60).padStart(2, '0')}`,
+    people: row.people, notes: row.notes, createdAt: row.created_at,
+  }));
+}
+
+async function authenticate(db, request, response, input) {
+  checkOrigin(request);
+  rateLimit(request, 'admin-login', 8, 15 * 60 * 1000);
+  const loginEmail = email(input.email, true);
+  const password = string(input.password, 'Password', 200);
+  const [rows] = await db.execute('SELECT id, email, display_name, password_hash, active FROM admin_users WHERE email = ?', [loginEmail]);
+  const user = rows[0];
+  if (!user || !user.active || !verifyPassword(password, user.password_hash)) throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
+  const raw = randomToken();
+  const csrfToken = randomToken();
+  await db.execute('INSERT INTO admin_sessions (token_hash, admin_id, csrf_token, expires_at) VALUES (?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 DAY))', [hashToken(raw), user.id, csrfToken]);
+  json(response, 200, { data: { admin: adminData(user), csrfToken } }, { 'Set-Cookie': sessionCookie(request, raw, oneDay) });
+}
+
+async function bootstrapAvailable(db) {
+  if (!process.env.CMS_SETUP_TOKEN || process.env.CMS_SETUP_TOKEN.length < 32) return false;
+  const [[row]] = await db.query('SELECT COUNT(*) AS n FROM admin_users');
+  return row.n === 0;
+}
+
+async function bootstrap(db, request, response, input) {
+  checkOrigin(request);
+  rateLimit(request, 'admin-bootstrap', 5, 60 * 60 * 1000);
+  if (!await bootstrapAvailable(db)) throw new HttpError(404, 'SETUP_CLOSED', 'Admin setup is not available.');
+  const supplied = string(input.setupToken, 'Setup token', 200);
+  const expected = process.env.CMS_SETUP_TOKEN;
+  if (supplied.length !== expected.length || !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) throw new HttpError(401, 'INVALID_SETUP_TOKEN', 'Setup token is incorrect.');
+  const loginEmail = email(input.email, true);
+  const password = string(input.password, 'Password', 200);
+  if (password.length < 12) throw bad('Choose a password of at least 12 characters.');
+  const displayName = string(input.displayName || 'Casa Hijama Admin', 'Display name', 140);
+  const connection = await db.getConnection();
+  try {
+    const [[lock]] = await connection.query('SELECT GET_LOCK(?, 10) AS acquired', ['casa_admin_bootstrap']);
+    if (lock.acquired !== 1) throw new HttpError(503, 'SETUP_BUSY', 'Setup is busy. Try again.');
+    const [[count]] = await connection.query('SELECT COUNT(*) AS n FROM admin_users');
+    if (count.n !== 0) throw new HttpError(409, 'SETUP_CLOSED', 'An admin account already exists.');
+    await connection.execute('INSERT INTO admin_users (email, password_hash, display_name) VALUES (?, ?, ?)', [loginEmail, passwordHash(password), displayName]);
+    return json(response, 201, { data: { created: true } });
+  } finally {
+    try { await connection.query('SELECT RELEASE_LOCK(?)', ['casa_admin_bootstrap']); } catch { /* Connection may have failed. */ }
+    connection.release();
+  }
+}
+
+export async function handleAdmin(db, request, response, path, input) {
+  const method = request.method;
+  if (path === '/api/admin/bootstrap-status' && method === 'GET') return json(response, 200, { data: { available: await bootstrapAvailable(db) } });
+  if (path === '/api/admin/bootstrap' && method === 'POST') return bootstrap(db, request, response, input);
+  if (path === '/api/admin/login' && method === 'POST') return authenticate(db, request, response, input);
+  const auth = await session(db, request);
+  if (!auth) throw new HttpError(401, 'UNAUTHORIZED', 'Please sign in to continue.');
+  if (method !== 'GET') requireCsrf(request, auth);
+
+  if (path === '/api/admin/me' && method === 'GET') return json(response, 200, { data: { admin: adminData(auth), csrfToken: auth.csrf_token } });
+  if (path === '/api/admin/logout' && method === 'POST') {
+    const raw = cookie(request, cookieName);
+    await db.execute('DELETE FROM admin_sessions WHERE token_hash = ?', [hashToken(raw)]);
+    return json(response, 200, { data: { signedOut: true } }, { 'Set-Cookie': sessionCookie(request, '', 0) });
+  }
+  if (path === '/api/admin/dashboard' && method === 'GET') {
+    const [[o]] = await db.query("SELECT COUNT(*) AS n FROM orders WHERE status = 'REQUESTED'");
+    const [[b]] = await db.query("SELECT COUNT(*) AS n FROM bookings WHERE status = 'REQUESTED'");
+    const [[p]] = await db.query('SELECT COUNT(*) AS n FROM products WHERE active = 1 AND stock_quantity IS NOT NULL AND stock_quantity <= 3');
+    return json(response, 200, { data: { pendingOrders: o.n, pendingBookings: b.n, lowStock: p.n } });
+  }
+  if (path === '/api/admin/products' && method === 'GET') {
+    const [rows] = await db.query('SELECT * FROM products ORDER BY id');
+    return json(response, 200, { data: { products: rows.map(productModel) } });
+  }
+  if (path === '/api/admin/products' && method === 'POST') {
+    const p = productPayload(input);
+    const [result] = await db.execute(`INSERT INTO products (name, category, description, price_cents, price_label, image, stock_status, stock_quantity, active, featured)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [p.name, p.cat, p.desc, p.priceCents, p.priceLabel, p.image, p.stockStatus, p.stockQuantity, p.active ? 1 : 0, p.featured ? 1 : 0]);
+    return json(response, 201, { data: { id: result.insertId } });
+  }
+  const productMatch = /^\/api\/admin\/products\/(\d+)$/.exec(path);
+  if (productMatch && method === 'PATCH') {
+    const id = integer(productMatch[1], 'Product', 1, 1000000);
+    const [rows] = await db.execute('SELECT * FROM products WHERE id = ?', [id]);
+    if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Product not found.');
+    const p = productPayload(input, rows[0]);
+    await db.execute(`UPDATE products SET name=?, category=?, description=?, price_cents=?, price_label=?, image=?, stock_status=?, stock_quantity=?, active=?, featured=? WHERE id=?`,
+      [p.name, p.cat, p.desc, p.priceCents, p.priceLabel, p.image, p.stockStatus, p.stockQuantity, p.active ? 1 : 0, p.featured ? 1 : 0, id]);
+    return json(response, 200, { data: { id, saved: true } });
+  }
+  if (path === '/api/admin/orders' && method === 'GET') return json(response, 200, { data: { orders: await orders(db) } });
+  const orderMatch = /^\/api\/admin\/orders\/(\d+)$/.exec(path);
+  if (orderMatch && method === 'PATCH') {
+    const id = integer(orderMatch[1], 'Order', 1, Number.MAX_SAFE_INTEGER);
+    const [rows] = await db.execute('SELECT status, payment_link FROM orders WHERE id = ?', [id]);
+    if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Order not found.');
+    const status = input.status === undefined ? rows[0].status : string(input.status, 'Status', 32);
+    if (!orderStates.has(status)) throw bad('Choose a valid order status.');
+    let paymentLink = input.paymentLink === undefined ? rows[0].payment_link : string(input.paymentLink, 'Payment link', 1000, false) || null;
+    if (paymentLink) {
+      let parsed;
+      try { parsed = new URL(paymentLink); } catch { throw bad('Enter a valid payment link.'); }
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw bad('Payment link must use HTTPS.');
+      paymentLink = parsed.toString();
+    }
+    await db.execute('UPDATE orders SET status = ?, payment_link = ? WHERE id = ?', [status, paymentLink, id]);
+    return json(response, 200, { data: { id, status, paymentLink } });
+  }
+  if (path === '/api/admin/bookings' && method === 'GET') return json(response, 200, { data: { bookings: await bookings(db) } });
+  const bookingMatch = /^\/api\/admin\/bookings\/(\d+)$/.exec(path);
+  if (bookingMatch && method === 'PATCH') {
+    const id = integer(bookingMatch[1], 'Booking', 1, Number.MAX_SAFE_INTEGER);
+    const status = string(input.status, 'Status', 32);
+    if (!['CONFIRMED', 'REJECTED', 'CANCELLED'].includes(status)) throw bad('Choose a valid appointment status.');
+    const connection = await db.getConnection();
+    try {
+      await connection.beginTransaction();
+      const [rows] = await connection.execute('SELECT status FROM bookings WHERE id = ? FOR UPDATE', [id]);
+      if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Appointment not found.');
+      const previous = rows[0].status;
+      if (!['REQUESTED', 'CONFIRMED'].includes(previous) || (previous === 'CONFIRMED' && status === 'REJECTED')) throw new HttpError(409, 'INVALID_STATE', 'This appointment can no longer be changed to that status.');
+      await connection.execute('UPDATE bookings SET status = ? WHERE id = ?', [status, id]);
+      if (status === 'REJECTED' || status === 'CANCELLED') await connection.execute('DELETE FROM booking_slots WHERE booking_id = ?', [id]);
+      await connection.commit();
+    } catch (error) { await connection.rollback(); throw error; }
+    finally { connection.release(); }
+    return json(response, 200, { data: { id, status } });
+  }
+  if (path === '/api/admin/services' && method === 'GET') {
+    const [rows] = await db.query('SELECT * FROM services ORDER BY sort_order, id');
+    return json(response, 200, { data: { services: rows.map(row => ({ id: row.id, name: row.name, durationMinutes: row.duration_minutes, bufferMinutes: row.buffer_minutes, active: Boolean(row.active) })) } });
+  }
+  const serviceMatch = /^\/api\/admin\/services\/(\d+)$/.exec(path);
+  if (serviceMatch && method === 'PATCH') {
+    const id = integer(serviceMatch[1], 'Treatment', 1, 1000000);
+    const [rows] = await db.execute('SELECT * FROM services WHERE id = ?', [id]);
+    if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Treatment not found.');
+    const name = string(input.name ?? rows[0].name, 'Treatment name', 140);
+    const duration = input.durationMinutes === undefined ? rows[0].duration_minutes : integer(input.durationMinutes, 'Duration', 15, 240);
+    const buffer = input.bufferMinutes === undefined ? rows[0].buffer_minutes : integer(input.bufferMinutes, 'Buffer', 0, 120);
+    const active = input.active === undefined ? Boolean(rows[0].active) : input.active === true;
+    await db.execute('UPDATE services SET name=?, duration_minutes=?, buffer_minutes=?, active=? WHERE id=?', [name, duration, buffer, active ? 1 : 0, id]);
+    return json(response, 200, { data: { id, saved: true } });
+  }
+  if (path === '/api/admin/therapists' && method === 'GET') {
+    const [rows] = await db.query('SELECT * FROM therapists ORDER BY sort_order, id');
+    return json(response, 200, { data: { therapists: rows.map(row => ({ id: row.id, name: row.name, active: Boolean(row.active) })) } });
+  }
+  const therapistMatch = /^\/api\/admin\/therapists\/(\d+)$/.exec(path);
+  if (therapistMatch && method === 'PATCH') {
+    const id = integer(therapistMatch[1], 'Therapist', 1, 1000000);
+    const [rows] = await db.execute('SELECT * FROM therapists WHERE id = ?', [id]);
+    if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Therapist not found.');
+    const name = string(input.name ?? rows[0].name, 'Therapist name', 140);
+    const active = input.active === undefined ? Boolean(rows[0].active) : input.active === true;
+    await db.execute('UPDATE therapists SET name=?, active=? WHERE id=?', [name, active ? 1 : 0, id]);
+    return json(response, 200, { data: { id, saved: true } });
+  }
+  if (path === '/api/admin/settings' && method === 'GET') return json(response, 200, { data: { settings: await settings(db) } });
+  if (path === '/api/admin/settings' && method === 'PATCH') {
+    const entries = Object.entries(input);
+    if (!entries.length || entries.some(([key]) => !settingNames.has(key))) throw bad('Choose a valid setting.');
+    const current = await settings(db);
+    const next = { ...current };
+    for (const [key, value] of entries) {
+      if (key === 'whatsapp_phone') next[key] = phone(value).replace(/\D/g, '');
+      else if (key === 'booking_enabled') { if (typeof value !== 'boolean') throw bad('Booking enabled must be true or false.'); next[key] = value; }
+      else if (key === 'opening_hours') next[key] = validHours(value);
+      else next[key] = string(value, key, 500);
+    }
+    if (next.booking_enabled && !Object.values(next.opening_hours || {}).some(rows => Array.isArray(rows) && rows.length)) throw bad('Set opening hours before enabling online booking.');
+    for (const [key] of entries) await db.execute('UPDATE site_settings SET setting_value = ? WHERE setting_key = ?', [JSON.stringify(next[key]), key]);
+    return json(response, 200, { data: { settings: next } });
+  }
+  throw new HttpError(404, 'NOT_FOUND', 'API route not found.');
+}
