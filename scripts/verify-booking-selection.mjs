@@ -63,7 +63,20 @@ try {
   assert.match(await closed.locator('#booking-form .booking-availability-status').innerText(), /studio closed/i);
   assert.equal(await closed.locator('#booking-form [name=date]').inputValue(), '');
   await closed.close();
-  process.stdout.write('Booking selection, selected-day times, stale-slot clearing and accessible closed-day reason verified.\n');
+  const slowOptions = await browser.newPage();
+  await slowOptions.route('**/api/booking/options', async route => {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    await route.fulfill({ json: { data: { enabled: false, minDate: today, maxDate: plusDays(60), services, therapists: [] } } });
+  });
+  await slowOptions.goto(`${origin}/?booking=open`, { waitUntil: 'domcontentloaded' });
+  assert.equal(await slowOptions.locator('#booking-form [name=treatment]').isDisabled(), true);
+  assert.equal(await slowOptions.locator('#booking-form [name=date]').isDisabled(), true);
+  await slowOptions.waitForFunction(() => document.querySelector('#booking-form [name=treatment]')?.options.length === 3);
+  assert.equal(await slowOptions.locator('#booking-form [name=treatment]').isEnabled(), true);
+  await slowOptions.locator('#booking-form [name=treatment]').selectOption('1');
+  assert.equal(await slowOptions.locator('#booking-form [name=date]').isEnabled(), true);
+  await slowOptions.close();
+  process.stdout.write('Booking selection, selected-day times, stale-slot clearing, closed-day reason and slow-options gate verified.\n');
 } finally {
   await browser.close();
 }

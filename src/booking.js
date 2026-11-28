@@ -75,6 +75,9 @@ export function initBooking({ whatsapp }) {
   const time = form.elements.time;
   const people = form.elements.people;
   treatment.querySelectorAll('option').forEach(option => { if (/not sure/i.test(option.textContent || '')) option.remove(); });
+  const fallbackTreatmentOptions = treatment.innerHTML;
+  treatment.innerHTML = '<option value="">Loading treatments…</option>';
+  treatment.disabled = true;
   const status = form.querySelector('.form-status');
   const submit = form.querySelector('.form-submit');
   const heading = form.querySelector('.form-heading');
@@ -333,6 +336,7 @@ export function initBooking({ whatsapp }) {
     renderDays();
     services = Array.isArray(options?.services) ? options.services : [];
     treatment.innerHTML = '<option value="">Select a treatment</option>' + services.map(service => `<option value="${escapeHtml(service.id)}">${escapeHtml(service.name)}${Number(service.durationMinutes) > 0 ? ` · ${Number(service.durationMinutes)} min` : ''}</option>`).join('');
+    treatment.disabled = !services.length;
     if (!services.length) flowNote.textContent = 'Treatment booking is currently unavailable. Please contact Casa Hijama directly on WhatsApp.';
     updateDayGate();
     renderDays();
@@ -348,7 +352,14 @@ export function initBooking({ whatsapp }) {
     time.disabled = true;
     flowNote.textContent = 'Choose a treatment, date and time. Times shown are in South Africa time; the team confirms every request.';
     loadSlots();
-  }).catch(() => { flowNote.textContent = 'Live times are unavailable. Choose a preferred arrival window; it is not treatment duration and holds no slot.'; });
+  }).catch(() => {
+    treatment.innerHTML = fallbackTreatmentOptions;
+    treatment.disabled = false;
+    updateDayGate();
+    renderDays();
+    loadSlots();
+    flowNote.textContent = 'Live times are unavailable. Choose a named treatment and preferred arrival window; no slot is held.';
+  });
 
   form.addEventListener('click', event => {
     const dayButton = event.target.closest('[data-booking-day]');
