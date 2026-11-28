@@ -96,8 +96,41 @@ try {
     await call(`/api/admin/bookings/${firstId}/schedule`, 'PATCH', { serviceId: 1, therapistId: 1, date, time: '19:00' }, 400, true);
     const released = (await call(`/api/booking/availability?date=${date}&serviceId=1&therapistId=1`)).result;
     assert(released.slots.some(slot => slot.time === '09:00' && slot.available));
+
+    // A 45-minute session with a 30-minute gap holds 09:00–10:15, so the
+    // first available 30-minute-grid start is 10:30 for this therapist.
+    await call('/api/admin/services/3', 'PATCH', { durationMinutes: 45, bufferMinutes: 30 }, 200, true);
+    const request45 = time => ({ requestId: randomUUID(), name: 'Forty-five Minute Guest', phone: '0712345678',
+      serviceId: 3, therapistId: 2, date, time, people: 1, consent: true });
+    const saved45 = (await call('/api/booking/request', 'POST', request45('09:00'), 201)).result;
+    const booking45 = (await call('/api/admin/bookings', 'GET', undefined, 200, true)).result.bookings.find(row => row.reference === saved45.reference);
+    assert(booking45);
+    const availability30 = (await call(`/api/booking/availability?date=${date}&serviceId=3&therapistId=2`)).result;
+    for (const time of ['09:00', '09:30', '10:00']) {
+      assert(availability30.slots.some(slot => slot.time === time && !slot.available), `${time} must overlap a 45+30 hold`);
+    }
+    assert(availability30.slots.some(slot => slot.time === '10:30' && slot.available));
+    await call('/api/booking/request', 'POST', request45('10:00'), 409);
+    const count30 = await db.execute('SELECT COUNT(*) AS n FROM bookings WHERE service_id=3 AND therapist_id=2 AND booking_date=?', [date]);
+    assert.equal(count30[0][0].n, 1);
+    const held30 = await db.execute('SELECT start_minute, end_minute FROM bookings WHERE id=?', [booking45.id]);
+    assert.deepEqual([held30[0][0].start_minute, held30[0][0].end_minute], [540, 615]);
+
+    // Increasing only the gap extends the same saved booking to 10:45.
+    // 10:30 must close, while 11:00 remains available.
+    await call('/api/admin/services/3', 'PATCH', { bufferMinutes: 60 }, 200, true);
+    const availability60 = (await call(`/api/booking/availability?date=${date}&serviceId=3&therapistId=2`)).result;
+    for (const time of ['09:00', '09:30', '10:00', '10:30']) {
+      assert(availability60.slots.some(slot => slot.time === time && !slot.available), `${time} must overlap a 45+60 hold`);
+    }
+    assert(availability60.slots.some(slot => slot.time === '11:00' && slot.available));
+    await call('/api/booking/request', 'POST', request45('10:30'), 409);
+    const count60 = await db.execute('SELECT COUNT(*) AS n FROM bookings WHERE service_id=3 AND therapist_id=2 AND booking_date=?', [date]);
+    assert.equal(count60[0][0].n, 1);
+    const held60 = await db.execute('SELECT start_minute, end_minute FROM bookings WHERE id=?', [booking45.id]);
+    assert.deepEqual([held60[0][0].start_minute, held60[0][0].end_minute], [540, 645]);
   } finally { await db.end(); }
-  console.log('Casa schedule integration: fresh default, buffer recalculation/conflict rollback, reschedule/conflict rollback passed');
+  console.log('Casa schedule integration: default, buffer rollback, reschedule and 45-minute occupancy with 30/60-minute gaps passed');
 } finally {
   child.kill();
   await admin.query(`DROP DATABASE IF EXISTS \`${dbName}\``);
