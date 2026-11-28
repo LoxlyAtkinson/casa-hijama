@@ -2,6 +2,63 @@ import './booking.css';
 
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 const manualWindows = ['Morning (09:00–12:00)', 'Afternoon (12:00–15:00)', 'Late afternoon (15:00–18:00)'];
+const sastToday = () => {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Johannesburg', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+};
+const addDays = (date, days) => { const value = new Date(`${date}T00:00:00Z`); value.setUTCDate(value.getUTCDate() + days); return value.toISOString().slice(0, 10); };
+
+export function mountBookingDialog({ bookingMarkup, route }) {
+  if (route === '/admin') return;
+  const staging = document.createElement('div');
+  staging.innerHTML = bookingMarkup;
+  const form = document.querySelector('#booking-form') || staging.querySelector('#booking-form');
+  if (!form) return;
+  const homeSection = document.querySelector('#book');
+  if (homeSection) {
+    const action = document.createElement('div');
+    action.className = 'booking-teaser-action';
+    action.innerHTML = '<span class="eyebrow">YOUR NEXT STEP</span><strong>Choose a day that works for you.</strong><p>Open a focused booking space to explore dates and send your request.</p><a class="button button-primary" href="/?booking=open">Open booking <span aria-hidden="true">↗</span></a>';
+    homeSection.querySelector('.booking-grid')?.append(action);
+  }
+  const dialog = document.createElement('dialog');
+  dialog.id = 'booking-dialog';
+  dialog.className = 'booking-dialog';
+  dialog.setAttribute('aria-labelledby', 'booking-dialog-title');
+  dialog.innerHTML = `<div class="booking-dialog-shell"><aside class="booking-dialog-intro"><span class="eyebrow">CASA HIJAMA · ATHLONE</span><h2 id="booking-dialog-title" tabindex="-1">Make space<br><em>for yourself.</em></h2><p>Choose your preferred treatment and day. Casa Hijama reviews every request before confirming an appointment.</p><div class="booking-dialog-assurance"><span>01 &nbsp; Choose a time</span><span>02 &nbsp; Send your details</span><span>03 &nbsp; Hear from our team</span></div><p class="booking-dialog-contact">Prefer a conversation? <a href="tel:0838738292">083 873 8292</a></p></aside><div class="booking-dialog-main"><button type="button" class="booking-dialog-close" aria-label="Close booking">×</button><div class="booking-dialog-form-slot"></div><section class="booking-confirmation" hidden aria-labelledby="booking-confirmation-title"><span class="booking-confirmation-icon" aria-hidden="true">✓</span><span class="eyebrow">APPOINTMENT REQUEST</span><h2 id="booking-confirmation-title" tabindex="-1">Request received.</h2><p class="booking-confirmation-copy">Your preferred time is held for review. The Casa Hijama team will confirm the appointment with you.</p><div class="booking-confirmation-card"><span>YOUR REFERENCE</span><strong data-booking-confirmation="reference"></strong><dl><div><dt>Treatment</dt><dd data-booking-confirmation="treatment"></dd></div><div><dt>Preferred time</dt><dd data-booking-confirmation="when"></dd></div><div><dt>Therapist</dt><dd data-booking-confirmation="therapist"></dd></div><div><dt>Status</dt><dd>Waiting for Casa Hijama to confirm</dd></div></dl></div><a class="button button-primary booking-confirmation-whatsapp" target="_blank" rel="noopener">Continue on WhatsApp <span aria-hidden="true">↗</span></a><p class="booking-confirmation-footnote">Your request is saved. WhatsApp opens only if you choose to continue there.</p><button type="button" class="booking-new-request">Make another request</button></section></div></div>`;
+  dialog.querySelector('.booking-dialog-form-slot').append(form);
+  document.body.append(dialog);
+  let opener = null;
+  let oldOverflow = '';
+  const open = (element) => {
+    if (dialog.open) return;
+    opener = element instanceof HTMLElement ? element : document.activeElement;
+    oldOverflow = document.body.style.overflow;
+    dialog.showModal();
+    document.body.style.overflow = 'hidden';
+    dialog.querySelector('#booking-dialog-title')?.focus();
+  };
+  const close = () => {
+    if (!dialog.open) return;
+    dialog.close();
+    document.body.style.overflow = oldOverflow;
+    if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+  };
+  dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+  dialog.querySelector('.booking-dialog-close').addEventListener('click', close);
+  document.querySelectorAll('a[href="#book"],a[href="/#book"]').forEach(link => link.setAttribute('href', '/?booking=open'));
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href="/?booking=open"]');
+    if (!link) return;
+    event.preventDefault();
+    open(link);
+  });
+  if (new URLSearchParams(location.search).get('booking') === 'open' || location.hash === '#book') {
+    if (location.hash === '#book') history.replaceState(null, '', location.pathname + location.search);
+    queueMicrotask(() => open(null));
+  }
+  return { dialog, open, close };
+}
 
 export function initBooking({ whatsapp }) {
   const form = document.querySelector('#booking-form');
@@ -46,9 +103,9 @@ export function initBooking({ whatsapp }) {
   let services = [];
   let slotsVersion = 0;
   let requestId = null;
-  let minDate = '';
-  let maxDate = '';
-  let visibleMonth = '';
+  let minDate = sastToday();
+  let maxDate = addDays(minDate, 60);
+  let visibleMonth = minDate.slice(0, 7);
 
   const changeMonth = (month, step) => {
     const [year, index] = month.split('-').map(Number);
@@ -89,13 +146,43 @@ export function initBooking({ whatsapp }) {
   };
 
   const fallbackMessage = fields => `Assalamu alaikum Casa Hijama, I would like to request an appointment.\n\nName: ${fields.get('name')}\nPhone / WhatsApp: ${fields.get('phone')}\nEmail: ${fields.get('email') || 'Not provided'}\nTreatment: ${enabled ? services.find(service => String(service.id) === String(fields.get('treatment')))?.name || fields.get('treatment') : fields.get('treatment')}\nPreferred date: ${fields.get('date')}\nPreferred time: ${fields.get('time')}\nPreferred therapist: ${enabled ? therapist.selectedOptions[0]?.textContent || 'No preference' : fields.get('therapist')}\nNumber of people: ${fields.get('people')}\nAdditional information: ${fields.get('notes') || 'None'}\n\nI understand this is a request until confirmed.`;
-  const addStatusLink = (message, url, label, autoOpen = false) => {
+  const addStatusLink = (message, url, label) => {
     status.textContent = `${message} `;
     const link = document.createElement('a');
     link.href = url; link.target = '_blank'; link.rel = 'noopener'; link.textContent = label;
     status.append(link);
-    if (autoOpen) link.click();
   };
+  const confirmation = form.closest('.booking-dialog')?.querySelector('.booking-confirmation');
+  const showConfirmation = (result, fields, url) => {
+    if (!confirmation) { addStatusLink(`Request ${result.reference} is saved and waiting for confirmation.`, url, 'Continue on WhatsApp ↗'); return; }
+    confirmation.querySelector('[data-booking-confirmation=reference]').textContent = result.reference;
+    confirmation.querySelector('[data-booking-confirmation=treatment]').textContent = treatment.selectedOptions[0]?.textContent?.split(' · ')[0] || 'Treatment to confirm';
+    confirmation.querySelector('[data-booking-confirmation=when]').textContent = `${longDate(String(fields.get('date')))} at ${String(fields.get('time'))} SAST`;
+    confirmation.querySelector('[data-booking-confirmation=therapist]').textContent = therapist.selectedOptions[0]?.textContent || 'No preference';
+    confirmation.querySelector('.booking-confirmation-whatsapp').href = url;
+    form.hidden = true;
+    confirmation.hidden = false;
+    form.closest('.booking-dialog')?.classList.add('is-confirmed');
+    form.closest('.booking-dialog-main')?.scrollTo({ top: 0 });
+    form.closest('.booking-dialog-shell')?.scrollTo({ top: 0 });
+    confirmation.querySelector('#booking-confirmation-title')?.focus();
+  };
+  confirmation?.querySelector('.booking-new-request').addEventListener('click', () => {
+    confirmation.hidden = true;
+    form.hidden = false;
+    form.closest('.booking-dialog')?.classList.remove('is-confirmed');
+    form.reset();
+    date.value = '';
+    time.value = '';
+    status.textContent = '';
+    requestId = null;
+    canReserve = false;
+    submit.disabled = false;
+    submit.innerHTML = 'Continue to WhatsApp <span aria-hidden="true">↗</span>';
+    renderDays();
+    loadSlots();
+    treatment.focus();
+  });
   const manualTimeOptions = () => {
     time.innerHTML = '<option value="">Select a preferred time</option>' + manualWindows.map(window => `<option>${escapeHtml(window)}</option>`).join('');
     time.disabled = false;
@@ -107,7 +194,11 @@ export function initBooking({ whatsapp }) {
     canReserve = false;
     time.value = '';
     renderSelection();
-    if (!enabled) { renderTimeButtons(manualWindows); return; }
+    if (!enabled) {
+      manualTimeOptions();
+      slotStatus.textContent = date.value ? 'Choose a preferred time window. No slot is held by this enquiry.' : 'Choose a preferred day and time window. No slot is held by this enquiry.';
+      return;
+    }
     if (people.value !== '1') {
       manualTimeOptions();
       slotStatus.textContent = 'Group appointments are arranged by our team. Select a preferred time window and send a WhatsApp request.';
@@ -152,25 +243,33 @@ export function initBooking({ whatsapp }) {
     }
   }
 
+  date.min = minDate;
+  date.max = maxDate;
+  livePanel.hidden = false;
+  renderDays();
+  manualTimeOptions();
+  slotStatus.textContent = 'Choose a preferred day and time window. No slot is held by this enquiry.';
   fetch('/api/booking/options', { headers: { Accept: 'application/json' } }).then(async response => {
     if (!response.ok) throw new Error('Booking options unavailable');
     const result = await response.json();
     const options = result.data;
-    if (!options?.enabled || !Array.isArray(options.services) || !options.services.length) return;
-    enabled = true;
-    services = options.services;
-    livePanel.hidden = false;
-    treatment.innerHTML = '<option value="">Select a treatment</option>' + services.map(service => `<option value="${escapeHtml(service.id)}">${escapeHtml(service.name)} · ${Number(service.durationMinutes) || 60} min</option>`).join('');
-    therapist.innerHTML = '<option value="any">No preference</option>' + (options.therapists || []).map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}${item.gender ? ` (${escapeHtml(item.gender)})` : ''}</option>`).join('');
-    if (options.minDate) date.min = minDate = options.minDate;
-    if (options.maxDate) date.max = maxDate = options.maxDate;
+    if (options?.minDate) date.min = minDate = options.minDate;
+    if (options?.maxDate) date.max = maxDate = options.maxDate;
     visibleMonth = minDate.slice(0, 7);
     renderDays();
+    if (!options?.enabled || !Array.isArray(options.services) || !options.services.length) {
+      flowNote.textContent = 'Live booking is currently closed. Choose a preferred date and time window; the team will confirm what is possible on WhatsApp. No slot is held.';
+      return;
+    }
+    enabled = true;
+    services = options.services;
+    treatment.innerHTML = '<option value="">Select a treatment</option>' + services.map(service => `<option value="${escapeHtml(service.id)}">${escapeHtml(service.name)} · ${Number(service.durationMinutes) || 60} min</option>`).join('');
+    therapist.innerHTML = '<option value="any">No preference</option>' + (options.therapists || []).map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}${item.gender ? ` (${escapeHtml(item.gender)})` : ''}</option>`).join('');
     time.innerHTML = '<option value="">Choose treatment and date first</option>';
     time.disabled = true;
     flowNote.textContent = 'Choose a treatment, date and time. Times shown are in South Africa time; the team confirms every request.';
     loadSlots();
-  }).catch(() => { flowNote.textContent = 'Live times are unavailable. You can still send a preferred date and time by WhatsApp; the team will confirm what is possible.'; });
+  }).catch(() => { flowNote.textContent = 'Live times are unavailable. Choose a preferred date and time window; the team will confirm what is possible on WhatsApp. No slot is held.'; });
 
   form.addEventListener('click', event => {
     const dayButton = event.target.closest('[data-booking-day]');
@@ -194,7 +293,7 @@ export function initBooking({ whatsapp }) {
     const fields = new FormData(form);
     const manualUrl = whatsapp(fallbackMessage(fields));
     if (!enabled || people.value !== '1' || !canReserve) {
-      addStatusLink('Your preferred time is ready to send. No slot has been reserved.', manualUrl, 'Open WhatsApp here ↗', true);
+      addStatusLink('Your preferred time is ready to send. No slot has been reserved.', manualUrl, 'Open WhatsApp here ↗');
       return;
     }
     if (submit.disabled) return;
@@ -215,8 +314,7 @@ export function initBooking({ whatsapp }) {
       }
       if (!result.data?.reference) throw new Error('We could not verify the saved request.');
       const url = /^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(String(result.data.whatsappUrl || '')) ? result.data.whatsappUrl : manualUrl;
-      addStatusLink(`Request ${result.data.reference} is saved and waiting for confirmation.`, url, 'Continue on WhatsApp ↗', true);
-      submit.innerHTML = 'Request saved <span aria-hidden="true">✓</span>';
+      showConfirmation(result.data, fields, url);
       return;
     } catch (error) {
       addStatusLink(`${error.message} If you use WhatsApp instead, no online slot will be held.`, manualUrl, 'Ask the team on WhatsApp ↗');

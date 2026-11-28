@@ -6,7 +6,7 @@ import { initScrollMotion } from './scroll-motion.js';
 import products from '../products.json';
 import { shopPage, initShop, setShopWhatsappPhone } from './shop.js';
 import { bodyJourney, initBodyJourney } from './body-journey.js';
-import { initBooking } from './booking.js';
+import { initBooking, mountBookingDialog } from './booking.js';
 import { adminPage, initAdmin } from './admin.js';
 import { teamSection, initTeamSection } from './team.js';
 
@@ -72,6 +72,7 @@ function init(){const route=(location.pathname.startsWith(BASE)?location.pathnam
  const menu=document.querySelector('.mobile-nav');const menuButton=document.querySelector('.menu-toggle');menuButton?.addEventListener('click',e=>{menu.hidden=!menu.hidden;e.currentTarget.setAttribute('aria-expanded',String(!menu.hidden));e.currentTarget.setAttribute('aria-label',menu.hidden?'Open menu':'Close menu');e.currentTarget.textContent=menu.hidden?'☰':'×'});
  document.querySelectorAll('.mobile-nav a').forEach(a=>a.addEventListener('click',()=>{menu.hidden=true;menuButton.setAttribute('aria-expanded','false');menuButton.setAttribute('aria-label','Open menu');menuButton.textContent='☰'}));
  const date=document.querySelector('input[name=date]');if(date){const now=new Date();date.min=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;}
+ mountBookingDialog({ bookingMarkup: booking(), route });
  initBooking({ whatsapp });
  initShop();
  fetch('/api/site-content', { headers: { Accept: 'application/json' } }).then(async response => {
@@ -103,6 +104,6 @@ function init(){const route=(location.pathname.startsWith(BASE)?location.pathnam
   if (route === '/products' && content.shop_intro) document.querySelector('.catalog-intro>p').textContent = content.shop_intro;
  }).catch(() => { /* Existing page copy and WhatsApp number remain available. */ });
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;if(!reduced&&'IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>entries.forEach(x=>{if(x.isIntersecting){x.target.classList.add('in-view');observer.unobserve(x.target)}}),{threshold:.1});document.querySelectorAll('.reveal').forEach(x=>observer.observe(x))}else document.querySelectorAll('.reveal').forEach(x=>x.classList.add('in-view'));
- if(location.hash)setTimeout(()=>document.querySelector(location.hash)?.scrollIntoView(),80);
+ if(location.hash && location.hash !== '#book')setTimeout(()=>document.querySelector(location.hash)?.scrollIntoView(),80);
 }
 init();
