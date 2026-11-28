@@ -60,6 +60,7 @@ async function initialize(db) {
     await migrateBookingNotifications(connection);
     await migrateEnquiryNotifications(connection);
     await migrateInboxReceipts(connection);
+    await migrateOrderStockIndex(connection);
     await bootstrapAdmin(connection);
     await ensureMediaSchema(connection);
     await ensureContentCmsSchema(connection);
@@ -205,6 +206,16 @@ async function migrateInboxReceipts(connection) {
   for (const [name, definition] of missing) {
     if (!present.has(name)) await connection.query(`ALTER TABLE notification_test_sends ADD COLUMN ${name} ${definition}`);
   }
+  await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
+async function migrateOrderStockIndex(connection) {
+  const migration = '008-order-stock-index';
+  const [applied] = await connection.execute('SELECT version FROM schema_migrations WHERE version = ?', [migration]);
+  if (applied.length) return;
+  const [indexes] = await connection.execute(`SELECT INDEX_NAME FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_items' AND INDEX_NAME = 'idx_order_items_product_order'`);
+  if (!indexes.length) await connection.query('CREATE INDEX idx_order_items_product_order ON order_items (product_id, order_id)');
   await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
 }
 

@@ -1,0 +1,592 @@
+{
+  "reviewer": "/root/accessibility_blind_review",
+  "authored_by": "/root/accessibility_blind_review",
+  "builders": [
+    "/root/cms_accessibility_acceptance",
+    "/root"
+  ],
+  "run_id": "casa-cms-accessibility-r3-20261128-214934",
+  "contract": {
+    "path": "../contract-and-section-map.md",
+    "sha256": "319327d1ab2fe4671a4d5a5cf4aa902c441ad442c6aca25ee15398f492046c8e"
+  },
+  "sources": [
+    {
+      "path": "../../../src/admin.js",
+      "sha256": "4453e8cee199a4920341f68fdf0977964b80f7cdd43d5722ee08feb4d8875b2b"
+    },
+    {
+      "path": "../../../src/admin.css",
+      "sha256": "76299374aa5bfecdb449c965f0552c89d6ad6156bae601a1ebaa5a4fd8c2a110"
+    },
+    {
+      "path": "../../../src/booking.js",
+      "sha256": "b298aef4b7ba944d0e62be20ea29fea878b88f03057b4968f60195d02a9545be"
+    },
+    {
+      "path": "../../../src/booking.css",
+      "sha256": "c010ab80f3846c8d88f0c7fd87b98ebe555365154ce6b5804725ba54c2d27944"
+    },
+    {
+      "path": "../../../src/content-editor.js",
+      "sha256": "5bd53b82f6a3405fdeb9b4b58309142a024e86d5b1ad6d47e16b41282328327e"
+    },
+    {
+      "path": "../../../src/content-editor.css",
+      "sha256": "65edcc5b4f7b1f350f0f9ca054979f08fd12e1133222a86be2d218c4e1a71d1a"
+    },
+    {
+      "path": "../../../src/whatsapp-enquiry.js",
+      "sha256": "9f28aeb66275603235b449797a6c1c3f656b26ad57a809b0f8eedd0cd0076762"
+    },
+    {
+      "path": "../../../src/whatsapp-enquiry.css",
+      "sha256": "4e3be3bfee6b61eaad769d5d7958882da5af07b5119020b133b2fb713dd20c5e"
+    },
+    {
+      "path": "../../../server/admin-api.mjs",
+      "sha256": "2bb39db35c8a47d3747f788395820edfa8bd8f5be66457710715ff6c4f1ffcdd"
+    },
+    {
+      "path": "../../../server/booking-admin.mjs",
+      "sha256": "b31234498dadca03cca6ce35645563b14f6cba0bd504c6b59072395eec8fd373"
+    },
+    {
+      "path": "../../../server/notifications.mjs",
+      "sha256": "1e5dbcad819c5e93cdeb79db5cafa4f50006edd1d8cff690816b0837621c084c"
+    },
+    {
+      "path": "../../../dist/index.html",
+      "sha256": "89c9b839b3b1c54af89a9ccf8c73584a7145961cc78062adcd831a1881442c0e"
+    },
+    {
+      "path": "../../../dist/assets/GLTFLoader-B33phm9x.js",
+      "sha256": "7405d9e19a3ea1161cfe0b199fd7e5df0123336fdda9e44762cae48be5166b97"
+    },
+    {
+      "path": "../../../dist/assets/index-ByiDlcIf.js",
+      "sha256": "84bfa5501f4f88b1904ee4944a85a5d1d6d2984e4147de1d9cc1953cf857bd12"
+    },
+    {
+      "path": "../../../dist/assets/index-ZPmCd0Z9.css",
+      "sha256": "7eb6afeab567d4a5e40a5689bf7f95181421340c267ea395f18a1f82f4ee2fb7"
+    },
+    {
+      "path": "../../../dist/assets/three.module-Dljb2UHm.js",
+      "sha256": "7142398df588af1a1c38029f1cb11568ca3a23521f3720a7de23c56bd6d448ee"
+    },
+    {
+      "path": "../../../scripts/verify-cms-accessibility.mjs",
+      "sha256": "be1e2977c749c808c1234abb8ac5ed7c7918f896d081af018f5684e620bc3493"
+    }
+  ],
+  "artifacts": {
+    "admin-overview-1280.png": {
+      "path": "../evidence/admin-overview-1280.png",
+      "sha256": "0d98519947c93b17cf46ee7236d2daf12bb4538cf755612c1c6f88fbd651d54c",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "admin-overview",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "timestamp": "2026-11-28T21:49:17.194Z"
+    },
+    "availability-1280.png": {
+      "path": "../evidence/availability-1280.png",
+      "sha256": "eca79e969f815121c8fd15091ff4d4c1a8a1e93c93b43d49e19242b42341cd1c",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "availability-desktop-keyboard",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "timestamp": "2026-11-28T21:49:17.647Z"
+    },
+    "availability-390.png": {
+      "path": "../evidence/availability-390.png",
+      "sha256": "3720a97150128ada643160e9d2b4fce490f9ac6d7cf7581c4a32465c15edeaf3",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "availability-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:17.765Z"
+    },
+    "availability-lower-390.png": {
+      "path": "../evidence/availability-lower-390.png",
+      "sha256": "f2b25af2d32a0fe9adaa3f5d0f4395748bfc71300ade7430e69767f1268c57d1",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "availability-lower-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:17.916Z"
+    },
+    "availability-keyboard-save-390.png": {
+      "path": "../evidence/availability-keyboard-save-390.png",
+      "sha256": "e3ca7388c73bddbeb6d3297cfddfd9c15135a3dc5c4907f04720cfbe02e22de9",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "availability-keyboard-save",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:18.950Z"
+    },
+    "availability-persisted-390.png": {
+      "path": "../evidence/availability-persisted-390.png",
+      "sha256": "fc22069387efb00f2d2292660a495d02e932f270165fdbc044de51253c0572db",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "availability-persisted-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:19.904Z"
+    },
+    "bookings-1280.png": {
+      "path": "../evidence/bookings-1280.png",
+      "sha256": "37d20b1467295a535ce5dae5fab744cf566239b54a14bebc6d8869c6afd21e41",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "bookings-desktop-keyboard",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "timestamp": "2026-11-28T21:49:20.686Z"
+    },
+    "bookings-390.png": {
+      "path": "../evidence/bookings-390.png",
+      "sha256": "a4afc3e33e418d0bb0c0682472f1f2dd275e8ea411f67e3dd672c09207527e13",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "bookings-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:20.769Z"
+    },
+    "bookings-lower-390.png": {
+      "path": "../evidence/bookings-lower-390.png",
+      "sha256": "79a3b2c5f081d247eac3ed60427901a3532ecbe75a4f82c0b2e4b47cebcfaddc",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "bookings-lower-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:20.902Z"
+    },
+    "booking-confirmed-390.png": {
+      "path": "../evidence/booking-confirmed-390.png",
+      "sha256": "a294d3aeaa799aca49714a20561f6c851f276f5af6d8f3e5c9c1735ff93db373",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "booking-confirmed-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:21.400Z"
+    },
+    "booking-rescheduled-390.png": {
+      "path": "../evidence/booking-rescheduled-390.png",
+      "sha256": "f75944465b2f8c2b96b47f2ba8963940427bdfc7ef52b158b9e9e0b9d1523fe4",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "booking-rescheduled-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:21.897Z"
+    },
+    "content-1280.png": {
+      "path": "../evidence/content-1280.png",
+      "sha256": "012d719a6e1db8ab8df8c03ee3ca62149216d5d063d7b121d1b2f283e56e1f89",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "content-desktop-keyboard",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "timestamp": "2026-11-28T21:49:22.208Z"
+    },
+    "content-390.png": {
+      "path": "../evidence/content-390.png",
+      "sha256": "0807cf1d7e1bf82075dfd71685a168c4e55e7a06d04cdd2faa229b709b422073",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "content-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:22.315Z"
+    },
+    "content-lower-390.png": {
+      "path": "../evidence/content-lower-390.png",
+      "sha256": "8a9bdabf9f79c5930219e1bc0d24e18b15ecdb999bd37d0d7c13983f13f4446d",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "content-lower-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:22.416Z"
+    },
+    "content-search-empty-390.png": {
+      "path": "../evidence/content-search-empty-390.png",
+      "sha256": "23506b14b2283eadf59fa792abc5c09c8a045a65ffbde23f714a1ce905d3c0a9",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "content-keyboard-no-match",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:22.580Z"
+    },
+    "content-draft-saved-390.png": {
+      "path": "../evidence/content-draft-saved-390.png",
+      "sha256": "e12668e35e26809506ad400cd604c3d41e7fd252fb0fcb6419db69667451b842",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "content-draft-saved-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:23.045Z"
+    },
+    "content-preview-390.png": {
+      "path": "../evidence/content-preview-390.png",
+      "sha256": "6c549939955e3af3028a87afae43f8b997f7f03628b1caba53c1c5db5a88b556",
+      "kind": "screenshot",
+      "route": "/",
+      "state": "content-private-preview-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:24.649Z"
+    },
+    "content-published-390.png": {
+      "path": "../evidence/content-published-390.png",
+      "sha256": "1741ec4c6b56c90a9b7f28fb5c84f4789832e68985e0717182f2c188bb7a2d9f",
+      "kind": "screenshot",
+      "route": "/",
+      "state": "content-published-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:27.630Z"
+    },
+    "content-versions-390.png": {
+      "path": "../evidence/content-versions-390.png",
+      "sha256": "eba3614b55afc51eddf2bb23622bbf215e0fbaa790af7f1650d75c11b2d01e4a",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "content-version-history-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:27.752Z"
+    },
+    "content-restored-390.png": {
+      "path": "../evidence/content-restored-390.png",
+      "sha256": "eb1d9cc050cd2080f5cf3e37ce692af95f11ca6f4f22c84e7f65650391227809",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "content-version-restored-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:28.950Z"
+    },
+    "notifications-1280.png": {
+      "path": "../evidence/notifications-1280.png",
+      "sha256": "46640bc31c14b5eefd050cd2243c9a09024e2ba44b5bf5c6abce8abf106651fd",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "notifications-desktop-keyboard",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "timestamp": "2026-11-28T21:49:29.204Z"
+    },
+    "notifications-390.png": {
+      "path": "../evidence/notifications-390.png",
+      "sha256": "2cec9864a9144a9a346d4602aea27e83324f553355a40a3a32af836f3c216dbd",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "notifications-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:29.283Z"
+    },
+    "notifications-lower-390.png": {
+      "path": "../evidence/notifications-lower-390.png",
+      "sha256": "ffc8cfbb52163522716e71969a8446552b2c11d314f9a39710b398de8bd0b148",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "notifications-lower-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:29.384Z"
+    },
+    "notification-failed-390.png": {
+      "path": "../evidence/notification-failed-390.png",
+      "sha256": "92aef63fe40ffd434c1c17c711990f857a9c4aae3d203be4f9d0848830df2143",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "notification-failed-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:29.513Z"
+    },
+    "notification-linked-390.png": {
+      "path": "../evidence/notification-linked-390.png",
+      "sha256": "a2ee8c21c3f3fad4981b5869778c56e167d4593ad0d089ebc394be942c116dcf",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "notification-linked-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:29.664Z"
+    },
+    "notification-reissued-390.png": {
+      "path": "../evidence/notification-reissued-390.png",
+      "sha256": "e3a6570135c3cccbb557edcbd96d11d7395064e2c078d4f3a42db73749ff2198",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "notification-reissued-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:30.150Z"
+    },
+    "notifications-keyboard-error-390.png": {
+      "path": "../evidence/notifications-keyboard-error-390.png",
+      "sha256": "6541dd2b4e8d7504b7c3e30948dddccfee435b1dcb8ab04fcde16e46e1a3d4eb",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "notifications-keyboard-error",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:30.449Z"
+    },
+    "booking-cancelled-390.png": {
+      "path": "../evidence/booking-cancelled-390.png",
+      "sha256": "94f6b556ddb1f8bf467c15730ef50d5a2bf4152c9382e3a4c4a8d3884aa8d676",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "booking-cancelled-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:30.901Z"
+    },
+    "accounts-keyboard-1280.png": {
+      "path": "../evidence/accounts-keyboard-1280.png",
+      "sha256": "4ae4f0fa08a26ea4a40aa1033f611df108e1ffead68d8c59347d2806f38e398e",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "accounts-keyboard-created-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "timestamp": "2026-11-28T21:49:32.043Z"
+    },
+    "accounts-keyboard-form-390.png": {
+      "path": "../evidence/accounts-keyboard-form-390.png",
+      "sha256": "904f28c61a11fe7c8a8dc8abb6b86d51b893b918eb1c6f5e7b762f9fafb9eaf2",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "accounts-keyboard-form-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:32.164Z"
+    },
+    "accounts-keyboard-390.png": {
+      "path": "../evidence/accounts-keyboard-390.png",
+      "sha256": "f1e2631dd511c8eb5b6dc441d58c6fe82b7cff8dd1b22213e4df11d63f032c20",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "accounts-keyboard-created-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:32.262Z"
+    },
+    "notifications-dark-390.png": {
+      "path": "../evidence/notifications-dark-390.png",
+      "sha256": "83cfe070ab0c210b1c0039cde753eec9c097599d9558612bfef3e3105bcc8f73",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "notifications-dark-reduced-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:32.479Z"
+    },
+    "booking-open-390.png": {
+      "path": "../evidence/booking-open-390.png",
+      "sha256": "a84b677594bb8aecdd30452e65190e09bc69487bd374248403beef8c5f8b6068",
+      "kind": "screenshot",
+      "route": "/",
+      "state": "booking-open-dark-reduced-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:34.083Z"
+    },
+    "enquiry-open-390.png": {
+      "path": "../evidence/enquiry-open-390.png",
+      "sha256": "1db0f8d7f47f6fd9d24dd0459076797e035a01626f50f09bde71f128ced00f4e",
+      "kind": "screenshot",
+      "route": "/",
+      "state": "enquiry-open-dark-reduced-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T21:49:34.292Z"
+    },
+    "browser_log": {
+      "path": "../evidence/browser-log.json",
+      "sha256": "967f340c5e90da79476dc9ab85833743bc4ec565d7dcb576d17fd51d48ae0d86",
+      "kind": "browser_log"
+    },
+    "hash_manifest": {
+      "path": "../evidence/artifact-hashes.json",
+      "sha256": "34a1043f6237273a531bed9d1c1e2994bf0824f438f4435c10e078aec7fe4c91",
+      "kind": "manifest"
+    },
+    "historical_focus_failure": {
+      "path": "../evidence/attempt-navigation-focus-failure.json",
+      "sha256": "403c0e62539173972fec630ddd41e9f74acacdb63be910a5f8dafec899fb66e7",
+      "kind": "historical_failure"
+    },
+    "r1_review": {
+      "path": "independent-r1.md",
+      "sha256": "5d69a082f7e90cfcb11600c6696ad7bc4ebf99a1169d1cd85e97071305a968b0",
+      "kind": "review"
+    },
+    "r2_review": {
+      "path": "independent-r2.md",
+      "sha256": "c0e3e191650bd6944d6c4e7145ee2d1215d4be9480929013e58afbd53054c1c1",
+      "kind": "review"
+    },
+    "r3_review": {
+      "path": "independent-r3.md",
+      "sha256": "410ee98cba6560abb9ccd8dcbaf8dcfcdab42bb9f7f2056f30e77eebccc07bcd",
+      "kind": "review"
+    }
+  },
+  "criteria": {
+    "C1": "PASS",
+    "C2": "PASS",
+    "C3": "PASS",
+    "C4": "PASS",
+    "C5": "PASS",
+    "C6": "PASS"
+  },
+  "gates": {
+    "coverage": {
+      "status": "PASS",
+      "evidence": [
+        "browser_log",
+        "booking-rescheduled-390.png",
+        "notification-reissued-390.png",
+        "content-restored-390.png"
+      ]
+    },
+    "composition": {
+      "status": "PASS",
+      "evidence": [
+        "availability-lower-390.png",
+        "bookings-lower-390.png",
+        "content-lower-390.png",
+        "notifications-lower-390.png"
+      ]
+    },
+    "behaviour": {
+      "status": "PASS",
+      "evidence": [
+        "browser_log",
+        "booking-open-390.png",
+        "enquiry-open-390.png"
+      ]
+    },
+    "evidence": {
+      "status": "PASS",
+      "evidence": [
+        "browser_log",
+        "hash_manifest"
+      ]
+    },
+    "independence": {
+      "status": "PASS",
+      "evidence": [
+        "r3_review"
+      ]
+    },
+    "repair_loop": {
+      "status": "PASS",
+      "evidence": [
+        "historical_focus_failure",
+        "r1_review",
+        "r2_review",
+        "browser_log"
+      ]
+    },
+    "completion": {
+      "status": "PASS",
+      "evidence": [
+        "r3_review",
+        "browser_log"
+      ]
+    }
+  },
+  "score": 100,
+  "verdict": "PASS",
+  "unresolved": [],
+  "unverified": []
+}

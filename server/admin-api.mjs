@@ -8,6 +8,7 @@ import { enqueueConfirmationNotices, invalidateStateBoundNotices, notificationRe
 import { handleContentCms, recordImmediateContentSettings } from './content-cms.mjs';
 import { listAdminAudit, recordAdminAudit, sendBusinessExport } from './operations.mjs';
 import { validateOrderTransition } from './order-lifecycle.mjs';
+import { assertStockCanReserve, availableStock, fulfilReservedStock, lockOrderStock, reservedStock, reservedStockSql } from './order-stock.mjs';
 import { deleteUnusedMedia, listMedia, readMediaUploadBody, saveMedia } from './media-cms.mjs';
 
 const cookieName = 'casa_admin_session';
@@ -82,7 +83,7 @@ function productPayload(data, previous = {}) {
   return { name, cat, desc, priceCents, priceLabel: priceLabel(priceCents, data.priceLabel ?? previous.price_label), image, stockStatus, stockQuantity, active, featured };
 }
 
-const productModel = row => ({ id: row.id, name: row.name, cat: row.category, desc: row.description, price: row.price_cents == null ? null : row.price_cents / 100, priceLabel: row.price_label, image: row.image, stockStatus: row.stock_status, stockQuantity: row.stock_quantity, active: Boolean(row.active), featured: Boolean(row.featured) });
+const productModel = row => ({ id: row.id, name: row.name, cat: row.category, desc: row.description, price: row.price_cents == null ? null : row.price_cents / 100, priceLabel: row.price_label, image: row.image, stockStatus: row.stock_status, stockQuantity: row.stock_quantity, reservedQuantity: Number(row.reserved_quantity || 0), availableQuantity: availableStock(row, row.reserved_quantity), active: Boolean(row.active), featured: Boolean(row.featured) });
 
 function validHours(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw bad('Opening hours are invalid.');
@@ -366,7 +367,7 @@ export async function handleAdmin(db, request, response, path, input) {
     return json(response, 200, { data: { pendingOrders: o.n, pendingBookings: b.n, lowStock: p.n } });
   }
   if (path === '/api/admin/products' && method === 'GET') {
-    const [rows] = await db.query('SELECT * FROM products ORDER BY id');
+    const [rows] = await db.query(`SELECT p.*, ${reservedStockSql} AS reserved_quantity FROM products p ORDER BY p.id`);
     return json(response, 200, { data: { products: rows.map(productModel) } });
   }
   if (path === '/api/admin/products' && method === 'POST') {
@@ -385,6 +386,8 @@ export async function handleAdmin(db, request, response, path, input) {
       const [rows] = await connection.execute('SELECT * FROM products WHERE id = ? FOR UPDATE', [id]);
       if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Product not found.');
       const p = productPayload(input, rows[0]);
+      const held = (await reservedStock(connection, [id])).get(id) || 0;
+      if (held && (p.stockQuantity == null || p.stockQuantity < held)) throw new HttpError(409, 'STOCK_RESERVED', `${held} units are held for confirmed orders. Set on-hand stock to at least that amount or resolve those orders first.`);
       await connection.execute(`UPDATE products SET name=?, category=?, description=?, price_cents=?, price_label=?, image=?, stock_status=?, stock_quantity=?, active=?, featured=? WHERE id=?`,
         [p.name, p.cat, p.desc, p.priceCents, p.priceLabel, p.image, p.stockStatus, p.stockQuantity, p.active ? 1 : 0, p.featured ? 1 : 0, id]);
       return { subjectId: id, details: { changedFields: Object.keys(input) }, data: { id, saved: true } };
@@ -401,6 +404,18 @@ export async function handleAdmin(db, request, response, path, input) {
       const status = input.status === undefined ? rows[0].status : string(input.status, 'Status', 32);
       const paymentEvidence = validateOrderTransition(rows[0].status, status, input.paymentEvidence,
         { knownSubtotalCents: rows[0].known_subtotal_cents, hasUnknownPrices: Boolean(rows[0].has_unknown_prices), fulfillmentMethod: rows[0].fulfillment_method });
+      let stockChange = null;
+      if (rows[0].status === 'REQUESTED' && status === 'CONFIRMED') {
+        const stock = await lockOrderStock(connection, id);
+        assertStockCanReserve(stock);
+        stockChange = 'HELD';
+      } else if (status === 'FULFILLED' && rows[0].status === 'PAID') {
+        const stock = await lockOrderStock(connection, id);
+        await fulfilReservedStock(connection, stock);
+        stockChange = 'DEDUCTED';
+      } else if (status === 'CANCELLED' && ['CONFIRMED', 'AWAITING_PAYMENT'].includes(rows[0].status)) {
+        stockChange = 'RELEASED';
+      }
       let paymentLink = input.paymentLink === undefined ? rows[0].payment_link : string(input.paymentLink, 'Payment link', 1000, false) || null;
       if (paymentLink) {
         let parsed;
@@ -410,7 +425,7 @@ export async function handleAdmin(db, request, response, path, input) {
       }
       await connection.execute('UPDATE orders SET status = ?, payment_link = ? WHERE id = ?', [status, paymentLink, id]);
       return { subjectId: id, details: {
-        changedFields: Object.keys(input), fromStatus: rows[0].status, toStatus: status,
+        changedFields: Object.keys(input), fromStatus: rows[0].status, toStatus: status, ...(stockChange ? { stockChange } : {}),
         ...(paymentEvidence ? { reason: `Staff recorded ${paymentEvidence.method} payment of ZAR ${paymentEvidence.amount}; reference ${paymentEvidence.reference}. Gateway verification not performed.`,
           payment: { ...paymentEvidence, verification: 'STAFF_RECORDED' } } : {}),
       }, data: { id, status, paymentLink } };

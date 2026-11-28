@@ -48,7 +48,8 @@ export const statements = [
     unit_price_cents INT NULL,
     price_label VARCHAR(80) NOT NULL,
     FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
-    INDEX idx_order_items_order (order_id)
+    INDEX idx_order_items_order (order_id),
+    INDEX idx_order_items_product_order (product_id, order_id)
   ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS services (
     id INT AUTO_INCREMENT PRIMARY KEY,

@@ -1,0 +1,24 @@
+{
+  "phase": "admin availability",
+  "error": "TimeoutError: locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.admin-page-heading h1').getByText(/Booking setup/i) to be visible\u001b[22m\n",
+  "stack": "locator.waitFor: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('.admin-page-heading h1').getByText(/Booking setup/i) to be visible\u001b[22m\n\n    at C:\\Users\\loxly\\Desktop\\Projects\\Loxly - Personal Projects\\Websites\\Casa Hajima\\scripts\\verify-cms-accessibility.mjs:96:70",
+  "observations": [
+    {
+      "route": "/super-admin",
+      "state": "admin-overview",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "sourceRevision": "7a28463139acad758e431fa47f9d16bab8e74a5b",
+      "adminSourceSha256": "4453e8cee199a4920341f68fdf0977964b80f7cdd43d5722ee08feb4d8875b2b",
+      "buildSha256": "89c9b839b3b1c54af89a9ccf8c73584a7145961cc78062adcd831a1881442c0e",
+      "timestamp": "2026-11-28T21:31:53.298Z",
+      "action": "Sign in with Enter",
+      "expected": "Admin overview and keyboard navigation appear",
+      "actual": "Overview shown; 13 navigation controls",
+      "result": "PASS",
+      "screenshot": "admin-overview-1280.png"
+    }
+  ]
+}
