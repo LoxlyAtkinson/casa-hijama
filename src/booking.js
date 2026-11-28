@@ -96,6 +96,12 @@ export function initBooking({ whatsapp }) {
   timeGrid.after(unavailableGrid);
   const contactRow = form.querySelector('.field-row');
   const emailLabel = form.elements.email.closest('label');
+  form.elements.email.required = true;
+  emailLabel.firstChild.textContent = 'Email *';
+  const emailHelp = document.createElement('small');
+  emailHelp.className = 'booking-email-help';
+  emailHelp.textContent = 'Casa can use this address to contact you about your request.';
+  emailLabel.append(emailHelp);
   const treatmentRow = treatment.closest('.field-row');
   const timeRow = time.closest('.field-row');
   const peopleLabel = people.closest('label');
@@ -334,6 +340,7 @@ export function initBooking({ whatsapp }) {
       return;
     }
     enabled = true;
+    emailHelp.textContent = 'Casa will send confirmation and appointment reminders here if it confirms your online request.';
     therapist.innerHTML = '<option value="any">No preference</option>' + (options.therapists || []).map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}${item.gender ? ` (${escapeHtml(item.gender)})` : ''}</option>`).join('');
     time.innerHTML = '<option value="">Choose treatment and date first</option>';
     time.disabled = true;

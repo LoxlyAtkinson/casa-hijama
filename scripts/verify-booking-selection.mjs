@@ -18,6 +18,7 @@ try {
     await page.route('**/api/booking/availability?**', route => route.fulfill({ json: { data: { date: testDate, slots: [{ time: '09:00', available: true }, { time: '10:00', available: true }] } } }));
     await page.goto(`${origin}/?booking=open`, { waitUntil: 'domcontentloaded' });
     await page.locator('#booking-dialog').waitFor({ state: 'visible' });
+    assert.equal(await page.locator('#booking-form [name=email]').getAttribute('required'), '');
     await page.waitForFunction(() => document.querySelector('#booking-form [name=treatment]')?.options.length === 3);
     assert.equal(await page.locator('#booking-form [name=date]').isDisabled(), true);
     assert.equal(await page.locator('#booking-form [data-booking-day]:not(:disabled)').count(), 0);
