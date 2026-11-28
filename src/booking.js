@@ -14,7 +14,7 @@ export function initBooking({ whatsapp }) {
   const status = form.querySelector('.form-status');
   const submit = form.querySelector('.form-submit');
   const heading = form.querySelector('.form-heading');
-  heading.insertAdjacentHTML('afterend', `<div class="booking-flow-note" role="status">Choose your preferred care and time. Casa Hijama confirms every appointment.</div><div class="booking-availability" hidden><div class="booking-picker-head"><span class="eyebrow">CHOOSE A DAY</span><span>South Africa time · SAST</span></div><div class="booking-date-nav"><button type="button" class="booking-date-prev" aria-label="Previous seven days">←</button><strong class="booking-date-range"></strong><button type="button" class="booking-date-next" aria-label="Next seven days">→</button></div><div class="booking-day-grid" role="group" aria-label="Choose a date"></div><div class="booking-time-heading"><span class="eyebrow">AVAILABLE TIMES</span><p class="booking-availability-status" role="status" aria-live="polite">Choose a treatment and date to see available times.</p></div><div class="booking-time-grid" role="group" aria-label="Choose a time"></div></div>`);
+  heading.insertAdjacentHTML('afterend', `<div class="booking-flow-note" role="status">Choose your preferred care and time. Casa Hijama confirms every appointment.</div><div class="booking-availability" hidden><div class="booking-picker-head"><span class="eyebrow">CHOOSE A DAY</span><span>South Africa time · SAST</span></div><div class="booking-month-card"><div class="booking-date-nav"><button type="button" class="booking-date-prev" aria-label="Previous month">←</button><strong class="booking-date-range"></strong><button type="button" class="booking-date-next" aria-label="Next month">→</button></div><div class="booking-day-grid" role="group" aria-label="Choose a date"></div></div><div class="booking-time-heading"><span class="eyebrow">AVAILABLE TIMES</span><p class="booking-availability-status" role="status" aria-live="polite">Choose a treatment and date to see available times.</p></div><div class="booking-time-grid" role="group" aria-label="Choose a time"></div></div>`);
   const flowNote = form.querySelector('.booking-flow-note');
   const livePanel = form.querySelector('.booking-availability');
   const slotStatus = form.querySelector('.booking-availability-status');
@@ -48,10 +48,13 @@ export function initBooking({ whatsapp }) {
   let requestId = null;
   let minDate = '';
   let maxDate = '';
-  let visibleStart = '';
+  let visibleMonth = '';
 
-  const isoDate = value => new Date(value).toISOString().slice(0, 10);
-  const addDays = (value, days) => isoDate(new Date(`${value}T00:00:00Z`).getTime() + days * 86400000);
+  const changeMonth = (month, step) => {
+    const [year, index] = month.split('-').map(Number);
+    const moved = new Date(Date.UTC(year, index - 1 + step, 1));
+    return `${moved.getUTCFullYear()}-${String(moved.getUTCMonth() + 1).padStart(2, '0')}`;
+  };
   const longDate = value => new Intl.DateTimeFormat('en-ZA', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${value}T00:00:00Z`));
   const renderSelection = () => {
     timeGrid.querySelectorAll('[data-booking-time]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.bookingTime === time.value)));
@@ -65,12 +68,24 @@ export function initBooking({ whatsapp }) {
     renderSelection();
   };
   const renderDays = () => {
-    if (!visibleStart) return;
-    const days = Array.from({ length: 7 }, (_, index) => addDays(visibleStart, index)).filter(day => day >= minDate && day <= maxDate);
-    rangeLabel.textContent = `${longDate(days[0]).replace(/^\w+, /, '')} – ${longDate(days.at(-1)).replace(/^\w+, /, '')}`;
-    dayGrid.innerHTML = days.map(day => { const parts = new Intl.DateTimeFormat('en-ZA', { timeZone: 'UTC', weekday: 'short', day: 'numeric' }).formatToParts(new Date(`${day}T00:00:00Z`)); const weekday = parts.find(part => part.type === 'weekday')?.value || ''; const number = parts.find(part => part.type === 'day')?.value || ''; return `<button type="button" class="booking-day-choice" data-booking-day="${day}" aria-label="${escapeHtml(longDate(day))}" aria-pressed="${String(date.value === day)}"><span>${escapeHtml(weekday)}</span><strong>${escapeHtml(number)}</strong></button>`; }).join('');
-    form.querySelector('.booking-date-prev').disabled = visibleStart <= minDate;
-    form.querySelector('.booking-date-next').disabled = days.at(-1) >= maxDate;
+    if (!visibleMonth) return;
+    const [year, month] = visibleMonth.split('-').map(Number);
+    const first = new Date(Date.UTC(year, month - 1, 1));
+    const firstWeekday = first.getUTCDay();
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const totalCells = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
+    rangeLabel.textContent = new Intl.DateTimeFormat('en-ZA', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(first);
+    const headers = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(name => `<span class="booking-weekday" aria-hidden="true">${name}</span>`).join('');
+    const cells = Array.from({ length: totalCells }, (_, index) => {
+      const number = index - firstWeekday + 1;
+      if (number < 1 || number > daysInMonth) return '<span class="booking-day-spacer" aria-hidden="true"></span>';
+      const day = `${visibleMonth}-${String(number).padStart(2, '0')}`;
+      const unavailable = day < minDate || day > maxDate;
+      return `<button type="button" class="booking-day-choice${day === minDate ? ' is-today' : ''}" data-booking-day="${day}" aria-label="${escapeHtml(longDate(day))}${unavailable ? ', unavailable' : ''}" aria-pressed="${String(date.value === day)}" ${unavailable ? 'disabled' : ''}><strong>${number}</strong></button>`;
+    }).join('');
+    dayGrid.innerHTML = headers + cells;
+    form.querySelector('.booking-date-prev').disabled = visibleMonth <= minDate.slice(0, 7);
+    form.querySelector('.booking-date-next').disabled = visibleMonth >= maxDate.slice(0, 7);
   };
 
   const fallbackMessage = fields => `Assalamu alaikum Casa Hijama, I would like to request an appointment.\n\nName: ${fields.get('name')}\nPhone / WhatsApp: ${fields.get('phone')}\nEmail: ${fields.get('email') || 'Not provided'}\nTreatment: ${enabled ? services.find(service => String(service.id) === String(fields.get('treatment')))?.name || fields.get('treatment') : fields.get('treatment')}\nPreferred date: ${fields.get('date')}\nPreferred time: ${fields.get('time')}\nPreferred therapist: ${enabled ? therapist.selectedOptions[0]?.textContent || 'No preference' : fields.get('therapist')}\nNumber of people: ${fields.get('people')}\nAdditional information: ${fields.get('notes') || 'None'}\n\nI understand this is a request until confirmed.`;
@@ -149,7 +164,7 @@ export function initBooking({ whatsapp }) {
     therapist.innerHTML = '<option value="any">No preference</option>' + (options.therapists || []).map(item => `<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}${item.gender ? ` (${escapeHtml(item.gender)})` : ''}</option>`).join('');
     if (options.minDate) date.min = minDate = options.minDate;
     if (options.maxDate) date.max = maxDate = options.maxDate;
-    visibleStart = minDate;
+    visibleMonth = minDate.slice(0, 7);
     renderDays();
     time.innerHTML = '<option value="">Choose treatment and date first</option>';
     time.disabled = true;
@@ -162,13 +177,13 @@ export function initBooking({ whatsapp }) {
     if (dayButton) { date.value = dayButton.dataset.bookingDay; date.dispatchEvent(new Event('change', { bubbles: true })); return; }
     const timeButton = event.target.closest('[data-booking-time]');
     if (timeButton) { time.value = timeButton.dataset.bookingTime; time.dispatchEvent(new Event('change', { bubbles: true })); return; }
-    if (event.target.closest('.booking-date-prev')) { visibleStart = addDays(visibleStart, -7) < minDate ? minDate : addDays(visibleStart, -7); renderDays(); }
-    if (event.target.closest('.booking-date-next')) { visibleStart = addDays(visibleStart, 7); renderDays(); }
+    if (event.target.closest('.booking-date-prev')) { visibleMonth = changeMonth(visibleMonth, -1); renderDays(); }
+    if (event.target.closest('.booking-date-next')) { visibleMonth = changeMonth(visibleMonth, 1); renderDays(); }
   });
   [treatment, therapist, date, people].forEach(field => field.addEventListener('change', () => {
     requestId = null;
-    if (field === date && visibleStart && (date.value < visibleStart || date.value > addDays(visibleStart, 6))) { visibleStart = date.value; renderDays(); }
-    else if (field === date) renderDays();
+    if (field === date && date.value && visibleMonth !== date.value.slice(0, 7)) visibleMonth = date.value.slice(0, 7);
+    if (field === date) renderDays();
     loadSlots();
   }));
   time.addEventListener('change', () => { requestId = null; renderSelection(); });
