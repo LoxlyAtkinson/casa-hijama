@@ -1,0 +1,305 @@
+{
+  "reviewer": "Independent booking implementation judge r3",
+  "authored_by": "Independent booking implementation judge r3",
+  "builders": [
+    "Codex root booking implementation agent"
+  ],
+  "run_id": "casa-booking-implementation-r3-20261128",
+  "contract": {
+    "path": "../contract-and-section-map.md",
+    "sha256": "6f5d4408c4a8a1dabe79f3ac92a72815c53fd9369be8135756a6ba390d553463"
+  },
+  "sources": [
+    {
+      "path": "../../../src/admin.js",
+      "sha256": "642c279febddedeec461d4f57d1a2e697e0248d105f6a96029d1650ea9ec4ee4"
+    },
+    {
+      "path": "../../../src/admin.css",
+      "sha256": "671a45f4d6b90b5cd4a46c35fca1b376852ee3411c8cb545d239e842d5fe586f"
+    },
+    {
+      "path": "../../../src/booking.js",
+      "sha256": "6cd72f3ef86237daa0d5d60bd11d56bd1c4f63ab4bb99c2c13c9446de13db65a"
+    },
+    {
+      "path": "../../../src/booking.css",
+      "sha256": "c010ab80f3846c8d88f0c7fd87b98ebe555365154ce6b5804725ba54c2d27944"
+    },
+    {
+      "path": "../../../server/admin-api.mjs",
+      "sha256": "d8af2d542883f50ccf9fb906509d1d5e9e1f608146f4c7e2a01e912820938955"
+    },
+    {
+      "path": "../../../server/public-api.mjs",
+      "sha256": "74ae817ee560be50ce7b649709c9d50b95a9a33ddb156fa74e20b50b4a800d45"
+    },
+    {
+      "path": "../../../server/booking-admin.mjs",
+      "sha256": "4b20897c0764ca9032bceaf638001d8cdc5629efa5f90995744b15f465870418"
+    },
+    {
+      "path": "../../../server/notifications.mjs",
+      "sha256": "8fd18ebb1f9223f935175c02520ac17cd2c6e99dc22ef72e779f33e08a32da9b"
+    },
+    {
+      "path": "../../../server/db.mjs",
+      "sha256": "b4065e649e0eb9edcb517e93bbedf9c4f188da1ff59247524317499e5acc90ef"
+    },
+    {
+      "path": "../../../server/migrations/001-init.mjs",
+      "sha256": "46e97fec114ace6404d54809330a6bec1431a8e16c11aec8cec47c07d233b0b2"
+    },
+    {
+      "path": "../../../server/tests/schedule.mjs",
+      "sha256": "5f3a4bb1f3502ab1cea5437e216295deaac0ba26b58f6dfe8afc8b60b4caa73d"
+    },
+    {
+      "path": "../../../server/tests/notifications.mjs",
+      "sha256": "c4b2a5a93e1241a62359cebf39d7f823630ae825e1bce6c4c72447044553ea5c"
+    },
+    {
+      "path": "../../../scripts/verify-booking-selection.mjs",
+      "sha256": "7d65bc6a655be650e5a002e667f1aefb4c01454666ff412a4628a23a8c095616"
+    }
+  ],
+  "artifacts": {
+    "dashboard-initial-1440": {
+      "path": "../evidence/r3/dashboard-initial-1440.png",
+      "sha256": "a98b008fb45abcd2a1fae7d646f7c6eea00d8bdd94ee40f474e00b6ec8ec1f66",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "initial dashboard",
+      "viewport": {
+        "width": 1440,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:03.839Z"
+    },
+    "setup-initial-1440": {
+      "path": "../evidence/r3/setup-initial-1440.png",
+      "sha256": "d55801d76ae094d134b83ae4a36c361ff75cec0b18dae17903029914e687cea2",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "initial setup",
+      "viewport": {
+        "width": 1440,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:04.484Z"
+    },
+    "dashboard-initial-390": {
+      "path": "../evidence/r3/dashboard-initial-390.png",
+      "sha256": "0be843969e9e7b8cc09c3ccff1a0eecfb5dcb6c0bd5e47edb15a03e0e6d65cff",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "initial dashboard",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:07.170Z"
+    },
+    "setup-initial-390": {
+      "path": "../evidence/r3/setup-initial-390.png",
+      "sha256": "e7c53375020b4171277b7b393c142795bcef73e048cf84932f3f2bc0663c6acb",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "initial setup",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:08.414Z"
+    },
+    "weekly-sunday-off": {
+      "path": "../evidence/r3/weekly-sunday-off.png",
+      "sha256": "56e283c891507c42ac6124489f28e586a67ac70f7f292175b8a92ff405fd3ecd",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "weekly hours saved",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:10.061Z"
+    },
+    "live-enabled": {
+      "path": "../evidence/r3/live-enabled.png",
+      "sha256": "bc023f6b36cf42593a519e2ce9d372e9f1cd9b1765c221c2b9b3cf4b9b6f5e31",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "live requests on",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:13.283Z"
+    },
+    "closure-saved": {
+      "path": "../evidence/r3/closure-saved.png",
+      "sha256": "be4fcb3f11646f17113da7c7e0a8f5558862dd9722dd99cbad1d5b094c080d2d",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "closure saved",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:15.948Z"
+    },
+    "closure-removed": {
+      "path": "../evidence/r3/closure-removed.png",
+      "sha256": "d37f6f911893b3e6985a669b10e36dcb9b365429a8f1a728929dd27633aa574e",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "closure removed",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:16.777Z"
+    },
+    "public-closure-keyboard": {
+      "path": "../evidence/r3/public-closure-keyboard.png",
+      "sha256": "5bb9af217bc1d9e755e41f6ce0d595221adc5e50542c19ecf5324380b7a239a3",
+      "kind": "screenshot",
+      "route": "/?booking=open",
+      "state": "closed public day",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:21.786Z"
+    },
+    "public-reopened-slots": {
+      "path": "../evidence/r3/public-reopened-slots.png",
+      "sha256": "3d9b31298d60f957c5b9b47cafd67061224f45b17f7f8c9334958e94bffd6124",
+      "kind": "screenshot",
+      "route": "/?booking=open",
+      "state": "reopened public day",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:28.236Z"
+    },
+    "closure-conflict": {
+      "path": "../evidence/r3/closure-conflict.png",
+      "sha256": "f1d5e38e482f2a9cc506c08787b255938960524c787143a8ba4fb302b686d4ed",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "closure conflict",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:33.426Z"
+    },
+    "conflict-recovered": {
+      "path": "../evidence/r3/conflict-recovered.png",
+      "sha256": "1fd05b61c0a8694173005b4a743fefc79a660713fd7300074f11897e4808c7b0",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "conflict recovered",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:34.859Z"
+    },
+    "reopened-after-conflict": {
+      "path": "../evidence/r3/reopened-after-conflict.png",
+      "sha256": "0b12e886ccc5dee8aa03f26c93335a5606d3ed308bb03fd7a5852f94cca7213a",
+      "kind": "screenshot",
+      "route": "/super-admin",
+      "state": "reopened after conflict",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:36.595Z"
+    },
+    "public-error-dark": {
+      "path": "../evidence/r3/public-error-dark.png",
+      "sha256": "b7dfa12c08e831ec8ef8d1e47ab9aa42a1b5ce0ba8050d5e0858d0c043d71105",
+      "kind": "screenshot",
+      "route": "/?booking=open",
+      "state": "availability error fallback",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "timestamp": "2026-11-28T11:23:40.501Z"
+    },
+    "browser_log": {
+      "path": "../evidence/r3/browser-log.json",
+      "sha256": "31e8b50b464c416d9c2d62b78b4d6beb9909fc12293beec0d7cad1d538d06f0c",
+      "kind": "browser_log"
+    }
+  },
+  "criteria": {
+    "C1": "PASS",
+    "C2": "PASS",
+    "C3": "PASS",
+    "C4": "PASS",
+    "C5": "BLOCKED",
+    "C6": "PASS",
+    "C7": "BLOCKED"
+  },
+  "gates": {
+    "coverage": {
+      "status": "PASS",
+      "evidence": [
+        "setup-initial-1440",
+        "setup-initial-390"
+      ]
+    },
+    "composition": {
+      "status": "PASS",
+      "evidence": [
+        "dashboard-initial-1440",
+        "setup-initial-1440",
+        "setup-initial-390"
+      ]
+    },
+    "behaviour": {
+      "status": "BLOCKED",
+      "evidence": [
+        "browser_log"
+      ]
+    },
+    "evidence": {
+      "status": "BLOCKED",
+      "evidence": [
+        "browser_log"
+      ]
+    },
+    "independence": {
+      "status": "PASS",
+      "evidence": [
+        "browser_log"
+      ]
+    },
+    "repair_loop": {
+      "status": "PASS",
+      "evidence": [
+        "closure-conflict",
+        "conflict-recovered"
+      ]
+    },
+    "completion": {
+      "status": "BLOCKED",
+      "evidence": [
+        "browser_log"
+      ]
+    }
+  },
+  "score": 85,
+  "verdict": "BLOCKED",
+  "unresolved": [],
+  "unverified": [
+    "Read-only production smoke awaits deployment",
+    "Actual Casa and visitor inbox receipt not observed"
+  ]
+}
