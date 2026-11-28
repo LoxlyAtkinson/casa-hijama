@@ -121,6 +121,14 @@ export function initBooking({ whatsapp }) {
   let minDate = sastToday();
   let maxDate = addDays(minDate, 60);
   let visibleMonth = minDate.slice(0, 7);
+  let closedDates = new Set();
+  let weeklyOffDays = new Set();
+
+  const closedReason = day => {
+    if (closedDates.has(day)) return 'studio closed on this date';
+    if (weeklyOffDays.has(new Date(`${day}T00:00:00Z`).getUTCDay())) return 'regular studio off day';
+    return '';
+  };
 
   const changeMonth = (month, step) => {
     const [year, index] = month.split('-').map(Number);
@@ -168,8 +176,9 @@ export function initBooking({ whatsapp }) {
       const number = index - firstWeekday + 1;
       if (number < 1 || number > daysInMonth) return '<span class="booking-day-spacer" aria-hidden="true"></span>';
       const day = `${visibleMonth}-${String(number).padStart(2, '0')}`;
-      const unavailable = day < minDate || day > maxDate;
-      return `<button type="button" class="booking-day-choice${day === minDate ? ' is-today' : ''}" data-booking-day="${day}" aria-label="${escapeHtml(longDate(day))}${unavailable ? ', unavailable' : ''}" aria-pressed="${String(date.value === day)}" ${unavailable ? 'disabled' : ''}><strong>${number}</strong></button>`;
+      const reason = closedReason(day);
+      const unavailable = day < minDate || day > maxDate || Boolean(reason);
+      return `<button type="button" class="booking-day-choice${day === minDate ? ' is-today' : ''}${reason ? ' is-studio-closed' : ''}" data-booking-day="${day}" aria-label="${escapeHtml(longDate(day))}${reason ? `, ${escapeHtml(reason)}` : unavailable ? ', unavailable' : ''}" title="${escapeHtml(reason || '')}" aria-pressed="${String(date.value === day)}" ${unavailable ? 'disabled' : ''}><strong>${number}</strong></button>`;
     }).join('');
     dayGrid.innerHTML = headers + cells;
     form.querySelector('.booking-date-prev').disabled = visibleMonth <= minDate.slice(0, 7);
@@ -293,6 +302,9 @@ export function initBooking({ whatsapp }) {
     const options = result.data;
     if (options?.minDate) date.min = minDate = options.minDate;
     if (options?.maxDate) date.max = maxDate = options.maxDate;
+    closedDates = new Set(Array.isArray(options?.closedDates) ? options.closedDates : []);
+    weeklyOffDays = new Set(Array.isArray(options?.weeklyOffDays) ? options.weeklyOffDays.map(Number) : []);
+    if (date.value && closedReason(date.value)) date.value = '';
     visibleMonth = minDate.slice(0, 7);
     renderDays();
     services = Array.isArray(options?.services) ? options.services : [];
@@ -321,6 +333,13 @@ export function initBooking({ whatsapp }) {
   });
   [treatment, therapist, date, people].forEach(field => field.addEventListener('change', () => {
     requestId = null;
+    if (field === date && date.value && closedReason(date.value)) {
+      date.value = '';
+      renderDays();
+      loadSlots();
+      slotStatus.textContent = 'The studio is closed on that day. Please choose another date.';
+      return;
+    }
     if (field === date && date.value && visibleMonth !== date.value.slice(0, 7)) visibleMonth = date.value.slice(0, 7);
     if (field === date) renderDays();
     loadSlots();
@@ -330,6 +349,7 @@ export function initBooking({ whatsapp }) {
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!form.reportValidity()) return;
+    if (closedReason(date.value)) { status.textContent = 'The studio is closed on that day. Please choose another date.'; date.focus(); return; }
     const fields = new FormData(form);
     const manualUrl = whatsapp(fallbackMessage(fields));
     if (!enabled || people.value !== '1' || !canReserve) {
