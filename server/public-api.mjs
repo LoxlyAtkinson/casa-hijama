@@ -105,6 +105,55 @@ async function orderResponse(db, id, phoneNumber) {
   return { reference: order.reference, status: order.status, knownSubtotal: order.known_subtotal_cents / 100, hasUnknownPrices: Boolean(order.has_unknown_prices), whatsappUrl: whatsapp(phoneNumber, message) };
 }
 
+function orderItems(input) {
+  if (!Array.isArray(input.items) || !input.items.length || input.items.length > 30) throw bad('Add at least one product to your bag.');
+  const itemMap = new Map();
+  for (const item of input.items) {
+    if (!item || typeof item !== 'object') throw bad('Choose a valid product.');
+    const id = integer(item.id, 'Product', 1, 1000000);
+    const quantity = integer(item.quantity, 'Quantity', 1, 99);
+    itemMap.set(id, (itemMap.get(id) || 0) + quantity);
+  }
+  if ([...itemMap.values()].some(value => value > 99)) throw bad('Quantity is too high.');
+  return itemMap;
+}
+
+export async function quoteOrder(db, input) {
+  const itemMap = orderItems(input);
+  const ids = [...itemMap.keys()];
+  const [products] = await db.query(`SELECT id, name, price_cents, price_label, stock_status, stock_quantity
+    FROM products WHERE active = 1 AND id IN (${ids.map(() => '?').join(',')})`, ids);
+  if (products.length !== ids.length) throw new HttpError(409, 'PRODUCT_UNAVAILABLE', 'A product in your bag is no longer available. Refresh the shop and try again.');
+  let knownCents = 0;
+  let hasUnknownPrices = false;
+  const byId = new Map(products.map(product => [product.id, product]));
+  const items = ids.map(id => {
+    const product = byId.get(id);
+    const quantity = itemMap.get(id);
+    if (product.stock_status === 'unavailable' || (product.stock_quantity != null && product.stock_quantity < quantity)) {
+      throw new HttpError(409, 'PRODUCT_UNAVAILABLE', `${product.name} is currently unavailable in that quantity.`);
+    }
+    const lineCents = product.price_cents == null ? null : product.price_cents * quantity;
+    if (lineCents == null) hasUnknownPrices = true;
+    else knownCents += lineCents;
+    return {
+      id, name: product.name, quantity,
+      unitPrice: product.price_cents == null ? null : product.price_cents / 100,
+      priceLabel: product.price_label,
+      lineTotal: lineCents == null ? null : lineCents / 100,
+      stockStatus: product.stock_status,
+    };
+  });
+  return {
+    knownSubtotal: knownCents / 100,
+    hasUnknownPrices,
+    items,
+    caveat: hasUnknownPrices
+      ? 'Subtotal excludes items awaiting a price. Availability, delivery and final total are confirmed by Casa Hijama.'
+      : 'Availability, delivery and final total are confirmed by Casa Hijama.',
+  };
+}
+
 export async function createOrder(db, input) {
   const customer = input.customer ?? {};
   const name = string(customer.name, 'Name', 160);
@@ -116,14 +165,7 @@ export async function createOrder(db, input) {
   const notes = string(input.notes, 'Notes', 500, false) || null;
   if (input.consent !== true) throw bad('Please confirm this is an order request.');
   const uniqueRequest = requestId(input.requestId);
-  if (!Array.isArray(input.items) || !input.items.length || input.items.length > 30) throw bad('Add at least one product to your bag.');
-  const itemMap = new Map();
-  for (const item of input.items) {
-    const id = integer(item.id, 'Product', 1, 1000000);
-    const quantity = integer(item.quantity, 'Quantity', 1, 99);
-    itemMap.set(id, (itemMap.get(id) || 0) + quantity);
-  }
-  if ([...itemMap.values()].some(value => value > 99)) throw bad('Quantity is too high.');
+  const itemMap = orderItems(input);
   const config = await settings(db);
   const phoneNumber = config.whatsapp_phone || '27838738292';
   if (uniqueRequest) {

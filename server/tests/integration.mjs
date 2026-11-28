@@ -37,9 +37,17 @@ const orderPayload = {
   items: [{ id: 1, quantity: 2 }, { id: 3, quantity: 1 }],
   consent: true,
 };
+const { result: quote } = await call('/api/orders/quote', 'POST', { items: orderPayload.items });
+assert.equal(quote.data.knownSubtotal, 560);
+assert.equal(quote.data.hasUnknownPrices, true);
+assert.equal(quote.data.items.length, 2);
+assert.equal(quote.data.items.find(item => item.id === 3).lineTotal, null);
+assert.match(quote.data.caveat, /excludes items awaiting a price/i);
+await call('/api/orders/quote', 'POST', { items: [{ id: 999999, quantity: 1 }] }, 409);
+await call('/api/orders/quote', 'POST', { items: [{ id: 1, quantity: 0 }] }, 400);
 const { result: order } = await call('/api/orders/request', 'POST', orderPayload, 201);
 assert.match(order.data.reference, /^CHO-/);
-assert.equal(order.data.knownSubtotal, 560);
+assert.equal(order.data.knownSubtotal, quote.data.knownSubtotal);
 assert.equal(order.data.hasUnknownPrices, true);
 assert.match(order.data.whatsappUrl, /^https:\/\/wa\.me\//);
 const { result: repeatOrder } = await call('/api/orders/request', 'POST', orderPayload, 201);
@@ -82,4 +90,4 @@ const { result: dashboard } = await call('/api/admin/dashboard', 'GET', undefine
 assert.equal(typeof dashboard.data.pendingOrders, 'number');
 await call('/api/admin/logout', 'POST', {}, 200, true);
 await call('/api/admin/me', 'GET', undefined, 401, true);
-console.log('Casa CMS integration: 22 HTTP checks passed');
+console.log('Casa CMS integration: 25 HTTP checks passed');

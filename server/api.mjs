@@ -1,7 +1,7 @@
 import { body, checkOrigin, HttpError, json, rateLimit, unavailable } from './api-utils.mjs';
 import { readyDb, databaseConfigured, settings } from './db.mjs';
 import { handleAdmin } from './admin-api.mjs';
-import { availability, bookingOptions, catalog, createBooking, createOrder } from './public-api.mjs';
+import { availability, bookingOptions, catalog, createBooking, createOrder, quoteOrder } from './public-api.mjs';
 
 export async function handleApi(request, response, url) {
   const path = url.pathname;
@@ -29,6 +29,11 @@ export async function handleApi(request, response, url) {
     if (request.method === 'GET' && path === '/api/site-content') {
       const values = await settings(db);
       return json(response, 200, { data: { home_hero_title: values.home_hero_title, home_hero_body: values.home_hero_body, shop_intro: values.shop_intro, whatsapp_phone: values.whatsapp_phone } });
+    }
+    if (request.method === 'POST' && path === '/api/orders/quote') {
+      checkOrigin(request);
+      rateLimit(request, 'order-quote', 120, 10 * 60 * 1000);
+      return json(response, 200, { data: await quoteOrder(db, input) });
     }
     if (request.method === 'POST' && path === '/api/orders/request') {
       checkOrigin(request);
