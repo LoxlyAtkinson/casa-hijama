@@ -6,6 +6,7 @@ const sections = [
   ['enquiries', 'Enquiries', '✉'],
   ['body-checkins', 'Body check-ins', '◉'],
   ['bookings', 'Appointments', '◷'],
+  ['notifications', 'Notifications', '✉'],
   ['products', 'Products', '▦'],
   ['availability', 'Booking setup', '◌'],
   ['settings', 'Site settings', '⚙'],
@@ -110,6 +111,18 @@ export function initAdmin() {
     return date.toISOString().slice(0, 10);
   }
 
+  function emailWorkerHealth(status) {
+    if (status?.loadError) return { ready: false, reason: `Could not verify the email worker: ${status.loadError}` };
+    if (!status?.enabled) return { ready: false, reason: 'Email worker is off. Confirmation and reminder emails will not be sent.' };
+    if (status.lastErrorCode) return { ready: false, reason: `Email worker reported ${status.lastErrorCode}. Review Notifications before opening live booking.` };
+    if (status.late) return { ready: false, reason: 'Email jobs are running late. Review Notifications before opening live booking.' };
+    const lastRun = String(status.lastRunAt || '');
+    const utcRun = /(?:Z|[+-]\d\d:\d\d)$/.test(lastRun) ? lastRun : `${lastRun.replace(' ', 'T')}Z`;
+    const age = Date.now() - new Date(utcRun).getTime();
+    if (!Number.isFinite(age) || age > 5 * 60 * 1000) return { ready: false, reason: 'Email worker has not run recently. Confirm it is running before opening live booking.' };
+    return { ready: true, reason: 'Email worker is running. Gateway acceptance does not prove inbox receipt.' };
+  }
+
   function renderDashboard(data, settings) {
     const hasHours = Object.values(openingHours(settings)).some(windows => Array.isArray(windows) && windows.length);
     const live = Boolean(settings.booking_enabled);
@@ -139,6 +152,30 @@ export function initAdmin() {
     const categories = { consultation: 'Consultation', availability: 'Availability', products: 'Products', bookings: 'Bookings', other: 'Other' };
     const ordered = [...items].sort((a, b) => ({ NEW: 0, CONTACTED: 1, RESOLVED: 2 }[a.status] ?? 3) - ({ NEW: 0, CONTACTED: 1, RESOLVED: 2 }[b.status] ?? 3));
     shell(`<section class="admin-page-heading"><div><span class="admin-kicker">WHATSAPP ENQUIRIES</span><h1>Every conversation<br><em>starts somewhere.</em></h1><p>Review saved enquiries, follow up with each person, and mark progress. WhatsApp opens only when you choose it; no message is sent automatically.</p></div><span class="admin-count-chip">${items.length} enquiries</span></section><div class="admin-record-list">${ordered.length ? ordered.map(item => `<article class="admin-record admin-enquiry"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(item.reference || `Enquiry #${item.id}`)} · ${escapeHtml(categories[item.category] || item.category || 'General')}</span><h2>${escapeHtml(item.name || 'Visitor')}</h2><p>${escapeHtml(item.email || 'No email')}${item.phone ? ` · ${escapeHtml(item.phone)}` : ''} · ${dateTime(item.createdAt)}</p></div><span class="admin-status admin-status--${escapeHtml((item.status || 'new').toLowerCase())}">${escapeHtml(item.status || 'NEW')}</span></div><p class="admin-enquiry-message">${escapeHtml(item.message || 'No additional message.')}</p><form data-admin-form="enquiry" data-id="${Number(item.id)}" class="admin-record-actions"><label>Follow-up status<select name="status" required>${statusOptions(item.status, [['NEW','New'],['CONTACTED','Contacted'],['RESOLVED','Resolved']])}</select></label><button class="admin-outline" type="submit">Save status</button>${item.phone ? `<a class="admin-soft-link" href="${escapeHtml(phoneLink(item.phone, `Assalamu alaikum, this is Casa Hijama about your enquiry ${item.reference || ''}.`))}" target="_blank" rel="noopener">Reply on WhatsApp ↗</a>` : ''}${item.email ? `<a class="admin-soft-link" href="mailto:${escapeHtml(item.email)}?subject=${encodeURIComponent(`Casa Hijama enquiry ${item.reference || ''}`)}">Reply by email ↗</a>` : ''}</form></article>`).join('') : empty('No enquiries yet.', 'Messages saved through the website will appear here for the Casa team.')}</div>`);
+  }
+
+  function notificationTime(value) {
+    if (!value) return '—';
+    const textValue = String(value);
+    return dateTime(/(?:Z|[+-]\d\d:\d\d)$/.test(textValue) ? textValue : `${textValue.replace(' ', 'T')}Z`);
+  }
+
+  function renderNotifications(data) {
+    const jobs = Array.isArray(data.jobs) ? data.jobs : [];
+    const health = emailWorkerHealth(data);
+    const attention = jobs.filter(job => job.status === 'FAILED' || job.status === 'UNKNOWN');
+    const lateShown = jobs.filter(job => {
+      if (!['PENDING', 'FAILED'].includes(job.status) || !job.dueAt) return false;
+      const due = String(job.dueAt);
+      const utcDue = /(?:Z|[+-]\d\d:\d\d)$/.test(due) ? due : `${due.replace(' ', 'T')}Z`;
+      return Date.now() - new Date(utcDue).getTime() > 5 * 60 * 1000;
+    }).length;
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">BOOKING EMAILS</span><h1>Notifications.</h1><p>See whether appointment emails were handed to the gateway and review failures before they are reissued.</p></div><button type="button" class="admin-outline" data-admin-view="availability">Booking setup ↗</button></section><section class="admin-worker-state ${health.ready ? 'is-ready' : 'is-warning'}"><div><span class="admin-kicker">EMAIL WORKER</span><h2>${health.ready ? 'Running' : 'Action needed'}</h2><p>${escapeHtml(health.reason)}</p><p>Last run: ${notificationTime(data.lastRunAt)}${data.oldestDueAgeSeconds != null ? ` · Oldest due job: ${Math.max(0, Math.round(Number(data.oldestDueAgeSeconds) / 60))} minutes` : ''}</p></div><span class="admin-status ${health.ready ? 'admin-status--confirmed' : 'admin-status--cancelled'}">${data.enabled ? 'ENABLED' : 'OFF'}</span></section><div class="admin-notification-summary"><strong>${attention.length}</strong><span>Failed or uncertain jobs in the latest ${jobs.length} shown</span></div><div class="admin-record-list">${jobs.length ? jobs.map(job => `<article class="admin-record admin-notification-record"><div class="admin-record-top"><div><span class="admin-reference">EMAIL JOB ${Number(job.id)} · ${escapeHtml(job.event || '')}</span><h2>${escapeHtml(job.recipientRole === 'STAFF' ? 'Casa team' : 'Visitor')} ${escapeHtml(job.event === 'REQUEST' ? 'request notice' : job.event === 'CONFIRM' ? 'confirmation' : 'reminder')}</h2><p>${escapeHtml(job.recipientEmail || '')} · Due ${notificationTime(job.dueAt)}</p></div><span class="admin-status admin-status--${escapeHtml(String(job.status || '').toLowerCase())}">${escapeHtml(job.status === 'ACCEPTED' ? 'GATEWAY ACCEPTED' : job.status || 'UNKNOWN')}</span></div><div class="admin-notification-meta"><span>Attempts: ${Number(job.attempts) || 0}</span>${job.lastErrorCode ? `<span>Issue: ${escapeHtml(job.lastErrorCode)}</span>` : ''}${job.gatewayMessageId ? `<span>Gateway ID: ${escapeHtml(job.gatewayMessageId)}</span>` : ''}</div><button type="button" class="admin-soft-link admin-booking-detail-trigger" data-admin-action="view-notification-booking" data-id="${Number(job.bookingId)}">View linked appointment ↗</button><div class="admin-notification-booking-detail" role="status"></div>${job.status === 'FAILED' || job.status === 'UNKNOWN' ? `<form class="admin-notification-reissue" data-admin-form="notification-reissue" data-id="${Number(job.id)}" data-status="${escapeHtml(job.status)}">${job.status === 'UNKNOWN' ? '<label><input type="checkbox" name="acknowledgeDuplicateRisk" required> This email may already have been accepted. I understand reissuing it may send a duplicate.</label>' : '<p>A definite failure can be reissued after reviewing the linked appointment.</p>'}<button type="submit" class="admin-outline">Reissue email</button><p class="admin-section-feedback" role="alert" hidden></p></form>` : ''}</article>`).join('') : empty('No booking emails yet.', 'Notification jobs will appear here after online appointment requests are saved.')}</div>`);
+    root.querySelector('.admin-notification-summary')?.insertAdjacentHTML('beforeend', `<strong>${lateShown}</strong><span>Late due jobs in the latest ${jobs.length} shown</span>`);
+    if (superPortal) {
+      const testSends = Array.isArray(data.testSends) ? data.testSends : [];
+      root.querySelector('.admin-notification-summary')?.insertAdjacentHTML('afterend', `<section class="admin-panel admin-email-test"><div class="admin-panel-heading"><span class="admin-kicker">SUPER ADMIN / CONTROLLED TEST</span><h2>Check the email path</h2><p>Send a real test email to the Casa inbox or an approved test address. The server checks the recipient allowlist. A gateway acceptance still needs an inbox check.</p></div><form data-admin-form="notification-test-send" class="admin-account-form"><label>Approved test recipient<input name="recipient" type="email" autocomplete="off" placeholder="casahijama.cpt@gmail.com" required></label><label class="admin-email-test-ack"><input name="acknowledgeExternalSend" type="checkbox" required> I understand this sends a real test email to the address above.</label><button class="admin-outline" type="submit">Send test email</button><p class="admin-section-feedback" role="alert" hidden></p></form><div class="admin-email-test-history"><strong>Recent test sends</strong>${testSends.length ? `<ul>${testSends.slice(0, 10).map(item => `<li><span>${escapeHtml(item.recipientEmail || '')} · ${notificationTime(item.createdAt)}</span><b>${escapeHtml(item.status === 'ACCEPTED' ? 'Gateway accepted' : item.status || 'UNKNOWN')}</b>${item.lastErrorCode ? `<small>${escapeHtml(item.lastErrorCode)}</small>` : ''}</li>`).join('')}</ul>` : '<p>No controlled test emails yet.</p>'}</div></section>`);
+    }
   }
 
   function renderBodyCheckins(items) {
@@ -235,7 +272,7 @@ export function initAdmin() {
     if (stateLabel) stateLabel.textContent = 'Not saved';
   }
 
-  function upgradeBookingSetup(hours, services, therapists, live) {
+  function upgradeBookingSetup(hours, services, therapists, live, notificationStatus) {
     const outer = root.querySelector('form.admin-booking-setup');
     if (!outer) return;
     const wrapper = document.createElement('div');
@@ -269,13 +306,15 @@ export function initAdmin() {
     }
     const hasService = services.some(service => service.active !== false);
     const hasTherapist = therapists.some(therapist => therapist.active !== false);
-    state.bookingPrereqs = { hasService, hasTherapist, hasHours: Object.values(hours).some(windows => Array.isArray(windows) && windows.length) };
+    const worker = emailWorkerHealth(notificationStatus);
+    state.bookingPrereqs = { hasService, hasTherapist, hasHours: Object.values(hours).some(windows => Array.isArray(windows) && windows.length), workerHealthy: worker.ready };
     const liveForm = wrapper.querySelector('form[data-admin-form=live-booking]');
+    liveForm.insertAdjacentHTML('afterbegin', `<div class="admin-worker-warning ${worker.ready ? 'is-ready' : 'is-warning'}" role="status"><strong>${worker.ready ? 'Booking email worker ready' : 'Booking email worker needs attention'}</strong><p>${escapeHtml(worker.reason)}</p><button type="button" class="admin-soft-link" data-admin-view="notifications">Review Notifications ↗</button></div>`);
     liveForm.querySelector('.admin-panel-heading').insertAdjacentHTML('beforeend', `<p class="admin-live-prereq">${[!hasService && 'an active treatment', !hasTherapist && 'an active therapist', !state.bookingPrereqs.hasHours && 'saved weekly hours'].filter(Boolean).length ? `To open live slots, add ${[!hasService && 'an active treatment', !hasTherapist && 'an active therapist', !state.bookingPrereqs.hasHours && 'saved weekly hours'].filter(Boolean).join(', ')}.` : 'Treatments, therapists and weekly hours are ready.'}</p>`);
-    if (!live && !(hasService && hasTherapist && state.bookingPrereqs.hasHours)) liveForm.querySelector('input[name=booking_enabled]').disabled = true;
+    if (!live && !(hasService && hasTherapist && state.bookingPrereqs.hasHours && worker.ready)) liveForm.querySelector('input[name=booking_enabled]').disabled = true;
   }
 
-  function renderAvailability(services, therapists, settings) {
+  function renderAvailability(services, therapists, settings, notificationStatus) {
     const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
     const hours = openingHours(settings);
     const today = todayIso();
@@ -283,7 +322,7 @@ export function initAdmin() {
     const live = Boolean(settings.booking_enabled);
     shell(`<section class="admin-page-heading"><div><span class="admin-kicker">APPOINTMENT CALENDAR</span><h1>Booking setup.</h1><p>Choose treatments and therapists, set weekly opening days, add one-off closures, then explicitly open live slot requests.</p></div><span class="admin-status ${live ? 'admin-status--confirmed' : 'admin-status--cancelled'}">${live ? 'LIVE BOOKING OPEN' : 'LIVE BOOKING OFF'}</span></section><ol class="admin-setup-steps"><li><span>01</span>Treatments and team</li><li><span>02</span>Weekly hours</li><li><span>03</span>One-off closures</li><li><span>04</span>Open live requests</li></ol><div class="admin-two-columns admin-setup-resources"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">01 / TREATMENTS</span><h2>Session and studio gap</h2><p>The studio gap after each treatment defaults to 60 minutes and is separate from the treatment length. You can change it in 15-minute steps. Conflicting changes are rejected.</p></div>${services.map(service => `<form class="admin-compact-form" data-admin-form="service" data-id="${service.id}"><label>Service name<input name="name" value="${escapeHtml(service.name)}" required></label><div class="admin-form-row"><label>Session length (minutes)<input name="durationMinutes" type="number" min="15" step="15" value="${service.durationMinutes ?? 60}" required></label><label>Gap after session (minutes)<input name="bufferMinutes" type="number" min="15" step="15" value="${service.bufferMinutes ?? 60}" required></label></div><div class="admin-form-tail"><label><input name="active" type="checkbox" ${service.active !== false ? 'checked' : ''}> Offered</label><button class="admin-outline" type="submit">Save treatment</button></div></form>`).join('')}</section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">01 / YOUR TEAM</span><h2>Therapists</h2><p>Only active therapists appear as choices for new appointment requests.</p></div>${therapists.map(therapist => `<form class="admin-compact-form" data-admin-form="therapist" data-id="${therapist.id}"><label>Therapist name<input name="name" value="${escapeHtml(therapist.name)}" required></label><div class="admin-form-tail"><label><input name="active" type="checkbox" ${therapist.active !== false ? 'checked' : ''}> Accepting requests</label><button class="admin-outline" type="submit">Save therapist</button></div></form>`).join('')}</section></div><form class="admin-booking-setup" data-admin-form="booking-setup"><div class="admin-two-columns"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">02 / WEEKLY SCHEDULE</span><h2>Open days and hours</h2><p>Switch a day off to close it every week. Switch it on and enter both times to accept slots. We have not assumed your hours.</p></div><div class="admin-hours-list">${days.map((day, index) => { const window = hours[index]?.[0] || []; const open = window.length === 2; return `<div class="admin-hours-row admin-setup-day" data-day-state="${open ? 'open' : 'off'}"><label class="admin-day-switch"><input name="day-${index}" type="checkbox" ${open ? 'checked' : ''}><span>${day}</span><small class="admin-day-state">${open ? 'Open' : 'Off'}</small></label><label>From<input name="open-${index}" type="time" value="${escapeHtml(window[0] || '')}" ${open ? 'required' : 'disabled'}></label><label>Until<input name="close-${index}" type="time" value="${escapeHtml(window[1] || '')}" ${open ? 'required' : 'disabled'}></label></div>`; }).join('')}</div></section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">03 / EXCEPTIONS</span><h2>One-off closed dates</h2><p>Close a specific day without changing your weekly rhythm. Choose today or a date within the next 60 days, then save the setup.</p></div><div class="admin-closed-add"><label>Closed date<input name="newClosedDate" type="date" min="${today}" max="${maxClosureDate(today)}"></label><button class="admin-outline" type="button" data-admin-action="add-closed-date">Add date</button></div><p class="admin-closed-draft" role="status" aria-live="polite"></p><ul class="admin-closed-list"></ul><p class="admin-form-guidance">Removing a date here also needs Save closed dates. Existing appointments are protected; a closure that affects them will be blocked with details.</p></section></div><section class="admin-panel admin-live-panel"><div class="admin-panel-heading"><span class="admin-kicker">04 / GO LIVE</span><h2>Live slot requests</h2><p>Review your treatment lengths, therapist list and weekly hours first. Visitors will see only days that are open and not closed above.</p></div><label class="admin-enable-booking"><input name="booking_enabled" type="checkbox" ${live ? 'checked' : ''}><span><strong>Open live slot requests</strong><small>${live ? 'Currently on. Switch off and save to return to preferred-date enquiries.' : 'Currently off. Saving your hours alone will keep live slots closed.'}</small></span></label></section><p class="admin-setup-feedback" role="alert" hidden></p><div class="admin-setup-submit"><button class="admin-primary" type="submit">Save booking setup <span aria-hidden="true">↗</span></button><button class="admin-outline" type="button" data-admin-view="bookings">Review appointments ↗</button></div></form>`);
     renderClosedDatesList();
-    upgradeBookingSetup(hours, services, therapists, live);
+    upgradeBookingSetup(hours, services, therapists, live, notificationStatus);
   }
 
   function renderSettings(settings) {
@@ -329,14 +368,15 @@ export function initAdmin() {
       }
       else if (view === 'orders') renderOrders((await api('/api/admin/orders')).orders || []);
       else if (view === 'enquiries') renderEnquiries((await api('/api/admin/enquiries')).enquiries || []);
+      else if (view === 'notifications') renderNotifications(await api('/api/admin/notifications'));
       else if (view === 'body-checkins') renderBodyCheckins((await api('/api/admin/body-checkins')).checkins || []);
       else if (view === 'bookings') {
         const [bookings, services, therapists] = await Promise.all([api('/api/admin/bookings'), api('/api/admin/services'), api('/api/admin/therapists')]);
         renderBookings(bookings.bookings || [], services.services || [], therapists.therapists || []);
       }
       else if (view === 'availability') {
-        const [services, therapists, settings] = await Promise.all([api('/api/admin/services'), api('/api/admin/therapists'), api('/api/admin/settings')]);
-        renderAvailability(services.services || [], therapists.therapists || [], settings.settings || {});
+        const [services, therapists, settings, notifications] = await Promise.all([api('/api/admin/services'), api('/api/admin/therapists'), api('/api/admin/settings'), api('/api/admin/notifications').catch(error => ({ enabled: false, loadError: error.message, jobs: [] }))]);
+        renderAvailability(services.services || [], therapists.therapists || [], settings.settings || {}, notifications);
       } else if (view === 'settings') renderSettings((await api('/api/admin/settings')).settings || {});
       else if (view === 'accounts') renderAccounts((await api('/api/admin/users')).users || []);
       else if (view === 'security') renderSecurity();
@@ -404,6 +444,16 @@ export function initAdmin() {
     }
     if (action === 'view-affected-booking') {
       const detail = event.target.closest('.admin-section-feedback')?.querySelector('.admin-conflict-detail');
+      if (!detail) return;
+      detail.textContent = 'Loading appointment details…';
+      try {
+        const result = await api(`/api/admin/bookings/${event.target.dataset.id}`);
+        const booking = result.booking || result;
+        detail.innerHTML = `<strong>${escapeHtml(booking.reference || `Booking #${booking.id}`)}</strong><span>${escapeHtml(booking.name || 'Client')} · ${escapeHtml(booking.serviceName || 'Treatment')} · ${escapeHtml(booking.date || '')} at ${escapeHtml(booking.time || '')} · ${escapeHtml(booking.status || '')}</span>${booking.phone ? `<a class="admin-soft-link" href="${escapeHtml(phoneLink(booking.phone, bookingMessage(booking)))}" target="_blank" rel="noopener">Contact client on WhatsApp ↗</a>` : ''}`;
+      } catch (error) { detail.textContent = `Could not load this appointment: ${error.message}`; }
+    }
+    if (action === 'view-notification-booking') {
+      const detail = event.target.closest('.admin-notification-record')?.querySelector('.admin-notification-booking-detail');
       if (!detail) return;
       detail.textContent = 'Loading appointment details…';
       try {
@@ -495,6 +545,19 @@ export function initAdmin() {
         const status = String(new FormData(form).get('status') || '');
         await api(`/api/admin/enquiries/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
         await load('enquiries'); notice('Enquiry status saved. Please reply to the visitor directly; no message was sent automatically.');
+      } else if (kind === 'notification-reissue') {
+        const requestId = form.dataset.requestId || crypto.randomUUID();
+        form.dataset.requestId = requestId;
+        const acknowledgeDuplicateRisk = new FormData(form).has('acknowledgeDuplicateRisk');
+        await api(`/api/admin/notifications/${form.dataset.id}/reissue`, { method: 'POST', body: JSON.stringify({ requestId, acknowledgeDuplicateRisk }) });
+        await load('notifications'); notice('An audited email reissue was queued. Check its new job status here; gateway acceptance does not prove inbox receipt.');
+      } else if (kind === 'notification-test-send') {
+        if (!superPortal) return;
+        const requestId = form.dataset.requestId || crypto.randomUUID();
+        form.dataset.requestId = requestId;
+        const recipient = String(new FormData(form).get('recipient') || '').trim();
+        await api('/api/admin/notifications/test-send', { method: 'POST', body: JSON.stringify({ requestId, recipient, acknowledgeExternalSend: true }) });
+        await load('notifications'); notice('Controlled test email submitted. Check the gateway status and the recipient inbox separately.');
       } else if (kind === 'body-checkin') {
         const status = String(new FormData(form).get('status') || '');
         await api(`/api/admin/body-checkins/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
@@ -525,10 +588,10 @@ export function initAdmin() {
         state.bookingPrereqs.hasHours = Object.values(opening_hours).some(windows => windows.length);
         const liveForm = root.querySelector('form[data-admin-form=live-booking]');
         if (liveForm) {
-          const canOpen = state.bookingPrereqs.hasService && state.bookingPrereqs.hasTherapist && state.bookingPrereqs.hasHours;
+          const canOpen = state.bookingPrereqs.hasService && state.bookingPrereqs.hasTherapist && state.bookingPrereqs.hasHours && state.bookingPrereqs.workerHealthy;
           const liveControl = liveForm.querySelector('input[name=booking_enabled]');
           if (!liveControl.checked) liveControl.disabled = !canOpen;
-          liveForm.querySelector('.admin-live-prereq').textContent = canOpen ? 'Treatments, therapists and weekly hours are ready.' : 'To open live slots, save weekly hours and make sure an active treatment and therapist are available.';
+          liveForm.querySelector('.admin-live-prereq').textContent = canOpen ? 'Treatments, therapists, weekly hours and booking email are ready.' : 'To open live slots, save weekly hours and make sure an active treatment, therapist and email worker are available.';
         }
         savedBookingSection(form, 'Weekly hours saved'); notice('Weekly opening days and all time windows saved. Live booking stays in its current state.');
       } else if (kind === 'closed-dates') {
@@ -543,6 +606,13 @@ export function initAdmin() {
           return;
         }
         const live = new FormData(form).has('booking_enabled');
+        if (live) {
+          const worker = emailWorkerHealth(await api('/api/admin/notifications'));
+          state.bookingPrereqs.workerHealthy = worker.ready;
+          const warning = form.querySelector('.admin-worker-warning');
+          if (warning) { warning.className = `admin-worker-warning ${worker.ready ? 'is-ready' : 'is-warning'}`; warning.querySelector('strong').textContent = worker.ready ? 'Booking email worker ready' : 'Booking email worker needs attention'; warning.querySelector('p').textContent = worker.reason; }
+          if (!worker.ready) { showBookingSectionError(form, new Error(`Live booking remains off. ${worker.reason}`)); return; }
+        }
         await api('/api/admin/settings', { method: 'PATCH', body: JSON.stringify({ booking_enabled: live }) });
         savedBookingSection(form, live ? 'Live booking is open' : 'Live booking is off');
         const badge = root.querySelector('.admin-page-heading > .admin-status');
@@ -560,6 +630,7 @@ export function initAdmin() {
       else {
         notice(error.message, 'error');
         if (['weekly-hours', 'closed-dates', 'live-booking', 'service', 'therapist'].includes(kind)) showBookingSectionError(form, error);
+        if (kind === 'notification-reissue' || kind === 'notification-test-send') { const feedback = form.querySelector('.admin-section-feedback'); if (feedback) { feedback.textContent = error.message; feedback.hidden = false; } }
         if (kind === 'booking-schedule' || kind === 'change-password') {
           const feedback = form.querySelector('.admin-schedule-feedback');
           if (feedback) { feedback.textContent = kind === 'booking-schedule' && error.status === 409 ? `That change conflicts with another appointment or the required gap. ${error.message}` : error.message; feedback.hidden = false; }
