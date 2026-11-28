@@ -1,0 +1,166 @@
+{
+  "testResult": "PASS",
+  "featureFlag": "absent",
+  "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+  "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5",
+  "visual": [
+    {
+      "state": "shop-entry",
+      "route": "/products",
+      "capturedAt": "2026-11-28T23:01:54.599Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Open Products with test payment environment absent",
+      "expected": "Collection and enquiry bag available",
+      "actual": {
+        "productCards": 30,
+        "pageErrors": [],
+        "overflow": false
+      },
+      "screenshotId": "shop-entry-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "shop-bag",
+      "route": "/products",
+      "capturedAt": "2026-11-28T23:01:59.666Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Add priced product and open enquiry bag",
+      "expected": "Order request form and current quote available",
+      "actual": {
+        "formVisible": true,
+        "pageErrors": [],
+        "overflow": false
+      },
+      "screenshotId": "shop-bag-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "shop-saved",
+      "route": "/products",
+      "capturedAt": "2026-11-28T23:02:00.253Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Submit order request",
+      "expected": "Saved reference and WhatsApp action; no test-payment link",
+      "actual": {
+        "reference": "CHO-000001",
+        "paymentLinkCount": 0,
+        "whatsappVisible": true,
+        "pageErrors": [],
+        "overflow": false
+      },
+      "screenshotId": "shop-saved-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "shop-whatsapp-handoff",
+      "route": "/27838738292",
+      "capturedAt": "2026-11-28T23:02:00.848Z",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "action": "Click Continue on WhatsApp",
+      "expected": "Visitor-initiated WhatsApp target opens; no message sent",
+      "actual": {
+        "destinationHost": "wa.me",
+        "referenceInPrefill": true,
+        "pageErrors": [],
+        "overflow": false
+      },
+      "screenshotId": "shop-whatsapp-handoff-390.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "shop-entry",
+      "route": "/products",
+      "capturedAt": "2026-11-28T23:02:04.328Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Open Products with test payment environment absent",
+      "expected": "Collection and enquiry bag available",
+      "actual": {
+        "productCards": 30,
+        "pageErrors": [],
+        "overflow": false
+      },
+      "screenshotId": "shop-entry-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "shop-bag",
+      "route": "/products",
+      "capturedAt": "2026-11-28T23:02:04.978Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Add priced product and open enquiry bag",
+      "expected": "Order request form and current quote available",
+      "actual": {
+        "formVisible": true,
+        "pageErrors": [],
+        "overflow": false
+      },
+      "screenshotId": "shop-bag-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "shop-saved",
+      "route": "/products",
+      "capturedAt": "2026-11-28T23:02:05.910Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Submit order request",
+      "expected": "Saved reference and WhatsApp action; no test-payment link",
+      "actual": {
+        "reference": "CHO-000002",
+        "paymentLinkCount": 0,
+        "whatsappVisible": true,
+        "pageErrors": [],
+        "overflow": false
+      },
+      "screenshotId": "shop-saved-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    },
+    {
+      "state": "shop-whatsapp-handoff",
+      "route": "/27838738292",
+      "capturedAt": "2026-11-28T23:02:06.308Z",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "action": "Click Continue on WhatsApp",
+      "expected": "Visitor-initiated WhatsApp target opens; no message sent",
+      "actual": {
+        "destinationHost": "wa.me",
+        "referenceInPrefill": true,
+        "pageErrors": [],
+        "overflow": false
+      },
+      "screenshotId": "shop-whatsapp-handoff-1280.png",
+      "sourceSha256": "f1c2d2eda94455e61a6df6bb91edfc542a010dd3fcae2aa24fda7227c75d6f86",
+      "bundleSha256": "6d1f0329acdf574c525af406e34f8d9e95941a3a4c1b8948722ea9ed99494be5"
+    }
+  ]
+}

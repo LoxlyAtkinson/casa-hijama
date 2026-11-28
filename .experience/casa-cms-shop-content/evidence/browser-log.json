@@ -1,0 +1,240 @@
+[
+  {
+    "route": "/admin",
+    "state": "shop-fields-phone",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:33.351Z",
+    "action": "Open Shop content fields as Staff",
+    "expected": "One Shop fieldset with editable hero and approved image",
+    "actual": "Shop",
+    "result": "PASS",
+    "screenshot": "shop-fields-390.png"
+  },
+  {
+    "route": "/admin",
+    "state": "shop-fields-desktop",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:33.624Z",
+    "action": "Open Shop content fields at desktop width",
+    "expected": "Shop controls and approved image picker are visible",
+    "actual": "Shop",
+    "result": "PASS",
+    "screenshot": "shop-fields-1280.png"
+  },
+  {
+    "route": "/products?cms-preview=1",
+    "state": "shop-hero-draft-desktop",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:40.405Z",
+    "action": "Open saved Shop draft preview",
+    "expected": "Private hero copy and approved image replace only the preview",
+    "actual": "Your ritual,\nyour way.",
+    "result": "PASS",
+    "screenshot": "shop-hero-draft-1280.png"
+  },
+  {
+    "route": "/products?cms-preview=1",
+    "state": "shop-journey-draft-desktop",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:40.758Z",
+    "action": "Scroll to three-step journey",
+    "expected": "Edited heading and all three step descriptions remain ordered",
+    "actual": "YOUR JOURNEY\nDiscover what feels\nright at home.\n01\nBrowse\n\nExplore the Casa collection.\n\n02\nConsider\n\nRead each product and save your choices.\n\n03\nConnect\n\nSend your request to our team.",
+    "result": "PASS",
+    "screenshot": "shop-journey-draft-1280.png"
+  },
+  {
+    "route": "/products?cms-preview=1",
+    "state": "shop-catalogue-draft-desktop",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:40.940Z",
+    "action": "Scroll from spotlight into catalogue",
+    "expected": "Edited heading leads into existing product search and safety note",
+    "actual": "DISCOVER THE COLLECTION\nChoose what\nspeaks to you.\n\nExplore the collection, then ask our team about availability via WhatsApp.\n\nCatalog products are not treatments for aches or pain. Please ask a clinician about persistent symptoms and check suitability before using a supplement.",
+    "result": "PASS",
+    "screenshot": "shop-catalogue-draft-1280.png"
+  },
+  {
+    "route": "/products?cms-preview=1",
+    "state": "shop-hero-draft-phone",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:41.455Z",
+    "action": "Open Shop draft at phone width",
+    "expected": "Hero copy, image and draft banner fit without overflow",
+    "actual": "Your ritual,\nyour way.",
+    "result": "PASS",
+    "screenshot": "shop-hero-draft-390.png"
+  },
+  {
+    "route": "/products?cms-preview=1",
+    "state": "shop-journey-draft-phone",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:41.604Z",
+    "action": "Read journey on phone",
+    "expected": "Three-step sequence and next Shop section remain coherent",
+    "actual": "YOUR JOURNEY\nDiscover what feels\nright at home.\n01\nBrowse\n\nExplore the Casa collection.\n\n02\nConsider\n\nRead each product and save your choices.\n\n03\nConnect\n\nSend your request to our team.",
+    "result": "PASS",
+    "screenshot": "shop-journey-draft-390.png"
+  },
+  {
+    "route": "/products?cms-preview=1",
+    "state": "shop-journey-spotlight-transition-phone",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:41.695Z",
+    "action": "Scroll from third journey step into the featured product",
+    "expected": "The ordered journey ends cleanly above the next section",
+    "actual": "A little more\nroom to unwind.",
+    "result": "PASS",
+    "screenshot": "shop-journey-spotlight-390.png"
+  },
+  {
+    "route": "/products?cms-preview=1",
+    "state": "shop-catalogue-draft-phone",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:41.825Z",
+    "action": "Read catalogue introduction on phone",
+    "expected": "Edited catalogue heading, search and safety note remain readable",
+    "actual": "DISCOVER THE COLLECTION\nChoose what\nspeaks to you.\n\nExplore the collection, then ask our team about availability via WhatsApp.\n\nCatalog products are not treatments for aches or pain. Please ask a clinician about persistent symptoms and check suitability before using a supplement.",
+    "result": "PASS",
+    "screenshot": "shop-catalogue-draft-390.png"
+  },
+  {
+    "route": "/products",
+    "state": "shop-published-unsigned-desktop",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:44.789Z",
+    "action": "Publish saved Shop draft by keyboard, then visit from cookie-free context",
+    "expected": "Unsigned visitor sees new hero and approved image",
+    "actual": "Your ritual,\nyour way.",
+    "result": "PASS",
+    "screenshot": "shop-published-1280.png"
+  },
+  {
+    "route": "/products",
+    "state": "shop-content-api-failure-phone",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:47.630Z",
+    "action": "Load Shop while custom content is published but the public content API returns 503",
+    "expected": "Source Shop copy and shopping controls remain usable despite missing current content",
+    "actual": "Wellbeing,\nbeyond the studio.",
+    "result": "PASS",
+    "screenshot": "shop-api-failure-390.png"
+  },
+  {
+    "route": "/products",
+    "state": "shop-restored-desktop",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:50.275Z",
+    "action": "Restore initial published version by keyboard",
+    "expected": "Unsigned visitor sees prior Shop copy and image",
+    "actual": "Wellbeing,\nbeyond the studio.",
+    "result": "PASS",
+    "screenshot": "shop-restored-1280.png"
+  },
+  {
+    "route": "/products?cms-preview=1",
+    "state": "shop-unsigned-preview-phone",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:51.665Z",
+    "action": "Open preview link without signing in",
+    "expected": "Published copy and preview-unavailable guidance appear",
+    "actual": "Draft preview is unavailable. This is the published website; sign in to the CMS to review your draft.",
+    "result": "PASS",
+    "screenshot": "shop-unsigned-preview-390.png"
+  },
+  {
+    "route": "/products",
+    "state": "shop-uploaded-media-failure-phone",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+    "sourceSha256": "42294e71da6cf12a95d6d2d5d251b8add9ebc0f0925de12b1e2a68da02572e7b",
+    "buildSha256": "a536878eb550c222ba97650381342ff2af67369970a968cd3b2a3efd9fcbc393",
+    "timestamp": "2026-11-28T22:56:55.299Z",
+    "action": "Load a published uploaded Shop image when its media request returns 404",
+    "expected": "Approved built-in image and accurate alt text replace the missing upload",
+    "actual": "/assets/catalog-hero.png",
+    "result": "PASS",
+    "screenshot": "shop-media-failure-390.png"
+  }
+]

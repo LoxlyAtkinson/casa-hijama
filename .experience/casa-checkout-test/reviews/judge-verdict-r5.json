@@ -1,0 +1,549 @@
+{
+  "reviewer": "/root/checkout_blind_review",
+  "authored_by": "/root/checkout_blind_review",
+  "builders": [
+    "/root/commerce_checkout_c8"
+  ],
+  "run_id": "c8-test-checkout-r5-2026-11-29",
+  "scope": "Frozen local disabled-by-default synthetic test checkout C1-C6 only; parent live C8 excluded",
+  "contract": {
+    "path": "../contract-and-section-map.md",
+    "sha256": "3dace4556ee14eef1e13ce30fc8a68d4b794d6bb5b17b1b50c3fd9c7a1ce35e3"
+  },
+  "sources": [
+    {
+      "path": "../../../server.mjs",
+      "sha256": "6ffb7d65a9cdb72d588bf85c8cede9571652c302aece80bdc5483bfea22d7f94"
+    },
+    {
+      "path": "../../../server/db.mjs",
+      "sha256": "008c369068460100a7d74730bb2f003df708572a10575677d30bb8fe356b5fad"
+    },
+    {
+      "path": "../../../server/api.mjs",
+      "sha256": "a3eb4383223d42129287d8d48b5588c9ed6cfd21f4edce8d0bddaebde091a926"
+    },
+    {
+      "path": "../../../server/public-api.mjs",
+      "sha256": "95a4bd0f15e1f33a8ae64e6dd7995fd65fc8091b8ebea2c8dfc35d05761302b0"
+    },
+    {
+      "path": "../../../server/admin-api.mjs",
+      "sha256": "b0ec4c9f427ca99351dd06bd5c5afee0d7715f190c70f8e91cb1dfb5aef9a8a4"
+    },
+    {
+      "path": "../../../server/payment-checkout.mjs",
+      "sha256": "01b766e2c1ec0ea88fd820de2f7cdd6e2e9f668a783d4c68361767b287bc1e7d"
+    },
+    {
+      "path": "../../../server/payment-schema.mjs",
+      "sha256": "818e3e1dea299c9b4285f654a763de14a90cf610c66c67e06d316ec9b85f01c6"
+    },
+    {
+      "path": "../../../src/main.js",
+      "sha256": "fcdf0d3fb1ed41ff9dbfe09b95242e7b4c2f7e13cf6a9afba7ef8c3c714ef10c"
+    },
+    {
+      "path": "../../../src/shop.js",
+      "sha256": "c167c23a215131b9e518d9cebfea42ccb5ee3daaed53414cf4a93912749fc3bf"
+    },
+    {
+      "path": "../../../src/order-payment.js",
+      "sha256": "f950e14dfe23652c4dbec5d241d9067eab839eeca1b12c538d0d146c7e3a7977"
+    },
+    {
+      "path": "../../../src/order-payment.css",
+      "sha256": "e8749ee2e75d65ea4d80fe3ad2d7742fd51f4263c9a2355385c1cbaa48975509"
+    },
+    {
+      "path": "../../../src/admin.js",
+      "sha256": "ff5cb1a90c05d9d5c17040f3099878a6568e3b226aa77b81bd2335e5d27050c4"
+    },
+    {
+      "path": "../../../server/tests/test-checkout.integration.mjs",
+      "sha256": "1b8a37b55ebf77ceefc7ad3968fe7387bb6e9d22159c832856ec87c57d8db38c"
+    },
+    {
+      "path": "../../../server/tests/test-checkout-disabled.integration.mjs",
+      "sha256": "2815265b25dfed59180885d71cb947fc379c6cdb60522c486af4585c362a73d8"
+    }
+  ],
+  "artifacts": {
+    "enabled_0": {
+      "path": "../evidence/ready-390.png",
+      "sha256": "a6bb3d70f18c5372d760b2e8d798af50216e1ae6a1f5e5bce3494e779fc97815",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "ready",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:52:52.532Z"
+    },
+    "enabled_1": {
+      "path": "../evidence/hosted-390.png",
+      "sha256": "790eb96b3e31e4f20f1cc652506667575cf8ecb925e1e478f2237368f410bb93",
+      "kind": "screenshot",
+      "route": "/checkout/ch_test_000001",
+      "state": "hosted",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:52:52.795Z"
+    },
+    "enabled_2": {
+      "path": "../evidence/returned-pending-390.png",
+      "sha256": "5f336afcaea17eeeb79bf8dda700ffa2b390811cd711268d82fc51c76e751e87",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "returned-pending",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:52:53.149Z"
+    },
+    "enabled_3": {
+      "path": "../evidence/resume-ready-1280.png",
+      "sha256": "fa28ee725cc14f4b67ec1442cd69c45845df7a5c336aea5f37c8482c77ac2b51",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "resume-ready",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:52:55.392Z"
+    },
+    "enabled_4": {
+      "path": "../evidence/hosted-1280.png",
+      "sha256": "7795a71a9b9aeaeb4d236aea15ffa11ea4bf2b952e5c28e4b435bd21b61a0264",
+      "kind": "screenshot",
+      "route": "/checkout/ch_test_000001",
+      "state": "hosted",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:52:55.953Z"
+    },
+    "enabled_5": {
+      "path": "../evidence/returned-pending-1280.png",
+      "sha256": "236cd72f420b0fbb9b27fc708f05d033579f50c7fc4f6748621647e7e07ef6de",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "returned-pending",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:52:56.640Z"
+    },
+    "enabled_6": {
+      "path": "../evidence/failed-retry-390.png",
+      "sha256": "d87f877d383a36bc47b3ea449bab2b0f6d6480dcbf3f8e14b66d6d3b7fdf1166",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "failed-retry",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:05.117Z"
+    },
+    "enabled_7": {
+      "path": "../evidence/contact-recovery-390.png",
+      "sha256": "40968a3d01779de9801a81b01b3a29cb8267f382ade8c12385fcc3c70e76323e",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "contact-recovery",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:05.380Z"
+    },
+    "enabled_8": {
+      "path": "../evidence/contact-action-390.png",
+      "sha256": "41471949dcc102642163c96b02b9a8bb9e4fe60b1bb0d6de46c0c572f4250707",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "contact-action",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:05.623Z"
+    },
+    "enabled_9": {
+      "path": "../evidence/contact-saved-390.png",
+      "sha256": "1186d6820b875b12e6c430739aad9971b4dd4c4ba26f363f7bff6f7c8a5a7a2d",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "contact-saved",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:06.104Z"
+    },
+    "enabled_10": {
+      "path": "../evidence/failed-retry-1280.png",
+      "sha256": "21866f9d6d3fec0e9478049fd0b1ce1a2b9f06242707d7339119ebe93635c63e",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "failed-retry",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:08.243Z"
+    },
+    "enabled_11": {
+      "path": "../evidence/contact-recovery-1280.png",
+      "sha256": "e6b0c0a249c2a7f215ba324e385e32ec87f48e397a8b19ed5b4c700966210e61",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "contact-recovery",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:08.603Z"
+    },
+    "enabled_12": {
+      "path": "../evidence/contact-action-1280.png",
+      "sha256": "e6b0c0a249c2a7f215ba324e385e32ec87f48e397a8b19ed5b4c700966210e61",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "contact-action",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:08.965Z"
+    },
+    "enabled_13": {
+      "path": "../evidence/contact-saved-1280.png",
+      "sha256": "d808aee8818b90063d1981f196599c1da42ac8ba4efd9a45187d1096c5d3d782",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "contact-saved",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:09.613Z"
+    },
+    "enabled_14": {
+      "path": "../evidence/invalid-link-390.png",
+      "sha256": "3b8048bd4f287aa179e5c69fb4f9b6c0cfcd4e6e1b37859fa321fce2a21a91a9",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "invalid-link",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:12.198Z"
+    },
+    "enabled_15": {
+      "path": "../evidence/dark-reduced-390.png",
+      "sha256": "f4b7a8ebf2605169c364e86bc9f77fad55e6813eec4b0bb58a31ed0110100a37",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "dark-reduced",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:12.994Z"
+    },
+    "enabled_16": {
+      "path": "../evidence/invalid-link-1280.png",
+      "sha256": "dac661c122b808054b9804fdd753a26b4e2141fb5ea02b056ebc87b12757756a",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "invalid-link",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:15.123Z"
+    },
+    "enabled_17": {
+      "path": "../evidence/dark-reduced-1280.png",
+      "sha256": "417d68ccfa7db01e49c0cc8aefa8d8d1979366d233ffcf8ad3009cc839a3b8b2",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "dark-reduced",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:16.096Z"
+    },
+    "enabled_18": {
+      "path": "../evidence/paid-verified-390.png",
+      "sha256": "108db54c55b6f3b8fe917b208354e80c6bf44f3adfa9007a6764da1a8893a0e3",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "paid-verified",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:26.242Z"
+    },
+    "enabled_19": {
+      "path": "../evidence/paid-verified-1280.png",
+      "sha256": "db9b61be4b38ddebac362bc301fc2b88b87ed3d0f5f8bc9ca5bf354beeacb882",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "paid-verified",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:28.489Z"
+    },
+    "enabled_20": {
+      "path": "../evidence/expiry-review-390.png",
+      "sha256": "81c56a01e7e91db7327611e0480ad645ea16593de1aecca72cb114e28fd6cb73",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "expiry-review",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:37.366Z"
+    },
+    "enabled_21": {
+      "path": "../evidence/expiry-review-1280.png",
+      "sha256": "11fb252e800c668af3e7857fe6213a3b6cc9913755137b2106f7afbabe52e2fd",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "expiry-review",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:53:39.582Z"
+    },
+    "enabled_22": {
+      "path": "../evidence/expired-recovery-390.png",
+      "sha256": "971a6b11f1a9f081e6acbd7db629db44a96f503a6a5aee3735d5248223b5391e",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "expired-recovery",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:54:27.876Z"
+    },
+    "enabled_23": {
+      "path": "../evidence/expired-recovery-1280.png",
+      "sha256": "66c48e82f1628a7cf25c4be02d943b5ac92c4b2af562ec640810d4fecbf4bf20",
+      "kind": "screenshot",
+      "route": "/order-payment",
+      "state": "expired-recovery",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T22:54:30.158Z"
+    },
+    "enabled_raw_log": {
+      "path": "../evidence/browser-log.json",
+      "sha256": "38106e0e5089063a254b3fe751f189ed0104e47dbf96687e6265ae4ffcd7dc29",
+      "kind": "raw_log"
+    },
+    "disabled_0": {
+      "path": "../evidence/disabled/shop-entry-390.png",
+      "sha256": "a9068df8e94f0ed6fa59f6a4a1f81fec0ca591c67a37683c581f79a99e564283",
+      "kind": "screenshot",
+      "route": "/products",
+      "state": "shop-entry",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T23:01:54.599Z"
+    },
+    "disabled_1": {
+      "path": "../evidence/disabled/shop-bag-390.png",
+      "sha256": "2db800a7abceebc9c9e1d1ca5c1b52d78cb3d24c473bdcccda1c85dd742dd022",
+      "kind": "screenshot",
+      "route": "/products",
+      "state": "shop-bag",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T23:01:59.666Z"
+    },
+    "disabled_2": {
+      "path": "../evidence/disabled/shop-saved-390.png",
+      "sha256": "dbfe3e0a974386833e52e18455170a63ea995cb94a5e63e34efa1fddc5ddfb95",
+      "kind": "screenshot",
+      "route": "/products",
+      "state": "shop-saved",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T23:02:00.253Z"
+    },
+    "disabled_3": {
+      "path": "../evidence/disabled/shop-whatsapp-handoff-390.png",
+      "sha256": "8e8682e102f6dfe1d5fd1b09bef1a784e72ff37d884ae72ede7e083029806f96",
+      "kind": "screenshot",
+      "route": "/27838738292",
+      "state": "shop-whatsapp-handoff",
+      "viewport": {
+        "width": 390,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T23:02:00.848Z"
+    },
+    "disabled_4": {
+      "path": "../evidence/disabled/shop-entry-1280.png",
+      "sha256": "521d87b23018e01f474f657ac9f80ee1d9c48ab63f1a00617bde7cb3bb1ebb59",
+      "kind": "screenshot",
+      "route": "/products",
+      "state": "shop-entry",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T23:02:04.328Z"
+    },
+    "disabled_5": {
+      "path": "../evidence/disabled/shop-bag-1280.png",
+      "sha256": "c54d832c535232d8b91ff14a091e842c619847c11650663c891dabb6bf8068a7",
+      "kind": "screenshot",
+      "route": "/products",
+      "state": "shop-bag",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T23:02:04.978Z"
+    },
+    "disabled_6": {
+      "path": "../evidence/disabled/shop-saved-1280.png",
+      "sha256": "c84df0cca88691ae14f3893cdb118d6aa7756558e2dcd5facc0faadea6400e05",
+      "kind": "screenshot",
+      "route": "/products",
+      "state": "shop-saved",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T23:02:05.910Z"
+    },
+    "disabled_7": {
+      "path": "../evidence/disabled/shop-whatsapp-handoff-1280.png",
+      "sha256": "24e49d36e9431db25ba7bf82ccb6da5ebecd385174b79f58961a8d950fb089d7",
+      "kind": "screenshot",
+      "route": "/27838738292",
+      "state": "shop-whatsapp-handoff",
+      "viewport": {
+        "width": 1280,
+        "height": 850
+      },
+      "timestamp": "2026-11-28T23:02:06.308Z"
+    },
+    "disabled_raw_log": {
+      "path": "../evidence/disabled/browser-log.json",
+      "sha256": "5c0336e330c03edcb5420821c9cbf9184956399cd05edd009d8ba840e93763bd",
+      "kind": "raw_log"
+    },
+    "browser_log": {
+      "path": "browser-observations-r5.json",
+      "sha256": "5265abb111f184832b9ed5966c1b2d67b3c811b311f659e16701b599a4e7f23a",
+      "kind": "browser_log"
+    }
+  },
+  "criteria": {
+    "C1": "PASS",
+    "C2": "PASS",
+    "C3": "PASS",
+    "C4": "PASS",
+    "C5": "PASS",
+    "C6": "PASS"
+  },
+  "gates": {
+    "coverage": {
+      "status": "PASS",
+      "evidence": [
+        "enabled_0",
+        "enabled_6",
+        "enabled_19",
+        "disabled_0",
+        "disabled_2"
+      ]
+    },
+    "composition": {
+      "status": "PASS",
+      "evidence": [
+        "enabled_6",
+        "enabled_16",
+        "enabled_22",
+        "disabled_2"
+      ]
+    },
+    "behaviour": {
+      "status": "PASS",
+      "evidence": [
+        "enabled_1",
+        "enabled_2",
+        "enabled_9",
+        "enabled_18",
+        "enabled_23",
+        "disabled_3",
+        "disabled_7"
+      ]
+    },
+    "evidence": {
+      "status": "PASS",
+      "evidence": [
+        "browser_log",
+        "enabled_raw_log",
+        "disabled_raw_log"
+      ]
+    },
+    "independence": {
+      "status": "PASS",
+      "evidence": [
+        "browser_log",
+        "enabled_16",
+        "disabled_2"
+      ]
+    },
+    "repair_loop": {
+      "status": "PASS",
+      "evidence": [
+        "enabled_16",
+        "enabled_18",
+        "disabled_2"
+      ]
+    },
+    "completion": {
+      "status": "PASS",
+      "evidence": [
+        "browser_log",
+        "enabled_23",
+        "disabled_7"
+      ]
+    }
+  },
+  "score": 100,
+  "verdict": "PASS",
+  "unresolved": [],
+  "unverified": []
+}

@@ -1,6 +1,7 @@
 import { bad, email, HttpError, integer, phone, requestId, string, whatsapp } from './api-utils.mjs';
 import { settings } from './db.mjs';
 import { availableStock, reservedStock, reservedStockSql } from './order-stock.mjs';
+import { checkoutAccessToken } from './payment-checkout.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
 import { enqueueEnquiryNotice, enqueueRequestNotice, notificationReadiness } from './notifications.mjs';
 
@@ -111,7 +112,9 @@ async function orderResponse(db, id, phoneNumber) {
   const [items] = await db.execute('SELECT product_name, quantity, unit_price_cents, price_label FROM order_items WHERE order_id = ? ORDER BY id', [id]);
   const lines = items.map(item => `${item.quantity} × ${item.product_name} — ${item.unit_price_cents == null ? 'price to confirm' : displayMoney(item.unit_price_cents)} each`);
   const message = `Assalamu alaikum Casa Hijama, I have sent an order request (${order.reference}).\n\n${lines.join('\n')}\n\nKnown-price subtotal: ${displayMoney(order.known_subtotal_cents)}${order.has_unknown_prices ? ' (excluding items awaiting a price)' : ''}\n${order.fulfillment_method === 'delivery' ? `Delivery address: ${order.delivery_address}` : 'Collection at Casa Hijama'}\nName: ${order.customer_name}\nPhone: ${order.customer_phone}${order.notes ? `\nNotes: ${order.notes}` : ''}\n\nPlease confirm availability, final price and payment arrangements. I understand this is a request until confirmed.`;
-  return { reference: order.reference, status: order.status, knownSubtotal: order.known_subtotal_cents / 100, hasUnknownPrices: Boolean(order.has_unknown_prices), whatsappUrl: whatsapp(phoneNumber, message) };
+  const accessToken = checkoutAccessToken(order);
+  return { reference: order.reference, status: order.status, knownSubtotal: order.known_subtotal_cents / 100, hasUnknownPrices: Boolean(order.has_unknown_prices), whatsappUrl: whatsapp(phoneNumber, message),
+    ...(accessToken ? { testCheckoutAccessToken: accessToken } : {}) };
 }
 
 function orderItems(input) {

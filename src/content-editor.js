@@ -10,6 +10,7 @@ const originalFields = [
   ...[1, 2, 3, 4, 5].map(index => [`team_caption_${index}`, `People card ${index} caption`, 100, 'input']),
 ];
 const fields = [...originalFields, ...extendedContentFields.map(field => [field.key, field.label, field.limit, field.kind, field.options])];
+const imageFields = extendedContentFields.filter(field => field.options).map(field => field.key);
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[character]));
@@ -103,6 +104,14 @@ export async function mountContentEditor(root, api, shell, notice) {
   let media = (await api('/api/admin/media')).images;
   const render = () => {
     shell(markup(status, media));
+    const form = root.querySelector('.content-editor-form');
+    const homeFields = form.querySelector('fieldset');
+    homeFields.querySelector('legend').textContent = 'Home';
+    const shopFields = document.createElement('fieldset');
+    shopFields.innerHTML = `<legend>Shop</legend>${extendedContentFields.filter(field => field.group === 'Shop').map(field => fieldMarkup([field.key, field.label, field.limit, field.kind, field.options], status.draft.content[field.key], media)).join('')}`;
+    const shopIntro = homeFields.querySelector('[name="shop_intro"]')?.closest('label');
+    if (shopIntro) shopFields.insertBefore(shopIntro, shopFields.children[1]);
+    homeFields.insertAdjacentElement('afterend', shopFields);
     const addDeleteControl = (item, image) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -113,13 +122,12 @@ export async function mountContentEditor(root, api, shell, notice) {
       item.append(button);
     };
     root.querySelectorAll('.content-media-item').forEach((item, index) => addDeleteControl(item, media[index]));
-    const form = root.querySelector('.content-editor-form');
     const unsaved = root.querySelector('.content-editor-unsaved');
     const publish = root.querySelector('[data-content-publish]');
     const markUnsaved = () => { unsaved.hidden = false; publish.disabled = true; };
     form.addEventListener('input', markUnsaved);
     form.addEventListener('change', markUnsaved);
-    for (const key of ['home_intro_image', 'treatment_hero_image']) {
+    for (const key of imageFields) {
       const select = form.elements[key];
       select.addEventListener('change', () => {
         form.elements[`${key}_alt`].value = select.selectedOptions[0]?.dataset.alt || '';
@@ -145,7 +153,7 @@ export async function mountContentEditor(root, api, shell, notice) {
       if (!button) return;
       const image = media.find(item => item.id === Number(button.dataset.mediaDelete));
       if (!image) { feedback.textContent = 'That image is no longer listed. Reload the editor.'; return; }
-      if (['home_intro_image', 'treatment_hero_image'].some(key => form.elements[key].value === image.url)) {
+      if (imageFields.some(key => form.elements[key].value === image.url)) {
         feedback.textContent = 'This image is selected in the editor. Choose another image before deleting it.';
         return;
       }
@@ -156,7 +164,7 @@ export async function mountContentEditor(root, api, shell, notice) {
         await api(`/api/admin/media/${image.id}`, { method: 'DELETE' });
         media = media.filter(item => item.id !== image.id);
         button.closest('.content-media-item').remove();
-        for (const key of ['home_intro_image', 'treatment_hero_image']) {
+        for (const key of imageFields) {
           [...form.elements[key].options].find(option => option.value === image.url)?.remove();
         }
         if (!media.length) list.innerHTML = '<p>No uploaded images yet. The built-in choices remain available.</p>';
@@ -178,7 +186,7 @@ export async function mountContentEditor(root, api, shell, notice) {
         const blob = await normalizedImage(file);
         const saved = await api('/api/admin/media', { method: 'POST', body: JSON.stringify({ name: file.name, alt: upload.elements.alt.value.trim(), mimeType: 'image/webp', dataBase64: await imageBase64(blob) }) });
         media = [saved, ...media];
-        for (const key of ['home_intro_image', 'treatment_hero_image']) {
+        for (const key of imageFields) {
           const option = document.createElement('option');
           option.value = saved.url; option.textContent = `Uploaded: ${saved.name}`; option.dataset.alt = saved.alt;
           form.elements[key].append(option);

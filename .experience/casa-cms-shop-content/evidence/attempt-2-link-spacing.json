@@ -1,0 +1,24 @@
+{
+  "phase": "draft isolation",
+  "message": "Expected values to be strictly equal:\n+ actual - expected\n\n+ 'Explore the edit\\n↓'\n- 'Explore the edit ↓'\n                   ^\n",
+  "stack": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ 'Explore the edit\\n↓'\n- 'Explore the edit ↓'\n                   ^\n\n    at file:///C:/Users/loxly/Desktop/Projects/Loxly%20-%20Personal%20Projects/Websites/Casa%20Hajima/scripts/verify-cms-shop-content.mjs:123:10",
+  "log": [
+    {
+      "route": "/admin",
+      "state": "shop-fields-phone",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "sourceRevision": "fd808e69a97d8a6e252bdc0e24c889c0cd69779b",
+      "sourceSha256": "2d6e5107dce5a9f6d7f53bd9bf733a09d2bf407dd8f024392f3f6ab7bea81e68",
+      "buildSha256": "6c6635bbb54bbb436ae9785f7ca104e6716142f441593e29aabf95d0038bfd2b",
+      "timestamp": "2026-11-28T22:09:44.160Z",
+      "action": "Open Shop content fields as Staff",
+      "expected": "One Shop fieldset with editable hero and approved image",
+      "actual": "Shop",
+      "result": "PASS",
+      "screenshot": "shop-fields-390.png"
+    }
+  ]
+}

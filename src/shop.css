@@ -319,6 +319,7 @@
 .shop-order-jump{display:block;width:100%;margin:16px 0 0;padding:11px 0;border-bottom:1px solid currentColor;color:#286e6b;font-size:.82rem;font-weight:800;text-align:center}
 .shop-order-complete{padding:45px 0}
 .shop-order-complete .shop-whatsapp{display:flex;width:100%;margin:22px 0}
+.shop-order-complete .shop-payment-link{display:inline-block;margin:0 0 12px;text-decoration:underline;text-underline-offset:4px;font-weight:700}
 .shop-catalog-fallback{padding:12px 16px;border-left:3px solid var(--teal-dark);background:var(--surface-alt);color:var(--ink);font-size:.8rem;line-height:1.5}
 .shop-spotlight[hidden]{display:none}
 :root[data-theme=dark] .shop-bag-dialog{background:var(--surface);color:var(--ink)}

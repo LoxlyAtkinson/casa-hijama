@@ -6,6 +6,8 @@ import { version, statements } from './migrations/001-init.mjs';
 import { ensureContentCmsSchema } from './content-cms.mjs';
 import { ensureOperationsSchema } from './operations.mjs';
 import { ensureMediaSchema } from './media-cms.mjs';
+import { ensurePaymentSchema } from './payment-schema.mjs';
+import { assertNotRestoredCopy } from './recovery-guard.mjs';
 
 const base = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const required = ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
@@ -48,6 +50,7 @@ export async function readyDb() {
 async function initialize(db) {
   const connection = await db.getConnection();
   try {
+    await assertNotRestoredCopy(connection);
     const [[lock]] = await connection.query('SELECT GET_LOCK(?, 15) AS acquired', ['casa_cms_schema']);
     if (lock.acquired !== 1) throw new Error('Could not acquire Casa CMS schema lock');
     for (const sql of statements) await connection.query(sql);
@@ -65,6 +68,7 @@ async function initialize(db) {
     await ensureMediaSchema(connection);
     await ensureContentCmsSchema(connection);
     await ensureOperationsSchema(connection);
+    await ensurePaymentSchema(connection);
   } finally {
     try { await connection.query('SELECT RELEASE_LOCK(?)', ['casa_cms_schema']); } catch { /* Connection may have failed. */ }
     connection.release();
