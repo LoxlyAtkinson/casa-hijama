@@ -6,6 +6,7 @@ All JSON API responses use `{ data }` for success and `{ error: { code, message 
 
 - `GET /api/health` → `{ data: { status, database } }`.
 - `GET /api/catalog` → `{ data: { products: [{ id, name, cat, desc, price, priceLabel, active, stockStatus, image }] } }`. Only active products returned.
+- `POST /api/orders/quote` body `{ items: [{ id, quantity }] }` → `{ data: { knownSubtotal, hasUnknownPrices, items, caveat } }`. Reads current database prices and availability without creating a request. An unavailable item returns 409.
 - `POST /api/orders/request` body `{ customer: { name, phone, email }, fulfillment: { method: "collection"|"delivery", address? }, items: [{ id, quantity }], notes?, consent: true }`. Re-read active products and prices; persist order/items. Return 201 `{ data: { reference, status: "REQUESTED", knownSubtotal, hasUnknownPrices, whatsappUrl } }`.
 - `GET /api/booking/options` → `{ data: { enabled, timezone, services, therapists, minDate, maxDate } }`.
 - `GET /api/booking/availability?date=YYYY-MM-DD&serviceId=N&therapistId=N|any` → `{ data: { date, slots: [{ time, available }] } }`. Disabled state returns empty slots and explanatory message.
@@ -16,6 +17,7 @@ All JSON API responses use `{ data }` for success and `{ error: { code, message 
 One private staff area at `/admin`; admin endpoints require authenticated HttpOnly same-site session. Mutations also require matching origin and `X-CSRF-Token`. Login and public mutations are rate limited. Initial admin is provisioned only when an explicit server-side bootstrap secret is configured; no default password.
 
 - `POST /api/admin/login` body `{ email, password }` → `{ data: { admin, csrfToken } }`; sets session cookie.
+- `GET /api/admin/bootstrap-status` reports whether one-time first-admin setup is available; `POST /api/admin/bootstrap` requires the server-side `CMS_SETUP_TOKEN`, an email, display name and password. It closes after the first admin exists.
 - `POST /api/admin/logout`, `GET /api/admin/me`.
 - `GET /api/admin/dashboard` → pending order/booking counts, low-stock count.
 - `GET /api/admin/products`, `POST /api/admin/products`, `PATCH /api/admin/products/:id`.

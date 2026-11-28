@@ -24,6 +24,7 @@ const path = require('node:path');
     observations.push({ width, state: 'dashboard', body: (await page.locator('main').innerText()).slice(0, 220), overflow: await page.evaluate(() => document.documentElement.scrollWidth > innerWidth) });
     await page.getByRole('button', { name: /Products/i }).first().click();
     await page.getByRole('heading', { name: 'Your collection.' }).waitFor({ timeout: 12000 });
+    await page.locator('.admin-product-thumb img').first().evaluate(image => image.decode().catch(() => {}));
     await page.screenshot({ path: path.join(out, `admin-products-${width}.png`), fullPage: true });
     observations.push({ width, state: 'products', body: (await page.locator('main').innerText()).slice(0, 220), overflow: await page.evaluate(() => document.documentElement.scrollWidth > innerWidth) });
     for (const [label, heading, slug] of [
@@ -36,6 +37,14 @@ const path = require('node:path');
       await page.getByRole('heading', { name: heading, exact: false }).waitFor({ timeout: 12000 });
       await page.screenshot({ path: path.join(out, `admin-${slug}-${width}.png`), fullPage: true });
       observations.push({ width, state: slug, overflow: await page.evaluate(() => document.documentElement.scrollWidth > innerWidth) });
+      if (slug === 'bookings') {
+        const closed = page.locator('.admin-record').filter({ has: page.locator('.admin-status--rejected, .admin-status--cancelled') });
+        const count = await closed.count();
+        for (let index = 0; index < count; index += 1) {
+          if (await closed.nth(index).locator('[data-admin-form=booking]').count()) throw new Error('Closed booking exposes status controls');
+        }
+        observations.push({ width, state: 'closed-booking-controls', count, ok: true });
+      }
     }
     if (width === 390) {
       await page.getByRole('button', { name: 'Sign out' }).click();
