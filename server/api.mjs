@@ -64,7 +64,7 @@ export async function handleApi(request, response, url) {
       console.error('Casa API error:', error?.code || error?.name || 'unknown');
       error = unavailable();
     }
-    if (!response.headersSent) json(response, error.status, { error: { code: error.code, message: error.message } });
+    if (!response.headersSent) json(response, error.status, { error: { code: error.code, message: error.message, ...(error.details ? { details: error.details } : {}) } });
     return true;
   }
 }

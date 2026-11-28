@@ -55,6 +55,13 @@ export async function updateServiceSchedule(db, id, input) {
     const duration = checkedQuarterHours(input.durationMinutes ?? previous.duration_minutes, 'Duration', 15, 240);
     const buffer = checkedQuarterHours(input.bufferMinutes ?? previous.buffer_minutes, 'Gap', 0, 180);
     const active = input.active === undefined ? Boolean(previous.active) : input.active === true;
+    if (previous.active && !active) {
+      const config = await settings(connection);
+      if (config.booking_enabled) {
+        const [[other]] = await connection.execute('SELECT COUNT(*) AS n FROM services WHERE active = 1 AND id <> ?', [id]);
+        if (!Number(other.n)) throw new HttpError(409, 'LAST_ACTIVE_SERVICE', 'Keep at least one active treatment while live booking is enabled. Turn live booking off first.');
+      }
+    }
     const next = { duration_minutes: duration, buffer_minutes: buffer };
     const lengthChanged = duration !== previous.duration_minutes || buffer !== previous.buffer_minutes;
     let affected = [];
@@ -65,6 +72,16 @@ export async function updateServiceSchedule(db, id, input) {
       const now = Date.now();
       affected = bookings.filter(row => Date.parse(`${row.booking_date}T${clock(row.start_minute)}:00+02:00`) > now);
       if (affected.length) {
+        const affectedBookings = affected.map(row => ({ id: row.id, reference: row.reference, date: row.booking_date, time: clock(row.start_minute) }));
+        const reviewed = input.reviewedBookingIds;
+        const expectedIds = new Set(affected.map(row => Number(row.id)));
+        const confirmed = Array.isArray(reviewed) && reviewed.length === expectedIds.size
+          && reviewed.every(value => Number.isSafeInteger(value) && expectedIds.has(value))
+          && new Set(reviewed).size === expectedIds.size;
+        if (!confirmed) throw new HttpError(409, 'REVIEW_REQUIRED',
+          `${affected.length} future appointment${affected.length === 1 ? '' : 's'} will have revised end times. Review every reference and contact the clients before saving.`,
+          { affectedBookings });
+        const config = await settings(connection);
         const dates = [...new Set(affected.map(row => row.booking_date))];
         const [existing] = await connection.query(`SELECT therapist_id, booking_date, slot_index, booking_id FROM booking_slots
           WHERE booking_date IN (${dates.map(() => '?').join(',')}) FOR UPDATE`, dates);
@@ -72,11 +89,14 @@ export async function updateServiceSchedule(db, id, input) {
         const held = new Set(existing.filter(row => !moved.has(Number(row.booking_id)))
           .map(row => `${row.therapist_id}|${row.booking_date}|${row.slot_index}`));
         for (const booking of affected) {
-          if (booking.start_minute + serviceLength(next) > 1440) throw new HttpError(409, 'SCHEDULE_CONFLICT', `The new length runs past midnight for ${booking.reference}.`);
+          if (booking.start_minute + serviceLength(next) > 1440 || !windowsFor(config.opening_hours, booking.booking_date)
+            .some(([start, end]) => booking.start_minute >= start && booking.start_minute + serviceLength(next) <= end)) {
+            throw new HttpError(409, 'SCHEDULE_CONFLICT', `The new length falls outside opening hours for ${booking.reference}.`, { affectedBookings });
+          }
           booking.indexes = slotIndexes(booking.start_minute, serviceLength(next));
           for (const index of booking.indexes) {
             const key = `${booking.therapist_id}|${booking.booking_date}|${index}`;
-            if (held.has(key)) throw new HttpError(409, 'SCHEDULE_CONFLICT', `The new gap overlaps another appointment near ${booking.reference}. Reschedule that request first.`);
+            if (held.has(key)) throw new HttpError(409, 'SCHEDULE_CONFLICT', `The new gap overlaps another appointment near ${booking.reference}. Reschedule that request first.`, { affectedBookings });
             held.add(key);
           }
         }
@@ -88,7 +108,9 @@ export async function updateServiceSchedule(db, id, input) {
       await connection.execute('UPDATE bookings SET end_minute = ? WHERE id = ?', [booking.start_minute + serviceLength(next), booking.id]);
       for (const index of booking.indexes) await connection.execute('INSERT INTO booking_slots (therapist_id, booking_date, slot_index, booking_id) VALUES (?, ?, ?, ?)', [booking.therapist_id, booking.booking_date, index, booking.id]);
     }
-    return { id, saved: true, durationMinutes: duration, bufferMinutes: buffer, adjustedFutureBookings: affected.length, clientUpdateNeeded: duration !== previous.duration_minutes && affected.length > 0 };
+    return { id, saved: true, durationMinutes: duration, bufferMinutes: buffer, adjustedFutureBookings: affected.length,
+      affectedBookings: affected.map(row => ({ id: row.id, reference: row.reference, date: row.booking_date, time: clock(row.start_minute) })),
+      clientUpdateNeeded: lengthChanged && affected.length > 0 };
   });
 }
 

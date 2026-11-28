@@ -88,7 +88,7 @@ function validClosedDates(value) {
 }
 
 async function protectFutureBookings(connection, next) {
-  const [bookings] = await connection.execute(`SELECT reference, booking_date, start_minute, end_minute
+  const [bookings] = await connection.execute(`SELECT id, reference, booking_date, start_minute, end_minute
     FROM bookings WHERE status IN ('REQUESTED','CONFIRMED') AND booking_date >= ?
     ORDER BY booking_date, start_minute FOR UPDATE`, [localToday()]);
   const now = Date.now();
@@ -100,7 +100,10 @@ async function protectFutureBookings(connection, next) {
   });
   if (affected.length) {
     const refs = affected.slice(0, 5).map(row => row.reference).join(', ');
-    throw new HttpError(409, 'SCHEDULE_CONFLICT', `${affected.length} future appointment${affected.length === 1 ? '' : 's'} would be outside the new schedule (${refs}). Contact and reschedule ${affected.length === 1 ? 'the client' : 'those clients'} first.`);
+    const more = affected.length > 5 ? ` and ${affected.length - 5} more in the affected bookings list` : '';
+    throw new HttpError(409, 'SCHEDULE_CONFLICT', `${affected.length} future appointment${affected.length === 1 ? '' : 's'} would be outside the new schedule (${refs}${more}). Contact and reschedule ${affected.length === 1 ? 'the client' : 'those clients'} first.`, {
+      affectedBookings: affected.map(row => ({ id: row.id, reference: row.reference, date: row.booking_date, time: clock(row.start_minute) })),
+    });
   }
 }
 
@@ -118,12 +121,16 @@ async function orders(db) {
 
 async function bookings(db) {
   const [rows] = await db.query('SELECT * FROM bookings ORDER BY booking_date DESC, start_minute DESC LIMIT 200');
-  return rows.map(row => ({
+  return rows.map(bookingModel);
+}
+
+function bookingModel(row) {
+  return {
     id: row.id, reference: row.reference, status: row.status, name: row.customer_name, phone: row.customer_phone, email: row.customer_email,
     serviceId: row.service_id, serviceName: row.service_name, therapistId: row.therapist_id, therapistName: row.therapist_name,
     date: row.booking_date, time: `${String(Math.floor(row.start_minute / 60)).padStart(2, '0')}:${String(row.start_minute % 60).padStart(2, '0')}`,
     people: row.people, notes: row.notes, createdAt: row.created_at,
-  }));
+  };
 }
 
 async function authenticate(db, request, response, input) {
@@ -334,6 +341,13 @@ export async function handleAdmin(db, request, response, path, input) {
     return json(response, 200, { data: { id, status, paymentLink } });
   }
   if (path === '/api/admin/bookings' && method === 'GET') return json(response, 200, { data: { bookings: await bookings(db) } });
+  const bookingDetailMatch = /^\/api\/admin\/bookings\/(\d+)$/.exec(path);
+  if (bookingDetailMatch && method === 'GET') {
+    const id = integer(bookingDetailMatch[1], 'Booking', 1, Number.MAX_SAFE_INTEGER);
+    const [rows] = await db.execute('SELECT * FROM bookings WHERE id = ?', [id]);
+    if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Appointment not found.');
+    return json(response, 200, { data: { booking: bookingModel(rows[0]) } });
+  }
   const scheduleMatch = /^\/api\/admin\/bookings\/(\d+)\/schedule$/.exec(path);
   if (scheduleMatch && method === 'PATCH') {
     const id = integer(scheduleMatch[1], 'Booking', 1, Number.MAX_SAFE_INTEGER);
@@ -380,12 +394,33 @@ export async function handleAdmin(db, request, response, path, input) {
   const therapistMatch = /^\/api\/admin\/therapists\/(\d+)$/.exec(path);
   if (therapistMatch && method === 'PATCH') {
     const id = integer(therapistMatch[1], 'Therapist', 1, 1000000);
-    const [rows] = await db.execute('SELECT * FROM therapists WHERE id = ?', [id]);
-    if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Therapist not found.');
-    const name = string(input.name ?? rows[0].name, 'Therapist name', 140);
-    const active = input.active === undefined ? Boolean(rows[0].active) : input.active === true;
-    await db.execute('UPDATE therapists SET name=?, active=? WHERE id=?', [name, active ? 1 : 0, id]);
-    return json(response, 200, { data: { id, saved: true } });
+    const connection = await db.getConnection();
+    let locked = false;
+    let inTransaction = false;
+    try {
+      await acquireScheduleLock(connection);
+      locked = true;
+      await connection.beginTransaction();
+      inTransaction = true;
+      const [rows] = await connection.execute('SELECT * FROM therapists WHERE id = ? FOR UPDATE', [id]);
+      if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Therapist not found.');
+      const name = string(input.name ?? rows[0].name, 'Therapist name', 140);
+      const active = input.active === undefined ? Boolean(rows[0].active) : input.active === true;
+      if (rows[0].active && !active && (await settings(connection)).booking_enabled) {
+        const [[other]] = await connection.execute('SELECT COUNT(*) AS n FROM therapists WHERE active = 1 AND id <> ?', [id]);
+        if (!Number(other.n)) throw new HttpError(409, 'LAST_ACTIVE_THERAPIST', 'Keep at least one active therapist while live booking is enabled. Turn live booking off first.');
+      }
+      await connection.execute('UPDATE therapists SET name=?, active=? WHERE id=?', [name, active ? 1 : 0, id]);
+      await connection.commit();
+      inTransaction = false;
+      return json(response, 200, { data: { id, saved: true } });
+    } catch (error) {
+      if (inTransaction) await connection.rollback();
+      throw error;
+    } finally {
+      if (locked) await releaseScheduleLock(connection);
+      connection.release();
+    }
   }
   if (path === '/api/admin/settings' && method === 'GET') return json(response, 200, { data: { settings: await settings(db) } });
   if (path === '/api/admin/settings' && method === 'PATCH') {
@@ -407,7 +442,13 @@ export async function handleAdmin(db, request, response, path, input) {
         else if (key === 'closed_dates') next[key] = validClosedDates(value);
         else next[key] = string(value, key, 500);
       }
-      if (next.booking_enabled && !Object.values(next.opening_hours || {}).some(rows => Array.isArray(rows) && rows.length)) throw bad('Set opening hours before enabling online booking.');
+      if (next.booking_enabled) {
+        if (!Object.values(next.opening_hours || {}).some(rows => Array.isArray(rows) && rows.length)) throw bad('Set opening hours before enabling online booking.');
+        const [[services]] = await connection.query('SELECT COUNT(*) AS n FROM services WHERE active = 1');
+        const [[therapists]] = await connection.query('SELECT COUNT(*) AS n FROM therapists WHERE active = 1');
+        if (!Number(services.n)) throw bad('Activate at least one treatment before enabling online booking.');
+        if (!Number(therapists.n)) throw bad('Activate at least one therapist before enabling online booking.');
+      }
       if (entries.some(([key]) => key === 'opening_hours' || key === 'closed_dates')) await protectFutureBookings(connection, next);
       for (const [key] of entries) await connection.execute(`INSERT INTO site_settings (setting_key, setting_value)
         VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`, [key, JSON.stringify(next[key])]);

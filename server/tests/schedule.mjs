@@ -36,6 +36,15 @@ async function call(path, method = 'GET', payload, expected = 200, auth = false)
   assert.equal(response.status, expected, `${method} ${path}: ${JSON.stringify(result)}`);
   return { response, result: result.data ?? result };
 }
+async function reviewedServicePatch(id, payload, expected = 200) {
+  const path = `/api/admin/services/${id}`;
+  const review = (await call(path, 'PATCH', payload, 409, true)).result.error;
+  assert.equal(review.code, 'REVIEW_REQUIRED');
+  const affected = review.details?.affectedBookings;
+  assert(Array.isArray(affected) && affected.length > 0);
+  assert(affected.every(row => row.id && row.reference && row.date && row.time));
+  return call(path, 'PATCH', { ...payload, reviewedBookingIds: affected.map(row => row.id) }, expected, true);
+}
 function futureDate(days = 4) {
   const date = new Date(Date.now() + days * 86400000);
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Johannesburg', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date).map(part => [part.type, part.value]));
@@ -57,8 +66,40 @@ try {
   assert.deepEqual(unsetOptions.weeklyOffDays, [], 'Unconfigured live hours must not disable the preferred-date fallback');
   assert.deepEqual(unsetOptions.closedDates, []);
   const hours = Object.fromEntries(Array.from({ length: 7 }, (_, day) => [day, [['09:00', '18:00']]]));
+  for (const service of services) await call(`/api/admin/services/${service.id}`, 'PATCH', { active: false }, 200, true);
+  await call('/api/admin/therapists/1', 'PATCH', { active: false }, 200, true);
+  await call('/api/admin/therapists/2', 'PATCH', { active: false }, 200, true);
+  await call('/api/admin/settings', 'PATCH', { opening_hours: hours }, 200, true);
+  const noService = (await call('/api/admin/settings', 'PATCH', { booking_enabled: true }, 400, true)).result.error;
+  assert.match(noService.message, /treatment/i);
+  await call('/api/admin/services/1', 'PATCH', { active: true }, 200, true);
+  const noTherapist = (await call('/api/admin/settings', 'PATCH', { booking_enabled: true }, 400, true)).result.error;
+  assert.match(noTherapist.message, /therapist/i);
+  await call('/api/admin/therapists/1', 'PATCH', { active: true }, 200, true);
+  await call('/api/admin/therapists/2', 'PATCH', { active: true }, 200, true);
+  for (const service of services.slice(1)) await call(`/api/admin/services/${service.id}`, 'PATCH', { active: true }, 200, true);
   await call('/api/admin/settings', 'PATCH', { opening_hours: hours, booking_enabled: true }, 200, true);
+  for (const service of services.slice(1)) await call(`/api/admin/services/${service.id}`, 'PATCH', { active: false }, 200, true);
+  await call('/api/admin/therapists/2', 'PATCH', { active: false }, 200, true);
+  assert.equal((await call('/api/admin/services/1', 'PATCH', { active: false }, 409, true)).result.error.code, 'LAST_ACTIVE_SERVICE');
+  assert.equal((await call('/api/admin/therapists/1', 'PATCH', { active: false }, 409, true)).result.error.code, 'LAST_ACTIVE_THERAPIST');
+  for (const service of services.slice(1)) await call(`/api/admin/services/${service.id}`, 'PATCH', { active: true }, 200, true);
+  await call('/api/admin/therapists/2', 'PATCH', { active: true }, 200, true);
   const date = futureDate();
+  const splitDay = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const splitHours = { ...hours, [splitDay]: [['09:00', '12:00'], ['13:00', '18:00']] };
+  await call('/api/admin/settings', 'PATCH', { opening_hours: splitHours }, 200, true);
+  const loadedSplit = (await call('/api/admin/settings', 'GET', undefined, 200, true)).result.settings;
+  assert.deepEqual(loadedSplit.opening_hours[splitDay], splitHours[splitDay]);
+  const splitSlots = (await call(`/api/booking/availability?date=${date}&serviceId=1&therapistId=1`)).result.slots;
+  assert(splitSlots.some(slot => slot.time === '09:00' && slot.available));
+  assert(splitSlots.some(slot => slot.time === '13:00' && slot.available));
+  assert(!splitSlots.some(slot => slot.time === '10:00' || slot.time === '12:30'));
+  await call('/api/admin/settings', 'PATCH', { home_hero_title: 'Settings isolation test' }, 200, true);
+  const afterContentSave = (await call('/api/admin/settings', 'GET', undefined, 200, true)).result.settings;
+  assert.deepEqual(afterContentSave.opening_hours[splitDay], splitHours[splitDay]);
+  assert.deepEqual(afterContentSave.closed_dates, []);
+  await call('/api/admin/settings', 'PATCH', { opening_hours: hours }, 200, true);
   const request = time => ({ requestId: randomUUID(), name: 'Schedule Test', phone: '0712345678',
     serviceId: 1, therapistId: 1, date, time, people: 1, consent: true });
   const first = (await call('/api/booking/request', 'POST', request('09:00'), 201)).result;
@@ -66,11 +107,14 @@ try {
   assert(beforeAvailability.slots.some(slot => slot.time === '11:00' && !slot.available));
   const rows = (await call('/api/admin/bookings', 'GET', undefined, 200, true)).result.bookings;
   const firstId = rows.find(row => row.reference === first.reference).id;
+  const firstDetail = (await call(`/api/admin/bookings/${firstId}`, 'GET', undefined, 200, true)).result.booking;
+  assert.equal(firstDetail.reference, first.reference);
+  assert.equal(firstDetail.phone, '0712345678');
   const db = await mysql.createConnection({ host, port, user: 'root', password: rootPassword, database: dbName });
   try {
     const before = await db.execute('SELECT end_minute FROM bookings WHERE id=?', [firstId]);
     assert.equal(before[0][0].end_minute, 675);
-    const reduced = (await call('/api/admin/services/1', 'PATCH', { bufferMinutes: 30 }, 200, true)).result;
+    const reduced = (await reviewedServicePatch(1, { bufferMinutes: 30 })).result;
     assert.equal(reduced.adjustedFutureBookings, 1);
     assert.equal(reduced.bufferMinutes, 30);
     const afterAvailability = (await call(`/api/booking/availability?date=${date}&serviceId=2&therapistId=1`)).result;
@@ -82,7 +126,9 @@ try {
     const second = (await call('/api/booking/request', 'POST', request('11:30'), 201)).result;
     const laterRows = (await call('/api/admin/bookings', 'GET', undefined, 200, true)).result.bookings;
     const secondId = laterRows.find(row => row.reference === second.reference).id;
-    await call('/api/admin/services/1', 'PATCH', { bufferMinutes: 90 }, 409, true);
+    const expansionConflict = (await reviewedServicePatch(1, { bufferMinutes: 90 }, 409)).result.error;
+    assert.equal(expansionConflict.code, 'SCHEDULE_CONFLICT');
+    assert.equal(expansionConflict.details.affectedBookings.length, 2);
     const unchangedService = (await call('/api/admin/services', 'GET', undefined, 200, true)).result.services.find(item => item.id === 1);
     assert.equal(unchangedService.bufferMinutes, 30);
     const afterConflict = await db.execute('SELECT end_minute FROM bookings WHERE id=?', [firstId]);
@@ -121,7 +167,7 @@ try {
 
     // Increasing only the gap extends the same saved booking to 10:45.
     // 10:30 must close, while 11:00 remains available.
-    await call('/api/admin/services/3', 'PATCH', { bufferMinutes: 60 }, 200, true);
+    await reviewedServicePatch(3, { bufferMinutes: 60 });
     const availability60 = (await call(`/api/booking/availability?date=${date}&serviceId=3&therapistId=2`)).result;
     for (const time of ['09:00', '09:30', '10:00', '10:30']) {
       assert(availability60.slots.some(slot => slot.time === time && !slot.available), `${time} must overlap a 45+60 hold`);
@@ -170,8 +216,43 @@ try {
     const unchanged45 = await db.execute("SELECT DATE_FORMAT(booking_date,'%Y-%m-%d') AS booking_date, start_minute FROM bookings WHERE id=?", [booking45.id]);
     assert.equal(unchanged45[0][0].booking_date, date);
     assert.equal(unchanged45[0][0].start_minute, 540);
+
+    // More than five affected bookings must all be recoverable from one
+    // authenticated conflict response. Seed valid non-overlapping holds in
+    // this isolated database to avoid the public anti-spam limit.
+    const bulkDate = futureDate(7);
+    const bulkRefs = [];
+    for (const therapistId of [1, 2]) for (const startMinute of [540, 660, 780]) {
+      const reference = `CHB-BULK-${bulkRefs.length + 1}`;
+      const [created] = await db.execute(`INSERT INTO bookings
+        (reference,status,customer_name,customer_phone,service_id,service_name,therapist_id,therapist_name,booking_date,start_minute,end_minute,people)
+        VALUES (?,'REQUESTED','Local Test','0712345678',3,'Massage',?,'Local therapist',?,?,?,1)`,
+      [reference, therapistId, bulkDate, startMinute, startMinute + 105]);
+      for (let minute = startMinute; minute < startMinute + 105; minute += 15) {
+        await db.execute('INSERT INTO booking_slots (therapist_id,booking_date,slot_index,booking_id) VALUES (?,?,?,?)',
+          [therapistId, bulkDate, minute / 15, created.insertId]);
+      }
+      bulkRefs.push(reference);
+    }
+    await call('/api/admin/settings', 'PATCH', { booking_enabled: false }, 200, true);
+    const bulkConflict = (await call('/api/admin/settings', 'PATCH', { closed_dates: [bulkDate], booking_enabled: true }, 409, true)).result.error;
+    assert.equal(bulkConflict.code, 'SCHEDULE_CONFLICT');
+    assert.equal(bulkConflict.details.affectedBookings.length, 6);
+    assert.deepEqual(new Set(bulkConflict.details.affectedBookings.map(row => row.reference)), new Set(bulkRefs));
+    const afterCombinedFailure = (await call('/api/admin/settings', 'GET', undefined, 200, true)).result.settings;
+    assert.equal(afterCombinedFailure.booking_enabled, false);
+    assert.deepEqual(afterCombinedFailure.closed_dates, []);
+    await call('/api/admin/settings', 'PATCH', { booking_enabled: true }, 200, true);
+    const reviewAll = (await call('/api/admin/services/3', 'PATCH', { bufferMinutes: 45 }, 409, true)).result.error;
+    assert.equal(reviewAll.code, 'REVIEW_REQUIRED');
+    assert(reviewAll.details.affectedBookings.length >= 8);
+    const partialReview = (await call('/api/admin/services/3', 'PATCH', {
+      bufferMinutes: 45, reviewedBookingIds: reviewAll.details.affectedBookings.slice(0, 5).map(row => row.id),
+    }, 409, true)).result.error;
+    assert.equal(partialReview.code, 'REVIEW_REQUIRED');
+    assert.equal((await call('/api/admin/services', 'GET', undefined, 200, true)).result.services.find(row => row.id === 3).bufferMinutes, 60);
   } finally { await db.end(); }
-  console.log('Casa schedule integration: gaps, 45-minute occupancy, closures, off days and conflict rollback passed');
+  console.log('Casa schedule integration: split windows, activation, booking gaps, closures, full conflicts and rollback passed');
 } finally {
   child.kill();
   await admin.query(`DROP DATABASE IF EXISTS \`${dbName}\``);
