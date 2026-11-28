@@ -140,6 +140,7 @@ export const statements = [
     password_hash VARCHAR(255) NOT NULL,
     display_name VARCHAR(140) NOT NULL,
     role ENUM('STAFF','SUPER_ADMIN') NOT NULL DEFAULT 'STAFF',
+    must_change_password TINYINT(1) NOT NULL DEFAULT 0,
     active TINYINT(1) NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB`,

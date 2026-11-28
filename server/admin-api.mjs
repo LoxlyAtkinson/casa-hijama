@@ -9,7 +9,7 @@ const oneDay = 24 * 60 * 60;
 const productCategories = new Set(['supplements', 'oils', 'skincare', 'tablets', 'soaps', 'zamzam', 'equipment']);
 const orderStates = new Set(['REQUESTED', 'CONFIRMED', 'AWAITING_PAYMENT', 'PAID', 'FULFILLED', 'CANCELLED']);
 const settingNames = new Set(['whatsapp_phone', 'booking_enabled', 'opening_hours', 'home_hero_title', 'home_hero_body', 'shop_intro', 'team_title', 'team_body', 'team_caption_1', 'team_caption_2', 'team_caption_3', 'team_caption_4', 'team_caption_5']);
-const adminData = row => ({ id: row.id, email: row.email, displayName: row.display_name, role: row.role });
+const adminData = row => ({ id: row.id, email: row.email, displayName: row.display_name, role: row.role, mustChangePassword: Boolean(row.must_change_password) });
 const accountData = row => ({ ...adminData(row), active: Boolean(row.active), createdAt: row.created_at });
 function newPassword(value) {
   const password = string(value, 'Password', 200);
@@ -23,7 +23,7 @@ const cents = value => value == null || value === '' ? null : Math.round(Number(
 async function session(db, request) {
   const raw = cookie(request, cookieName);
   if (!raw || !/^[a-f0-9]{64}$/.test(raw)) return null;
-  const [rows] = await db.execute(`SELECT u.id, u.email, u.display_name, u.role, s.csrf_token
+  const [rows] = await db.execute(`SELECT u.id, u.email, u.display_name, u.role, u.must_change_password, s.csrf_token
     FROM admin_sessions s JOIN admin_users u ON u.id = s.admin_id
     WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP() AND u.active = 1`, [hashToken(raw)]);
   return rows[0] ?? null;
@@ -110,7 +110,7 @@ async function authenticate(db, request, response, input) {
   const password = string(input.password, 'Password', 200);
   const expectedRole = input.expectedRole == null ? null : string(input.expectedRole, 'Account type', 20);
   if (expectedRole && !['STAFF', 'SUPER_ADMIN'].includes(expectedRole)) throw bad('Choose a valid account type.');
-  const [rows] = await db.execute('SELECT id, email, display_name, password_hash, role, active FROM admin_users WHERE email = ?', [loginEmail]);
+  const [rows] = await db.execute('SELECT id, email, display_name, password_hash, role, must_change_password, active FROM admin_users WHERE email = ?', [loginEmail]);
   const user = rows[0];
   if (!user || !user.active || (expectedRole && user.role !== expectedRole) || !verifyPassword(password, user.password_hash)) throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email, password or account type is incorrect.');
   const raw = randomToken();
@@ -141,7 +141,7 @@ async function bootstrap(db, request, response, input) {
     if (lock.acquired !== 1) throw new HttpError(503, 'SETUP_BUSY', 'Setup is busy. Try again.');
     const [[count]] = await connection.query('SELECT COUNT(*) AS n FROM admin_users');
     if (count.n !== 0) throw new HttpError(409, 'SETUP_CLOSED', 'An admin account already exists.');
-    await connection.execute("INSERT INTO admin_users (email, password_hash, display_name, role) VALUES (?, ?, ?, 'SUPER_ADMIN')", [loginEmail, passwordHash(password), displayName]);
+    await connection.execute("INSERT INTO admin_users (email, password_hash, display_name, role, must_change_password) VALUES (?, ?, ?, 'SUPER_ADMIN', 1)", [loginEmail, passwordHash(password), displayName]);
     return json(response, 201, { data: { created: true } });
   } finally {
     try { await connection.query('SELECT RELEASE_LOCK(?)', ['casa_admin_bootstrap']); } catch { /* Connection may have failed. */ }
@@ -174,13 +174,14 @@ export async function handleAdmin(db, request, response, path, input) {
     const connection = await db.getConnection();
     try {
       await connection.beginTransaction();
-      await connection.execute('UPDATE admin_users SET password_hash = ? WHERE id = ?', [passwordHash(next), auth.id]);
+      await connection.execute('UPDATE admin_users SET password_hash = ?, must_change_password = 0 WHERE id = ?', [passwordHash(next), auth.id]);
       await connection.execute('DELETE FROM admin_sessions WHERE admin_id = ?', [auth.id]);
       await connection.commit();
     } catch (error) { await connection.rollback(); throw error; }
     finally { connection.release(); }
     return json(response, 200, { data: { changed: true, signedOut: true } }, { 'Set-Cookie': sessionCookie(request, '', 0) });
   }
+  if (auth.must_change_password) throw new HttpError(403, 'PASSWORD_CHANGE_REQUIRED', 'Change your temporary password before opening the workspace.');
   if (path === '/api/admin/users' || /^\/api\/admin\/users\/\d+$/.test(path)) {
     if (auth.role !== 'SUPER_ADMIN') throw denied();
     if (path === '/api/admin/users' && method === 'GET') {

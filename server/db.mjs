@@ -53,6 +53,7 @@ async function initialize(db) {
     await seed(connection);
     await migrateDefaultBuffer(connection);
     await migrateAdminRoles(connection);
+    await migrateForcedPasswordChange(connection);
     await bootstrapAdmin(connection);
   } finally {
     try { await connection.query('SELECT RELEASE_LOCK(?)', ['casa_cms_schema']); } catch { /* Connection may have failed. */ }
@@ -139,6 +140,15 @@ async function migrateAdminRoles(connection) {
     const [oldest] = await connection.query('SELECT id FROM admin_users ORDER BY id LIMIT 1');
     if (oldest.length) await connection.execute("UPDATE admin_users SET role = 'SUPER_ADMIN' WHERE id = ?", [oldest[0].id]);
   }
+  await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
+async function migrateForcedPasswordChange(connection) {
+  const migration = '004-first-login-password';
+  const [applied] = await connection.execute('SELECT version FROM schema_migrations WHERE version = ?', [migration]);
+  if (applied.length) return;
+  const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admin_users' AND COLUMN_NAME = 'must_change_password'`);
+  if (!columns.length) await connection.query('ALTER TABLE admin_users ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0');
   await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
 }
 

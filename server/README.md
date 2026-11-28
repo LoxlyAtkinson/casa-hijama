@@ -22,6 +22,8 @@ Admin login uses a one-day HttpOnly, SameSite=Strict cookie. Every admin mutatio
 
 The login endpoint accepts `expectedRole: 'STAFF' | 'SUPER_ADMIN'`; the two CMS entry pages send their own role. `/api/admin/users` and `/api/admin/users/:id` require Super Admin on the server, and account creation is limited to staff. Both roles can change their own password via `/api/admin/change-password`; this revokes all their sessions. A Super Admin reset revokes the target's sessions. A new install defaults accounts to staff, while a one-time migration assigns the oldest pre-role administrator to Super Admin. No password hash is returned by the account API. Without verified email delivery, staff password recovery is a Super Admin reset.
 
+The first account created through `/api/admin/bootstrap` is marked `mustChangePassword`. Its first login can access only `/api/admin/me`, logout, and `/api/admin/change-password`; all other CMS routes respond `PASSWORD_CHANGE_REQUIRED`. Changing the password clears the flag and revokes all sessions, requiring a fresh sign-in. The owner's temporary credential must not be stored in source or deployment variables.
+
 The separate WhatsApp enquiry dialog saves name, email, category, optional phone/message, and consent via `POST /api/enquiries` before returning a prefilled WhatsApp link. The link uses the CMS-managed `whatsapp_phone` setting, initially `27838738292` (+27 83 873 8292). Both roles can review and update enquiry status in the CMS. No WhatsApp message is sent automatically.
 
 There is no outgoing email or payment gateway configured. WhatsApp URLs are returned to the browser for customer-initiated handoff; the site does not send WhatsApp messages itself.
