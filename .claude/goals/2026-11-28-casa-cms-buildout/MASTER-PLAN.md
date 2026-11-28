@@ -22,7 +22,7 @@ NOT STARTED, IN PROGRESS, REVIEW, PARTIAL, FAILED, BLOCKED, PASSED.
 | 2 | CMS-02 Access foundation | Isolated role/password test passed; browser proof owed (E8) | IN PROGRESS |
 | 2b | CMS-08 Operations | Audit/dashboard/backup recovery | NOT STARTED |
 | 3 | CMS-03 Booking | Manual enquiry and slot-selection checks passed; staff/public and DB proof owed (E9) | IN PROGRESS |
-| 4 | CMS-04 Communications | Booking enquiry pipeline updated; inbox receipt owed (E9) | IN PROGRESS |
+| 4 | CMS-04 Communications | Booking enquiries saved in CMS; preferred-time staff email path and real inbox receipt owed (E9) | IN PROGRESS |
 | 5 | CMS-05 Commerce groundwork | CMS additions and stock controls implemented; final browser/data proof owed (E10) | IN PROGRESS |
 | 5b | CMS-09 Paid commerce (after CMS-G3) | Authorized checkout/settlement and fulfilment | NOT STARTED |
 | 6 | CMS-06 Content and publishing | Contact email editable; preview/live/rollback owed | IN PROGRESS |
