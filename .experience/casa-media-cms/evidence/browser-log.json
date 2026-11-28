@@ -1,0 +1,98 @@
+[
+  {
+    "route": "/super-admin",
+    "state": "uploaded-image-in-library",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T19:30:04.110Z",
+    "action": "Upload JPG and see searchable library",
+    "expected": "uploaded-image-in-library",
+    "actual": "uploaded-image-in-library",
+    "result": "PASS",
+    "screenshot": "editor-upload-1280.png",
+    "sourceHash": "23534b285d9cdb5fc1e1bfd30b592089f89c63d3452b953f875af348c203b4d6",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc"
+  },
+  {
+    "route": "/super-admin",
+    "state": "uploaded-image-in-mobile-library",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T19:30:04.289Z",
+    "action": "Find saved image on a phone width",
+    "expected": "uploaded-image-in-mobile-library",
+    "actual": "uploaded-image-in-mobile-library",
+    "result": "PASS",
+    "screenshot": "editor-upload-390.png",
+    "sourceHash": "23534b285d9cdb5fc1e1bfd30b592089f89c63d3452b953f875af348c203b4d6",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc"
+  },
+  {
+    "route": "/",
+    "state": "draft-image-rendered",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T19:30:08.290Z",
+    "action": "Open private Home preview",
+    "expected": "draft-image-rendered",
+    "actual": "draft-image-rendered",
+    "result": "PASS",
+    "screenshot": "draft-image-1280.png",
+    "sourceHash": "23534b285d9cdb5fc1e1bfd30b592089f89c63d3452b953f875af348c203b4d6",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc"
+  },
+  {
+    "route": "/",
+    "state": "published-image-rendered",
+    "viewport": {
+      "width": 1280,
+      "height": 850
+    },
+    "timestamp": "2026-11-28T19:30:11.708Z",
+    "action": "Publish saved draft",
+    "expected": "published-image-rendered",
+    "actual": "published-image-rendered",
+    "result": "PASS",
+    "screenshot": "published-image-1280.png",
+    "sourceHash": "23534b285d9cdb5fc1e1bfd30b592089f89c63d3452b953f875af348c203b4d6",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc"
+  },
+  {
+    "route": "/",
+    "state": "published-image-mobile",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T19:30:12.025Z",
+    "action": "View Home on narrow viewport",
+    "expected": "published-image-mobile",
+    "actual": "published-image-mobile",
+    "result": "PASS",
+    "screenshot": "published-image-390.png",
+    "sourceHash": "23534b285d9cdb5fc1e1bfd30b592089f89c63d3452b953f875af348c203b4d6",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc"
+  },
+  {
+    "route": "/",
+    "state": "previous-image-restored",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "timestamp": "2026-11-28T19:30:14.088Z",
+    "action": "Restore earlier content version",
+    "expected": "previous-image-restored",
+    "actual": "previous-image-restored",
+    "result": "PASS",
+    "screenshot": "rolled-back-image-390.png",
+    "sourceHash": "23534b285d9cdb5fc1e1bfd30b592089f89c63d3452b953f875af348c203b4d6",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc"
+  }
+]

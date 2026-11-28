@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { version, statements } from './migrations/001-init.mjs';
 import { ensureContentCmsSchema } from './content-cms.mjs';
 import { ensureOperationsSchema } from './operations.mjs';
+import { ensureMediaSchema } from './media-cms.mjs';
 
 const base = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const required = ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
@@ -59,6 +60,7 @@ async function initialize(db) {
     await migrateBookingNotifications(connection);
     await migrateEnquiryNotifications(connection);
     await bootstrapAdmin(connection);
+    await ensureMediaSchema(connection);
     await ensureContentCmsSchema(connection);
     await ensureOperationsSchema(connection);
   } finally {

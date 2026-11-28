@@ -1,6 +1,7 @@
 import { bad, HttpError, integer, json } from './api-utils.mjs';
 import { recordAdminAudit } from './operations.mjs';
 import { extendedContentFields, extendedContentKeys, extendedContentLimits, normalizeExtendedContent } from '../shared/content-fields.mjs';
+import { assertMediaReference, mediaPathParts } from './media-cms.mjs';
 
 export const contentKeys = [
   'home_hero_title', 'home_hero_body', 'shop_intro', 'team_title', 'team_body',
@@ -27,7 +28,7 @@ function validatePatch(input, complete = false) {
   for (const key of keys) {
     if (typeof input[key] !== 'string' || input[key].length > limits[key]) throw bad(`${key} must be text of at most ${limits[key]} characters.`);
     result[key] = input[key].trim();
-    if (mediaFields.has(key) && !mediaFields.get(key).has(result[key])) throw bad(`Choose an approved image for ${key.replaceAll('_', ' ')}.`);
+    if (mediaFields.has(key) && !mediaFields.get(key).has(result[key]) && !mediaPathParts(result[key])) throw bad(`Choose an approved image for ${key.replaceAll('_', ' ')}.`);
   }
   if (complete) {
     for (const key of requiredAtPublish) {
@@ -59,10 +60,15 @@ async function draftRow(connection, lock = false) {
 }
 
 async function writePublished(connection, content) {
+  await assertUploadedMedia(connection, content);
   for (const key of contentKeys) {
     await connection.execute(`INSERT INTO site_settings (setting_key,setting_value) VALUES (?,?)
       ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)`, [key, JSON.stringify(content[key])]);
   }
+}
+
+async function assertUploadedMedia(connection, content) {
+  for (const key of mediaFields.keys()) if (mediaPathParts(content[key])) await assertMediaReference(connection, content[key]);
 }
 
 function revision(input) { return integer(input?.revision, 'Draft revision', 0, Number.MAX_SAFE_INTEGER); }
@@ -131,6 +137,7 @@ export async function saveContentDraft(db, input, adminId) {
       throw new HttpError(409, 'CONTENT_CONFLICT', 'Content changed since you opened it. Reload the editor to review the latest version.');
     }
     const content = { ...normalizeExtendedContent(parseObject(draft.draft_json)), ...patch };
+    await assertUploadedMedia(connection, content);
     await connection.execute('UPDATE site_content_drafts SET draft_json=?,revision=revision+1,updated_by=? WHERE id=1', [JSON.stringify(content), adminId]);
     return { content, revision: Number(draft.revision) + 1, baseVersionId: Number(published.id) };
   });

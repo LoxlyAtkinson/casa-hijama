@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { passwordHash } from './api-utils.mjs';
+import { validateMediaUpload } from './media-cms.mjs';
 
 // The export is portable business data, not a complete database or filesystem backup.
 const tables = [
@@ -7,10 +8,10 @@ const tables = [
   'booking_slots', 'enquiries', 'body_checkins', 'site_settings',
   'site_content_versions', 'site_content_drafts', 'notification_outbox',
   'notification_reissues', 'notification_test_sends', 'notification_worker_state',
-  'admin_users', 'admin_audit_events',
+  'admin_users', 'admin_audit_events', 'site_media',
 ];
 const insertOrder = [
-  'products', 'services', 'therapists', 'orders', 'order_items', 'bookings',
+  'site_media', 'products', 'services', 'therapists', 'orders', 'order_items', 'bookings',
   'booking_slots', 'enquiries', 'body_checkins', 'site_settings',
   'site_content_versions', 'site_content_drafts', 'admin_users',
   'notification_outbox', 'notification_reissues', 'notification_test_sends',
@@ -21,7 +22,7 @@ const deleteOrder = [
   'notification_outbox', 'booking_slots', 'bookings', 'order_items', 'orders',
   'enquiries', 'body_checkins', 'site_content_drafts', 'site_content_versions',
   'site_settings', 'admin_sessions', 'admin_audit_events', 'admin_users',
-  'products', 'services', 'therapists',
+  'site_media', 'products', 'services', 'therapists',
 ];
 
 export function validateBusinessExport(document) {
@@ -31,16 +32,29 @@ export function validateBusinessExport(document) {
   const supplied = document.tables;
   if (!supplied || typeof supplied !== 'object' || Array.isArray(supplied)) throw new Error('Export tables are missing.');
   const names = Object.keys(supplied);
-  if (names.length !== tables.length || tables.some(name => !Object.hasOwn(supplied, name)) || names.some(name => !tables.includes(name))) {
+  // Exports made before the media library remain recoverable with an empty library.
+  if (tables.some(name => name !== 'site_media' && !Object.hasOwn(supplied, name)) || names.some(name => !tables.includes(name))) {
     throw new Error('Export table set does not match the Casa business export v1 schema.');
   }
   for (const name of tables) {
-    if (!Array.isArray(supplied[name]) || supplied[name].some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
+    const rows = supplied[name] ?? (name === 'site_media' ? [] : null);
+    if (!Array.isArray(rows) || rows.some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
       throw new Error(`Invalid rows in ${name}.`);
     }
   }
   if (supplied.admin_users.some(row => Object.hasOwn(row, 'password_hash'))) throw new Error('Export unexpectedly contains password hashes.');
-  return Object.fromEntries(tables.map(name => [name, supplied[name].length]));
+  let mediaBytes = 0;
+  for (const row of supplied.site_media ?? []) {
+    const validated = validateMediaUpload({ name: row.name, alt: row.alt_text,
+      mimeType: row.mime_type, dataBase64: row.data_base64 });
+    if (validated.bytes !== Number(row.bytes) || validated.width !== Number(row.width)
+      || validated.height !== Number(row.height) || validated.sha256 !== row.sha256) {
+      throw new Error('Export contains an altered CMS image.');
+    }
+    mediaBytes += validated.bytes;
+  }
+  if ((supplied.site_media ?? []).length > 250 || mediaBytes > 80_000_000) throw new Error('Export media library exceeds Casa limits.');
+  return Object.fromEntries(tables.map(name => [name, (supplied[name] ?? []).length]));
 }
 
 function recoveryRow(row, recoveryEmail, recoveryHash) {
@@ -84,7 +98,7 @@ export async function restoreBusinessData(connection, document, { recoveryEmail,
   for (const name of tables) {
     const [columns] = await connection.query(`SHOW COLUMNS FROM \`${name}\``);
     allowedColumns[name] = new Set(columns.map(column => column.Field));
-    for (const row of document.tables[name]) {
+    for (const row of document.tables[name] ?? []) {
       if (!Object.keys(row).length || Object.keys(row).some(key => !allowedColumns[name].has(key))) {
         throw new Error(`Unsupported columns in ${name}.`);
       }
@@ -94,7 +108,7 @@ export async function restoreBusinessData(connection, document, { recoveryEmail,
   try {
     for (const name of deleteOrder) await connection.query(`DELETE FROM \`${name}\``);
     for (const name of insertOrder) {
-      for (const original of document.tables[name]) {
+      for (const original of document.tables[name] ?? []) {
         let row = original;
         if (name === 'admin_users') row = recoveryRow(row, email, recoveryHash);
         if (name === 'notification_outbox') row = safeNotification(row);

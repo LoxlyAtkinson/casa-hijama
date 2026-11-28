@@ -10,6 +10,7 @@ import mysql from 'mysql2/promise';
 import { chromium } from 'playwright';
 import { statements } from '../migrations/001-init.mjs';
 import { ensureContentCmsSchema } from '../content-cms.mjs';
+import { ensureMediaSchema, mediaPath, validateMediaUpload } from '../media-cms.mjs';
 import { ensureOperationsSchema, sendBusinessExport } from '../operations.mjs';
 import { restoreBusinessData, validateBusinessExport } from '../business-restore.mjs';
 import { passwordHash, verifyPassword } from '../api-utils.mjs';
@@ -58,6 +59,7 @@ try {
   const connection = await source.getConnection();
   try {
     for (const sql of statements) await connection.query(sql);
+    await ensureMediaSchema(connection);
     await ensureOperationsSchema(connection);
     await connection.execute(`INSERT INTO site_settings (setting_key,setting_value) VALUES ('booking_enabled','true')`);
     await ensureContentCmsSchema(connection);
@@ -73,6 +75,16 @@ try {
     await connection.execute(`INSERT INTO booking_slots (therapist_id,booking_date,slot_index,booking_id) VALUES (1,'2026-12-02',36,1)`);
     await connection.execute(`INSERT INTO notification_outbox (booking_id,logical_key,event_type,recipient_role,recipient_email,schedule_version,snapshot_json,due_at,next_attempt_at)
       VALUES (1,'restore-probe','REQUEST','STAFF','staff@example.test',1,'{}',NOW(),NOW())`);
+    const fixture = await readFile(fileURLToPath(new URL('../../public/assets/shop-packshots/product-1.webp', import.meta.url)));
+    const image = validateMediaUpload({ name: 'Treatment studio', alt: 'Warm treatment studio', mimeType: 'image/webp', dataBase64: fixture.toString('base64') });
+    const [mediaRow] = await connection.execute(`INSERT INTO site_media (name,alt_text,mime_type,width,height,bytes,sha256,data_base64,created_by)
+      VALUES (?,?,?,?,?,?,?,?,1)`, [image.name, image.alt, 'image/webp', image.width, image.height, image.bytes, image.sha256, image.dataBase64]);
+    const imageUrl = mediaPath(mediaRow.insertId, image.sha256);
+    await connection.execute(`UPDATE site_settings SET setting_value=? WHERE setting_key='home_intro_image'`, [JSON.stringify(imageUrl)]);
+    const [[version]] = await connection.query('SELECT id,snapshot_json FROM site_content_versions ORDER BY id DESC LIMIT 1');
+    const snapshot = { ...JSON.parse(version.snapshot_json), home_intro_image: imageUrl, home_intro_image_alt: image.alt };
+    await connection.execute('UPDATE site_content_versions SET snapshot_json=? WHERE id=?', [JSON.stringify(snapshot), version.id]);
+    await connection.execute('UPDATE site_content_drafts SET draft_json=? WHERE id=1', [JSON.stringify(snapshot)]);
   } finally { connection.release(); }
   const response = { chunks: [], headersSent: false,
     writeHead() { this.headersSent = true; }, write(chunk) { this.chunks.push(chunk); return true; },
@@ -81,6 +93,13 @@ try {
   const raw = response.chunks.join('');
   const document = JSON.parse(raw);
   assert.equal(validateBusinessExport(document).bookings, 1);
+  assert.equal(validateBusinessExport(document).site_media, 1);
+  const legacyDocument = structuredClone(document);
+  delete legacyDocument.tables.site_media;
+  assert.equal(validateBusinessExport(legacyDocument).site_media, 0);
+  const corruptImageDocument = structuredClone(document);
+  corruptImageDocument.tables.site_media[0].sha256 = '0'.repeat(64);
+  assert.throws(() => validateBusinessExport(corruptImageDocument), /altered CMS image/);
   assert(!raw.includes(oldPassword));
   assert(!raw.includes('scrypt$'));
   await writeFile(file, raw, { mode: 0o600 });
@@ -100,6 +119,14 @@ try {
   assert.equal(report.disabledOtherAdmins, 1);
   target = await mysql.createPool({ host, port, database: targetName, user: 'root', password, dateStrings: true });
   const [[booking]] = await target.query('SELECT b.customer_name,s.name AS service_name FROM bookings b JOIN services s ON s.id=b.service_id');
+  const [[media]] = await target.query('SELECT sha256,data_base64,alt_text FROM site_media LIMIT 1');
+  assert.equal(media.sha256, document.tables.site_media[0].sha256);
+  assert.equal(media.data_base64, document.tables.site_media[0].data_base64);
+  assert.equal(media.alt_text, 'Warm treatment studio');
+  const [[restoredSetting]] = await target.query("SELECT setting_value FROM site_settings WHERE setting_key='home_intro_image'");
+  assert.equal(JSON.parse(restoredSetting.setting_value), mediaPath(document.tables.site_media[0].id, media.sha256));
+  const [[restoredVersion]] = await target.query('SELECT snapshot_json FROM site_content_versions ORDER BY id DESC LIMIT 1');
+  assert.equal(JSON.parse(restoredVersion.snapshot_json).home_intro_image, JSON.parse(restoredSetting.setting_value));
   assert.equal(booking.service_name, 'Recovery Cupping');
   const [[slot]] = await target.query('SELECT booking_id FROM booking_slots');
   assert.equal(Number(slot.booking_id), 1);
@@ -130,6 +157,9 @@ try {
   app = spawn(process.execPath, ['server.mjs'], { cwd: fileURLToPath(new URL('../..', import.meta.url)),
     env: { ...env, PORT: String(appPort), CMS_BOOTSTRAP_EMAIL: '', CMS_BOOTSTRAP_PASSWORD_HASH: '' }, stdio: 'ignore' });
   await waitForApp(base);
+  const recoveredImage = await fetch(base + JSON.parse(restoredSetting.setting_value));
+  assert.equal(recoveredImage.status, 200);
+  assert.equal(createHash('sha256').update(Buffer.from(await recoveredImage.arrayBuffer())).digest('hex'), media.sha256);
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(10000);

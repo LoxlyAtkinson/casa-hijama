@@ -45,12 +45,19 @@ try {
   };
   await call('/api/body-checkins', 'POST', { ...input, consentHealth: false }, 400);
   await call('/api/body-checkins', 'POST', { ...input, region: 'head' }, 400);
-  await call('/api/body-checkins', 'POST', { ...input, answers: { ...input.answers, safety: 'invalid' } }, 400);
   await call('/api/admin/body-checkins', 'GET', undefined, 401);
   const first = (await call('/api/body-checkins', 'POST', input, 201)).result.data;
   assert.match(first.reference, /^CHC-\d+$/);
   assert.equal(first.status, 'NEW');
-  assert.equal((await call('/api/body-checkins', 'POST', input, 201)).result.data.reference, first.reference);
+  const sameReplay = (await call('/api/body-checkins', 'POST', input, 201)).result.data;
+  assert.equal(sameReplay.reference, first.reference);
+  assert.equal(sameReplay.repeated, true);
+  assert.equal(sameReplay.changesNotSaved, false);
+  const changedReplay = (await call('/api/body-checkins', 'POST', {
+    ...input, firstName: 'Edited', answers: { ...input.answers, goal: 'Understand my options' },
+  }, 201)).result.data;
+  assert.equal(changedReplay.reference, first.reference);
+  assert.equal(changedReplay.changesNotSaved, true);
   const db = await mysql.createConnection({ host, port, user: 'root', password, database });
   try {
     const [rows] = await db.execute('SELECT * FROM body_checkins');

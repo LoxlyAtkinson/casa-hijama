@@ -46,7 +46,7 @@ export function initWhatsappEnquiry(route) {
   trigger.addEventListener('click', open);
   dialog.querySelector('.enquiry-close').addEventListener('click', close);
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
-  form.addEventListener('input', () => { if (!submit.disabled) { status.textContent = ''; requestId = null; } });
+  form.addEventListener('input', () => { if (!submit.disabled) status.textContent = ''; });
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!form.reportValidity() || submit.disabled) return;
@@ -64,6 +64,14 @@ export function initWhatsappEnquiry(route) {
       const saved = payload.data;
       if (!response.ok) throw new Error(payload.error?.message || 'We could not save your enquiry. Please try again.');
       if (response.status !== 201 || !saved?.id || !saved?.reference || !/^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(String(saved.whatsappUrl || ''))) throw new Error('We could not verify that your enquiry was saved. Please try again.');
+      const currentFields = new FormData(form);
+      const savedContact = saved.savedContact || {};
+      const altered = ['name', 'email', 'phone'].some(key => String(currentFields.get(key) || '').trim() !== String(savedContact[key] || '').trim())
+        || String(currentFields.get('category') || '') !== String(saved.savedCategory || '')
+        || String(currentFields.get('message') || '').trim() !== String(saved.savedMessage || '').trim();
+      result.querySelector('p').textContent = altered
+        ? `Reference ${saved.reference} was saved for ${savedContact.name || 'your original contact'} (${savedContact.email || 'email not provided'}). Your latest edits were not saved. Start another enquiry to send changed details, or continue in WhatsApp with the original message.`
+        : 'The Casa Hijama team can review your saved details. Continue in WhatsApp when you are ready to send the conversation there.';
       result.querySelector('.enquiry-reference strong').textContent = saved.reference;
       result.querySelector('.enquiry-whatsapp').href = saved.whatsappUrl;
       form.hidden = true;

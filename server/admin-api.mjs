@@ -8,6 +8,7 @@ import { enqueueConfirmationNotices, invalidateStateBoundNotices, notificationRe
 import { handleContentCms, recordImmediateContentSettings } from './content-cms.mjs';
 import { listAdminAudit, recordAdminAudit, sendBusinessExport } from './operations.mjs';
 import { validateOrderTransition } from './order-lifecycle.mjs';
+import { listMedia, readMediaUploadBody, saveMedia } from './media-cms.mjs';
 
 const cookieName = 'casa_admin_session';
 const oneDay = 24 * 60 * 60;
@@ -237,6 +238,12 @@ export async function handleAdmin(db, request, response, path, input) {
     return json(response, 200, { data: { changed: true, signedOut: true } }, { 'Set-Cookie': sessionCookie(request, '', 0) });
   }
   if (auth.must_change_password) throw new HttpError(403, 'PASSWORD_CHANGE_REQUIRED', 'Change your temporary password before opening the workspace.');
+  if (path === '/api/admin/media' && method === 'GET') return json(response, 200, { data: { images: await listMedia(db) } });
+  if (path === '/api/admin/media' && method === 'POST') {
+    rateLimit(request, 'admin-media-upload', 20, 60 * 60 * 1000);
+    const image = await readMediaUploadBody(request);
+    return json(response, 201, { data: await saveMedia(db, image, { id: auth.id, email: auth.email }) });
+  }
   if (await handleContentCms(db, request, response, path, input, auth)) return;
   if (path === '/api/admin/audit' && method === 'GET') {
     if (auth.role !== 'SUPER_ADMIN') throw denied();

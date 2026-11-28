@@ -4,6 +4,7 @@ import { handleAdmin } from './admin-api.mjs';
 import { availability, bookingOptions, catalog, createBooking, createEnquiry, createOrder, quoteOrder } from './public-api.mjs';
 import { createBodyCheckin } from './body-checkins.mjs';
 import { extendedContentKeys } from '../shared/content-fields.mjs';
+import { serveMedia } from './media-cms.mjs';
 
 export async function handleApi(request, response, url) {
   const path = url.pathname;
@@ -22,11 +23,12 @@ export async function handleApi(request, response, url) {
     if (!databaseConfigured()) throw unavailable();
     const db = await readyDb();
     if (!db) throw unavailable();
-    const input = ['POST', 'PATCH', 'PUT'].includes(request.method) ? await body(request) : null;
+    const input = ['POST', 'PATCH', 'PUT'].includes(request.method) && !(path === '/api/admin/media' && request.method === 'POST') ? await body(request) : null;
     if (path.startsWith('/api/admin/')) {
       await handleAdmin(db, request, response, path, input);
       return true;
     }
+    if (path.startsWith('/api/media/')) { await serveMedia(db, request, response, path); return true; }
     if (request.method === 'GET' && path === '/api/catalog') return json(response, 200, { data: await catalog(db) });
     if (request.method === 'GET' && path === '/api/site-content') {
       const values = await settings(db);

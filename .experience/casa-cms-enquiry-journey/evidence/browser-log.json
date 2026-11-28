@@ -1,0 +1,155 @@
+[
+  {
+    "route": "/",
+    "state": "enquiry-form",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "sourceSha256": "13045073d66f6cb7dc78a1e08c1373c451666bb509243dfcc49ec48c8be1ae04",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc",
+    "timestamp": "2026-11-28T19:22:39.402Z",
+    "action": "Open Ask us and enter details",
+    "expected": "enquiry-form",
+    "actual": "Focused dialog and required contact fields visible",
+    "result": "PASS",
+    "screenshot": "enquiry-form-1280.png"
+  },
+  {
+    "route": "/",
+    "state": "enquiry-saved",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "sourceSha256": "13045073d66f6cb7dc78a1e08c1373c451666bb509243dfcc49ec48c8be1ae04",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc",
+    "timestamp": "2026-11-28T19:22:40.083Z",
+    "action": "Save enquiry without opening WhatsApp",
+    "expected": "enquiry-saved",
+    "actual": "CHE-000001 saved in DB; optional WhatsApp link contains saved details",
+    "result": "PASS",
+    "screenshot": "enquiry-saved-1280.png"
+  },
+  {
+    "route": "/",
+    "state": "enquiry-replay",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "sourceSha256": "13045073d66f6cb7dc78a1e08c1373c451666bb509243dfcc49ec48c8be1ae04",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc",
+    "timestamp": "2026-11-28T19:22:41.403Z",
+    "action": "Retry after lost response, then edit enabled name, category and question",
+    "expected": "enquiry-replay",
+    "actual": "Original reference, fields and WhatsApp URL retained; changed edit warning and one DB row",
+    "result": "PASS",
+    "screenshot": "enquiry-replay-1280.png"
+  },
+  {
+    "route": "/",
+    "state": "enquiry-mobile",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "sourceSha256": "13045073d66f6cb7dc78a1e08c1373c451666bb509243dfcc49ec48c8be1ae04",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc",
+    "timestamp": "2026-11-28T19:22:41.864Z",
+    "action": "Open Ask us at phone width",
+    "expected": "enquiry-mobile",
+    "actual": "Dialog fits without horizontal overflow",
+    "result": "PASS",
+    "screenshot": "enquiry-form-390.png"
+  },
+  {
+    "route": "/",
+    "state": "checkin-consent",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "sourceSha256": "13045073d66f6cb7dc78a1e08c1373c451666bb509243dfcc49ec48c8be1ae04",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc",
+    "timestamp": "2026-11-28T19:22:42.990Z",
+    "action": "Review four answers and provide contact consent",
+    "expected": "checkin-consent",
+    "actual": "Answers, safety language and explicit Send button visible",
+    "result": "PASS",
+    "screenshot": "checkin-consent-390.png"
+  },
+  {
+    "route": "/",
+    "state": "checkin-saved",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "sourceSha256": "13045073d66f6cb7dc78a1e08c1373c451666bb509243dfcc49ec48c8be1ae04",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc",
+    "timestamp": "2026-11-28T19:22:43.399Z",
+    "action": "Send private body check-in",
+    "expected": "checkin-saved",
+    "actual": "CHC-000001 saved; no appointment or diagnosis claim",
+    "result": "PASS",
+    "screenshot": "checkin-saved-390.png"
+  },
+  {
+    "route": "/",
+    "state": "checkin-replay",
+    "viewport": {
+      "width": 390,
+      "height": 844
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "sourceSha256": "13045073d66f6cb7dc78a1e08c1373c451666bb509243dfcc49ec48c8be1ae04",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc",
+    "timestamp": "2026-11-28T19:22:45.003Z",
+    "action": "Retry after lost response, then edit enabled contact and answer",
+    "expected": "checkin-replay",
+    "actual": "Original reference, answers and contact retained; unsaved-edits notice and one DB row",
+    "result": "PASS",
+    "screenshot": "checkin-replay-390.png"
+  },
+  {
+    "route": "/admin",
+    "state": "staff-enquiries",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "sourceSha256": "13045073d66f6cb7dc78a1e08c1373c451666bb509243dfcc49ec48c8be1ae04",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc",
+    "timestamp": "2026-11-28T19:22:46.777Z",
+    "action": "Staff opens Enquiries",
+    "expected": "staff-enquiries",
+    "actual": "CHE-000001 visible privately",
+    "result": "PASS",
+    "screenshot": "staff-enquiries-1280.png"
+  },
+  {
+    "route": "/admin",
+    "state": "staff-checkins",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "sourceRevision": "d9edd3007a54c6e6265e6e65c709fe8e056f96ea",
+    "sourceSha256": "13045073d66f6cb7dc78a1e08c1373c451666bb509243dfcc49ec48c8be1ae04",
+    "buildSha256": "2319bce7faf483734ef8ef7d4b13f2959cff3fcd1a52c09b5efe421b3fa613bc",
+    "timestamp": "2026-11-28T19:22:47.040Z",
+    "action": "Staff opens Body check-ins",
+    "expected": "staff-checkins",
+    "actual": "CHC-000001 visible privately",
+    "result": "PASS",
+    "screenshot": "staff-checkins-1280.png"
+  }
+]

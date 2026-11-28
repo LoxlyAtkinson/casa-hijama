@@ -16,6 +16,7 @@ const AUDIT_TABLE = `CREATE TABLE IF NOT EXISTS admin_audit_events (
 const safeDetailKeys = new Set(['changedFields', 'fromStatus', 'toStatus', 'active', 'reason', 'bookingDate', 'startMinute', 'payment']);
 const exportTables = [
   ['products', 'SELECT * FROM products'],
+  ['site_media', 'SELECT * FROM site_media'],
   ['services', 'SELECT * FROM services'],
   ['therapists', 'SELECT * FROM therapists'],
   ['orders', 'SELECT * FROM orders'],

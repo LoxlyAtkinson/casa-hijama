@@ -10,6 +10,7 @@ export const extendedContentFields = [
     ['/assets/private-room.png', 'Private treatment room'],
     ['/assets/studio-film-frame.jpg', 'Casa studio film still'],
   ] },
+  { key: 'home_intro_image_alt', label: 'Home image description', group: 'Home', limit: 160, kind: 'input', fallback: 'Clear cupping vessels and eucalyptus in a softly lit studio' },
   { key: 'treatment_hero_body', label: 'Treatment page introduction', group: 'Treatments', limit: 350, kind: 'textarea', fallback: 'Traditional Hijama, dry cupping and restorative massage, offered with privacy and care.' },
   { key: 'treatment_hero_image', label: 'Treatment page image', group: 'Treatments', limit: 100, kind: 'select', fallback: '/assets/studio.jpg', options: [
     ['/assets/studio.jpg', 'Cupping vessels and eucalyptus'],
@@ -17,6 +18,7 @@ export const extendedContentFields = [
     ['/assets/treatment-dry.png', 'Dry cupping treatment'],
     ['/assets/treatment-massage.png', 'Massage treatment'],
   ] },
+  { key: 'treatment_hero_image_alt', label: 'Treatment image description', group: 'Treatments', limit: 160, kind: 'input', fallback: 'Glass cupping vessels in the studio' },
   { key: 'wet_cupping_lead', label: 'Wet cupping lead', group: 'Treatments', limit: 250, kind: 'textarea', fallback: 'An established therapeutic practice with more than 1,400 years of tradition.' },
   { key: 'wet_cupping_body', label: 'Wet cupping details', group: 'Treatments', limit: 700, kind: 'textarea', fallback: 'Casa Hijama offers wet cupping with male and female therapists in private, separate studios. New patient and monthly options are available, and each listed wet cupping session includes a 15-minute massage.' },
   { key: 'dry_cupping_lead', label: 'Dry cupping lead', group: 'Treatments', limit: 250, kind: 'textarea', fallback: 'A non-incision cupping treatment for a considered pause in your wellness routine.' },

@@ -337,7 +337,7 @@ async function enquiryResponse(db, id, phoneNumber) {
   const [[row]] = await db.execute('SELECT * FROM enquiries WHERE id = ?', [id]);
   const message = `Assalamu alaikum Casa Hijama, I have sent an enquiry (${row.reference}).\n\nName: ${row.customer_name}\nEmail: ${row.customer_email}${row.customer_phone ? `\nPhone: ${row.customer_phone}` : ''}\nAbout: ${enquiryLabels[row.category]}${row.message ? `\nMessage: ${row.message}` : ''}\n\nPlease get back to me when you can.`;
   return { id: row.id, reference: row.reference, status: row.status,
-    savedMessage: row.message,
+    savedMessage: row.message, savedCategory: row.category,
     savedContact: { name: row.customer_name, email: row.customer_email, phone: row.customer_phone },
     whatsappUrl: whatsapp(phoneNumber, message) };
 }

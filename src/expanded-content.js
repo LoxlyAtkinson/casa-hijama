@@ -1,5 +1,7 @@
 import { extendedContentFields } from '../shared/content-fields.mjs';
 
+const uploadedImage = value => /^\/api\/media\/[1-9]\d{0,14}\/[a-f0-9]{64}\.webp$/.test(value);
+
 const selectors = {
   home_intro_lead: '.intro-copy .lead',
   home_intro_body: '.intro-copy > p:not(.lead)',
@@ -43,9 +45,9 @@ export function applyExtendedContent(content, route, root = document) {
     if (field.options) {
       const option = field.options.find(([path]) => path === value);
       const image = root.querySelector(mediaSelectors[field.key]);
-      if (option && image) {
-        image.src = option[0];
-        image.alt = option[1];
+      if ((option || uploadedImage(value)) && image) {
+        image.src = value;
+        image.alt = String(content?.[`${field.key}_alt`] || option?.[1] || '').trim();
       }
       continue;
     }

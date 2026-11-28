@@ -43,6 +43,13 @@ try {
   assert.match(url.searchParams.get('text'), /guest@example.com/);
   assert.match(url.searchParams.get('text'), /Treatment consultation/);
   assert.equal((await post(input)).data.id, first.id);
+  const replay = (await post({ ...input, name: 'Edited Guest', category: 'products', message: 'Edited after a lost response.' })).data;
+  assert.equal(replay.id, first.id);
+  assert.deepEqual(replay.savedContact, { name: input.name, email: input.email, phone: input.phone });
+  assert.equal(replay.savedCategory, input.category);
+  assert.equal(replay.savedMessage, input.message);
+  assert.match(new URL(replay.whatsappUrl).searchParams.get('text'), /Enquiry Guest/);
+  assert.doesNotMatch(new URL(replay.whatsappUrl).searchParams.get('text'), /Edited Guest/);
   const db = await mysql.createConnection({ host, port, user: 'root', password, database });
   try {
     const [rows] = await db.execute('SELECT * FROM enquiries');

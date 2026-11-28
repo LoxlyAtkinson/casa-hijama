@@ -702,6 +702,12 @@ export function initBodyJourney() {
   const dialogIntro = section.querySelector('.bj-dialog-intro');
   let checkInRegion = 0;
   let checkInRequestId = null;
+  const savedCheckInMessage = 'Casa Hijama can review your answers and contact details. A team member may contact you; this is not a diagnosis or a confirmed appointment.';
+  const checkInValues = () => JSON.stringify({
+    region: checkInRegion,
+    answers: Object.fromEntries(['duration', 'symptoms', 'goal', 'safety'].map(key => [key, String(new FormData(form).get(key) || '')])),
+    contact: Object.fromEntries(['firstName', 'surname', 'email', 'phone'].map(key => [key, String(new FormData(contactForm).get(key) || '').trim()])),
+  });
   const zoomButtons = [...section.querySelectorAll('.bj-zoom-controls button')];
   const zoomOutput = section.querySelector('.bj-zoom-level');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -846,6 +852,11 @@ export function initBodyJourney() {
   }
 
   async function openCheckIn(index, source, animate = true) {
+    if (checkInRequestId && savedState.hidden) {
+      trigger = source;
+      dialog.showModal();
+      return;
+    }
     trigger = source;
     checkInRegion = index;
     if (animate && scene3d && !reduce.matches) {
@@ -865,6 +876,7 @@ export function initBodyJourney() {
     sendStatus.textContent = '';
     sendButton.disabled = false;
     checkInRequestId = null;
+    savedState.querySelector('p').textContent = savedCheckInMessage;
     form.hidden = false;
     result.hidden = true;
     dialogTitle.textContent = 'Prepare for a conversation.';
@@ -910,6 +922,8 @@ export function initBodyJourney() {
     const labels = ['Timeframe', 'What to discuss', 'Your goal', 'Safety context'];
     const keys = ['duration', 'symptoms', 'goal', 'safety'];
     const summary = section.querySelector('.bj-answer-summary');
+    summary.hidden = false;
+    result.querySelector('h4').textContent = 'Your conversation notes';
     summary.replaceChildren(...keys.map((key, i) => {
       const item = document.createElement('li');
       const label = document.createElement('strong');
@@ -925,7 +939,7 @@ export function initBodyJourney() {
     result.querySelector('h4').focus();
   });
   contactForm.addEventListener('input', () => {
-    if (!sendButton.disabled) { sendStatus.textContent = ''; checkInRequestId = null; }
+    if (!sendButton.disabled) sendStatus.textContent = '';
   });
   contactForm.addEventListener('submit', async event => {
     event.preventDefault();
@@ -935,6 +949,7 @@ export function initBodyJourney() {
     const keys = ['duration', 'symptoms', 'goal', 'safety'];
     if (keys.some(key => !answers.get(key))) { sendStatus.textContent = 'Please complete the four check-in questions first.'; return; }
     checkInRequestId ||= crypto.randomUUID();
+    const submittedValues = checkInValues();
     sendButton.disabled = true;
     sendStatus.textContent = 'Saving your check-in…';
     try {
@@ -955,6 +970,13 @@ export function initBodyJourney() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error?.message || 'We could not save your check-in. Please try again.');
       if (response.status !== 201 || !payload.data?.id || !payload.data?.reference) throw new Error('We could not verify that your check-in was saved. Please try again.');
+      const changedAfterSubmit = submittedValues !== checkInValues();
+      const changesNotSaved = payload.data.changesNotSaved || changedAfterSubmit;
+      savedState.querySelector('p').textContent = changesNotSaved
+        ? 'Your original check-in is saved under this reference. Changes made after that submission were not saved. If you need to update Casa Hijama, please start another check-in or contact the team.'
+        : savedCheckInMessage;
+      section.querySelector('.bj-answer-summary').hidden = Boolean(changesNotSaved);
+      result.querySelector('h4').textContent = changesNotSaved ? 'Your original check-in was received' : 'Your conversation notes';
       savedState.querySelector('.bj-saved-reference').textContent = payload.data.reference;
       contactForm.hidden = true;
       section.querySelector('.bj-edit').hidden = true;
@@ -970,7 +992,6 @@ export function initBodyJourney() {
     }
   });
   section.querySelector('.bj-edit').addEventListener('click', () => {
-    checkInRequestId = null;
     result.hidden = true;
     form.hidden = false;
     dialogTitle.textContent = 'Prepare for a conversation.';

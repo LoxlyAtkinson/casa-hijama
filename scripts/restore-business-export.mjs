@@ -34,7 +34,7 @@ async function main() {
     try {
       const result = await restoreBusinessData(connection, document, { recoveryEmail, recoveryPassword });
       console.log(JSON.stringify({ restored: true, database, exportedAt: document.exportedAt, ...result,
-        note: 'Local recovery only. Sessions and old passwords were not restored; media files and provider credentials require separate backups.' }));
+        note: 'Local recovery only. Sessions, old passwords, and provider credentials were not restored. CMS images in site_media were restored.' }));
     } finally { connection.release(); }
   } finally { await db.end(); }
 }

@@ -8,8 +8,12 @@ const answerOptions = {
   safety: new Set(['Recent injury, skin concern, numbness or weakness', 'None of these', 'Unsure / prefer not to say']),
 };
 
-function checkinResult(row) {
-  return { id: row.id, reference: row.reference, status: row.status };
+function checkinResult(row, submitted) {
+  const changesNotSaved = row.region !== submitted.region
+    || Object.entries(submitted.answers).some(([key, value]) => row[key] !== value)
+    || row.first_name !== submitted.firstName || row.surname !== submitted.surname
+    || row.email !== submitted.email || row.phone !== submitted.phone;
+  return { id: row.id, reference: row.reference, status: row.status, repeated: true, changesNotSaved };
 }
 
 export async function createBodyCheckin(db, input) {
@@ -29,8 +33,8 @@ export async function createBodyCheckin(db, input) {
   const contactPhone = phone(input.phone);
   const uniqueRequest = requestId(input.requestId);
   if (uniqueRequest) {
-    const [existing] = await db.execute('SELECT id, reference, status FROM body_checkins WHERE request_id = ?', [uniqueRequest]);
-    if (existing.length) return checkinResult(existing[0]);
+    const [existing] = await db.execute('SELECT id, reference, status, region, duration, symptoms, goal, safety, first_name, surname, email, phone FROM body_checkins WHERE request_id = ?', [uniqueRequest]);
+    if (existing.length) return checkinResult(existing[0], { region, answers, firstName, surname, email: contactEmail, phone: contactPhone });
   }
   const connection = await db.getConnection();
   let inTransaction = false;
@@ -45,12 +49,12 @@ export async function createBodyCheckin(db, input) {
     await connection.execute('UPDATE body_checkins SET reference = ? WHERE id = ?', [reference, created.insertId]);
     await connection.commit();
     inTransaction = false;
-    return { id: created.insertId, reference, status: 'NEW' };
+    return { id: created.insertId, reference, status: 'NEW', repeated: false, changesNotSaved: false };
   } catch (error) {
     if (inTransaction) await connection.rollback();
     if (uniqueRequest && error.code === 'ER_DUP_ENTRY') {
-      const [existing] = await db.execute('SELECT id, reference, status FROM body_checkins WHERE request_id = ?', [uniqueRequest]);
-      if (existing.length) return checkinResult(existing[0]);
+      const [existing] = await db.execute('SELECT id, reference, status, region, duration, symptoms, goal, safety, first_name, surname, email, phone FROM body_checkins WHERE request_id = ?', [uniqueRequest]);
+      if (existing.length) return checkinResult(existing[0], { region, answers, firstName, surname, email: contactEmail, phone: contactPhone });
     }
     throw error;
   } finally { connection.release(); }
