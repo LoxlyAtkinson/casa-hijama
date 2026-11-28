@@ -355,7 +355,7 @@ export function initBooking({ whatsapp }) {
     if (dayButton) {
       if (!hasTreatment()) { treatment.focus(); return; }
       const reason = closedReason(dayButton.dataset.bookingDay);
-      if (reason) { slotStatus.textContent = `${longDate(dayButton.dataset.bookingDay)} is a ${reason}. Please choose another day.`; return; }
+      if (reason) { slotStatus.textContent = `${longDate(dayButton.dataset.bookingDay)}: ${reason}. Please choose another day.`; return; }
       date.value = dayButton.dataset.bookingDay;
       date.dispatchEvent(new Event('change', { bubbles: true }));
       return;
