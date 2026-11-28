@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
-import { bad, checkOrigin, cookie, email, hashToken, HttpError, integer, json, passwordHash, phone, randomToken, rateLimit, string, verifyPassword } from './api-utils.mjs';
+import { bad, checkOrigin, cookie, denied, email, hashToken, HttpError, integer, json, passwordHash, phone, randomToken, rateLimit, string, verifyPassword } from './api-utils.mjs';
 import { settings } from './db.mjs';
 import { rescheduleBooking, updateServiceSchedule } from './booking-admin.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
@@ -9,7 +9,13 @@ const oneDay = 24 * 60 * 60;
 const productCategories = new Set(['supplements', 'oils', 'skincare', 'tablets', 'soaps', 'zamzam', 'equipment']);
 const orderStates = new Set(['REQUESTED', 'CONFIRMED', 'AWAITING_PAYMENT', 'PAID', 'FULFILLED', 'CANCELLED']);
 const settingNames = new Set(['whatsapp_phone', 'booking_enabled', 'opening_hours', 'home_hero_title', 'home_hero_body', 'shop_intro', 'team_title', 'team_body', 'team_caption_1', 'team_caption_2', 'team_caption_3', 'team_caption_4', 'team_caption_5']);
-const adminData = row => ({ id: row.id, email: row.email, displayName: row.display_name });
+const adminData = row => ({ id: row.id, email: row.email, displayName: row.display_name, role: row.role });
+const accountData = row => ({ ...adminData(row), active: Boolean(row.active), createdAt: row.created_at });
+function newPassword(value) {
+  const password = string(value, 'Password', 200);
+  if (password.length < 12) throw bad('Choose a password of at least 12 characters.');
+  return password;
+}
 const secureCookie = request => request.headers['x-forwarded-proto'] === 'https' || process.env.NODE_ENV === 'production';
 const sessionCookie = (request, token, age) => `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secureCookie(request) ? '; Secure' : ''}`;
 const cents = value => value == null || value === '' ? null : Math.round(Number(value) * 100);
@@ -17,7 +23,7 @@ const cents = value => value == null || value === '' ? null : Math.round(Number(
 async function session(db, request) {
   const raw = cookie(request, cookieName);
   if (!raw || !/^[a-f0-9]{64}$/.test(raw)) return null;
-  const [rows] = await db.execute(`SELECT u.id, u.email, u.display_name, s.csrf_token
+  const [rows] = await db.execute(`SELECT u.id, u.email, u.display_name, u.role, s.csrf_token
     FROM admin_sessions s JOIN admin_users u ON u.id = s.admin_id
     WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP() AND u.active = 1`, [hashToken(raw)]);
   return rows[0] ?? null;
@@ -102,9 +108,11 @@ async function authenticate(db, request, response, input) {
   rateLimit(request, 'admin-login', 8, 15 * 60 * 1000);
   const loginEmail = email(input.email, true);
   const password = string(input.password, 'Password', 200);
-  const [rows] = await db.execute('SELECT id, email, display_name, password_hash, active FROM admin_users WHERE email = ?', [loginEmail]);
+  const expectedRole = input.expectedRole == null ? null : string(input.expectedRole, 'Account type', 20);
+  if (expectedRole && !['STAFF', 'SUPER_ADMIN'].includes(expectedRole)) throw bad('Choose a valid account type.');
+  const [rows] = await db.execute('SELECT id, email, display_name, password_hash, role, active FROM admin_users WHERE email = ?', [loginEmail]);
   const user = rows[0];
-  if (!user || !user.active || !verifyPassword(password, user.password_hash)) throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
+  if (!user || !user.active || (expectedRole && user.role !== expectedRole) || !verifyPassword(password, user.password_hash)) throw new HttpError(401, 'INVALID_CREDENTIALS', 'Email, password or account type is incorrect.');
   const raw = randomToken();
   const csrfToken = randomToken();
   await db.execute('INSERT INTO admin_sessions (token_hash, admin_id, csrf_token, expires_at) VALUES (?, ?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 1 DAY))', [hashToken(raw), user.id, csrfToken]);
@@ -125,8 +133,7 @@ async function bootstrap(db, request, response, input) {
   const expected = process.env.CMS_SETUP_TOKEN;
   if (supplied.length !== expected.length || !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) throw new HttpError(401, 'INVALID_SETUP_TOKEN', 'Setup token is incorrect.');
   const loginEmail = email(input.email, true);
-  const password = string(input.password, 'Password', 200);
-  if (password.length < 12) throw bad('Choose a password of at least 12 characters.');
+  const password = newPassword(input.password);
   const displayName = string(input.displayName || 'Casa Hijama Admin', 'Display name', 140);
   const connection = await db.getConnection();
   try {
@@ -134,7 +141,7 @@ async function bootstrap(db, request, response, input) {
     if (lock.acquired !== 1) throw new HttpError(503, 'SETUP_BUSY', 'Setup is busy. Try again.');
     const [[count]] = await connection.query('SELECT COUNT(*) AS n FROM admin_users');
     if (count.n !== 0) throw new HttpError(409, 'SETUP_CLOSED', 'An admin account already exists.');
-    await connection.execute('INSERT INTO admin_users (email, password_hash, display_name) VALUES (?, ?, ?)', [loginEmail, passwordHash(password), displayName]);
+    await connection.execute("INSERT INTO admin_users (email, password_hash, display_name, role) VALUES (?, ?, ?, 'SUPER_ADMIN')", [loginEmail, passwordHash(password), displayName]);
     return json(response, 201, { data: { created: true } });
   } finally {
     try { await connection.query('SELECT RELEASE_LOCK(?)', ['casa_admin_bootstrap']); } catch { /* Connection may have failed. */ }
@@ -156,6 +163,87 @@ export async function handleAdmin(db, request, response, path, input) {
     const raw = cookie(request, cookieName);
     await db.execute('DELETE FROM admin_sessions WHERE token_hash = ?', [hashToken(raw)]);
     return json(response, 200, { data: { signedOut: true } }, { 'Set-Cookie': sessionCookie(request, '', 0) });
+  }
+  if (path === '/api/admin/change-password' && method === 'POST') {
+    rateLimit(request, 'admin-password-change', 8, 15 * 60 * 1000);
+    const current = string(input.currentPassword, 'Current password', 200);
+    const next = newPassword(input.newPassword);
+    const [[record]] = await db.execute('SELECT password_hash FROM admin_users WHERE id = ?', [auth.id]);
+    if (!record || !verifyPassword(current, record.password_hash)) throw new HttpError(401, 'INVALID_CREDENTIALS', 'Current password is incorrect.');
+    if (current === next) throw bad('Choose a different new password.');
+    const connection = await db.getConnection();
+    try {
+      await connection.beginTransaction();
+      await connection.execute('UPDATE admin_users SET password_hash = ? WHERE id = ?', [passwordHash(next), auth.id]);
+      await connection.execute('DELETE FROM admin_sessions WHERE admin_id = ?', [auth.id]);
+      await connection.commit();
+    } catch (error) { await connection.rollback(); throw error; }
+    finally { connection.release(); }
+    return json(response, 200, { data: { changed: true, signedOut: true } }, { 'Set-Cookie': sessionCookie(request, '', 0) });
+  }
+  if (path === '/api/admin/users' || /^\/api\/admin\/users\/\d+$/.test(path)) {
+    if (auth.role !== 'SUPER_ADMIN') throw denied();
+    if (path === '/api/admin/users' && method === 'GET') {
+      const [users] = await db.query('SELECT id, email, display_name, role, active, created_at FROM admin_users ORDER BY id');
+      return json(response, 200, { data: { users: users.map(accountData) } });
+    }
+    if (path === '/api/admin/users' && method === 'POST') {
+      if (input.role !== 'STAFF' || input.active !== true) throw bad('New client accounts must be active staff accounts.');
+      const loginEmail = email(input.email, true);
+      const displayName = string(input.displayName, 'Display name', 140);
+      const password = newPassword(input.password);
+      try {
+        const [created] = await db.execute("INSERT INTO admin_users (email, password_hash, display_name, role, active) VALUES (?, ?, ?, 'STAFF', 1)", [loginEmail, passwordHash(password), displayName]);
+        return json(response, 201, { data: { id: created.insertId, created: true } });
+      } catch (error) {
+        if (error.code === 'ER_DUP_ENTRY') throw new HttpError(409, 'ACCOUNT_EXISTS', 'An account with this email already exists.');
+        throw error;
+      }
+    }
+    const match = /^\/api\/admin\/users\/(\d+)$/.exec(path);
+    if (match && method === 'PATCH') {
+      const id = integer(match[1], 'Account', 1, Number.MAX_SAFE_INTEGER);
+      const connection = await db.getConnection();
+      try {
+        await connection.beginTransaction();
+        const [rows] = await connection.execute('SELECT * FROM admin_users WHERE id = ? FOR UPDATE', [id]);
+        if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Account not found.');
+        const row = rows[0];
+        if (input.role !== undefined && input.role !== row.role) throw bad('Account roles cannot be changed here.');
+        const loginEmail = input.email === undefined ? row.email : email(input.email, true);
+        const displayName = input.displayName === undefined ? row.display_name : string(input.displayName, 'Display name', 140);
+        const active = input.active === undefined ? Boolean(row.active) : input.active;
+        if (typeof active !== 'boolean') throw bad('Account status must be active or inactive.');
+        if (!active && id === auth.id) throw new HttpError(409, 'SELF_DEACTIVATION', 'You cannot deactivate your own account.');
+        if (!active && row.role === 'SUPER_ADMIN') {
+          const [[count]] = await connection.query("SELECT COUNT(*) AS n FROM admin_users WHERE role = 'SUPER_ADMIN' AND active = 1");
+          if (Number(count.n) <= 1) throw new HttpError(409, 'LAST_SUPER_ADMIN', 'The last active Super Admin cannot be deactivated.');
+        }
+        const replacingPassword = input.password !== undefined && input.password !== '';
+        const hash = replacingPassword ? passwordHash(newPassword(input.password)) : row.password_hash;
+        await connection.execute('UPDATE admin_users SET email = ?, display_name = ?, active = ?, password_hash = ? WHERE id = ?', [loginEmail, displayName, active ? 1 : 0, hash, id]);
+        if (replacingPassword || !active) await connection.execute('DELETE FROM admin_sessions WHERE admin_id = ?', [id]);
+        await connection.commit();
+        return json(response, 200, { data: { id, saved: true, sessionsRevoked: replacingPassword || !active } });
+      } catch (error) {
+        await connection.rollback();
+        if (error.code === 'ER_DUP_ENTRY') throw new HttpError(409, 'ACCOUNT_EXISTS', 'An account with this email already exists.');
+        throw error;
+      } finally { connection.release(); }
+    }
+  }
+  if (path === '/api/admin/enquiries' && method === 'GET') {
+    const [rows] = await db.query('SELECT id, reference, customer_name, customer_email, customer_phone, category, message, status, created_at, updated_at FROM enquiries ORDER BY created_at DESC LIMIT 200');
+    return json(response, 200, { data: { enquiries: rows.map(row => ({ id: row.id, reference: row.reference, name: row.customer_name, email: row.customer_email, phone: row.customer_phone, category: row.category, message: row.message, status: row.status, createdAt: row.created_at, updatedAt: row.updated_at })) } });
+  }
+  const enquiryMatch = /^\/api\/admin\/enquiries\/(\d+)$/.exec(path);
+  if (enquiryMatch && method === 'PATCH') {
+    const id = integer(enquiryMatch[1], 'Enquiry', 1, Number.MAX_SAFE_INTEGER);
+    const status = string(input.status, 'Status', 20);
+    if (!['NEW', 'CONTACTED', 'RESOLVED'].includes(status)) throw bad('Choose a valid enquiry status.');
+    const [result] = await db.execute('UPDATE enquiries SET status = ? WHERE id = ?', [status, id]);
+    if (!result.affectedRows) throw new HttpError(404, 'NOT_FOUND', 'Enquiry not found.');
+    return json(response, 200, { data: { id, status } });
   }
   if (path === '/api/admin/dashboard' && method === 'GET') {
     const [[o]] = await db.query("SELECT COUNT(*) AS n FROM orders WHERE status = 'REQUESTED'");

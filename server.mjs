@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { handleApi } from './server/api.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), 'dist');
-const pageRoutes = new Set(['/', '/products', '/cupping-therapy', '/more-information', '/admin']);
+const pageRoutes = new Set(['/', '/products', '/cupping-therapy', '/more-information', '/admin', '/super-admin']);
 const mimeTypes = {
   '.css': 'text/css; charset=utf-8',
   '.glb': 'model/gltf-binary',

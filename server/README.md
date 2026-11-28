@@ -4,7 +4,7 @@ The Node server serves the built site and `/api/*`. It uses the managed MySQL da
 
 ## First administrator
 
-Set a random secret of at least 32 characters as `CMS_SETUP_TOKEN` in the hosting environment. Visit `/admin`; the first-admin setup screen can submit the token, an email, a display name, and a password of at least 12 characters. `GET /api/admin/bootstrap-status` reports whether setup is available. `POST /api/admin/bootstrap` accepts `{setupToken,email,password,displayName}` once. After an administrator exists, the setup route closes even if the environment variable remains. Remove `CMS_SETUP_TOKEN` after setup.
+Set a random secret of at least 32 characters as `CMS_SETUP_TOKEN` in the hosting environment. Visit `/super-admin`; the first-account setup screen can submit the token, an email, a display name, and a password of at least 12 characters. This creates the Super Admin account. `GET /api/admin/bootstrap-status` reports whether setup is available. `POST /api/admin/bootstrap` accepts `{setupToken,email,password,displayName}` once. After an administrator exists, the setup route closes even if the environment variable remains. Remove `CMS_SETUP_TOKEN` after setup. The Super Admin creates the client's staff account in the CMS Accounts view; staff sign in at `/admin`.
 
 For automated staging only, `CMS_BOOTSTRAP_EMAIL` plus a scrypt hash in `CMS_BOOTSTRAP_PASSWORD_HASH` can seed the first administrator. Do not put a plaintext password in source code or deployment variables.
 
@@ -19,6 +19,10 @@ Each treatment starts with a 60-minute post-session gap. `PATCH /api/admin/servi
 `PATCH /api/admin/bookings/:id/schedule` accepts `{serviceId,therapistId,date,time}` for a pending or confirmed appointment. It uses the same active treatment/therapist, opening-hours, 12-hour lead, 60-day horizon, and collision rules as the public calendar. A changed schedule atomically releases and reassigns slot holds, returns the new details and `needsClientConfirmation: true`, and sets the status to `REQUESTED`. No message is sent automatically; staff must contact the client to confirm the new time. A collision returns HTTP 409 `SLOT_TAKEN` without changing the appointment. Both admin endpoints require a valid admin session and `X-CSRF-Token`.
 
 Admin login uses a one-day HttpOnly, SameSite=Strict cookie. Every admin mutation requires the CSRF token returned by `/api/admin/me` in `X-CSRF-Token`. Login and public submissions are rate limited. Request IDs on order and booking submissions are optional UUIDs that prevent duplicate records on retry.
+
+The login endpoint accepts `expectedRole: 'STAFF' | 'SUPER_ADMIN'`; the two CMS entry pages send their own role. `/api/admin/users` and `/api/admin/users/:id` require Super Admin on the server, and account creation is limited to staff. Both roles can change their own password via `/api/admin/change-password`; this revokes all their sessions. A Super Admin reset revokes the target's sessions. A new install defaults accounts to staff, while a one-time migration assigns the oldest pre-role administrator to Super Admin. No password hash is returned by the account API. Without verified email delivery, staff password recovery is a Super Admin reset.
+
+The separate WhatsApp enquiry dialog saves name, email, category, optional phone/message, and consent via `POST /api/enquiries` before returning a prefilled WhatsApp link. The link uses the CMS-managed `whatsapp_phone` setting, initially `27838738292` (+27 83 873 8292). Both roles can review and update enquiry status in the CMS. No WhatsApp message is sent automatically.
 
 There is no outgoing email or payment gateway configured. WhatsApp URLs are returned to the browser for customer-initiated handoff; the site does not send WhatsApp messages itself.
 
