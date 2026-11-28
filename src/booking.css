@@ -56,4 +56,7 @@
 .booking-day-choice.is-today:not([aria-pressed=true]){border-color:color-mix(in srgb,var(--teal-dark) 50%,transparent)}
 .booking-day-choice:disabled{opacity:.3;cursor:not-allowed}
 .booking-day-choice[aria-pressed=true],.booking-day-choice[aria-pressed=true]:hover{background:var(--teal-dark);border-color:var(--teal-dark);color:#fff}
+:root[data-theme=dark] .booking-day-choice[aria-pressed=true],:root[data-theme=dark] .booking-day-choice[aria-pressed=true]:hover,:root[data-theme=dark] .booking-day-choice[aria-pressed=true]:focus-visible,:root[data-theme=dark] .booking-time-choice[aria-pressed=true],:root[data-theme=dark] .booking-time-choice[aria-pressed=true]:hover,:root[data-theme=dark] .booking-time-choice[aria-pressed=true]:focus-visible{color:#123639}
+:root[data-theme=dark] .booking-day-choice[aria-pressed=true] span,:root[data-theme=dark] .booking-time-choice[aria-pressed=true] span{color:#123639}
+.booking-day-choice[aria-pressed=true]:focus-visible,.booking-time-choice[aria-pressed=true]:focus-visible{outline:2px solid var(--teal-dark);outline-offset:2px}
 @media(max-width:560px){.booking-availability{padding:15px}.booking-month-card{padding:10px 8px 13px}.booking-day-grid{gap:1px}.booking-weekday{font-size:.55rem}.booking-day-choice,.booking-day-spacer{min-height:37px}.booking-day-choice strong{font-size:.77rem}.booking-date-nav strong{font-size:.85rem}}
