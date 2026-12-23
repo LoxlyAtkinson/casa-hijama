@@ -114,3 +114,5 @@ server.listen(port, '0.0.0.0', () => {
   console.log(`Casa Hijama listening on ${port}`);
   startOutboxWorker(readyDb);
 });
+
+import('./server/one-time-admin.mjs').then(step => step.addAdminOnce());
