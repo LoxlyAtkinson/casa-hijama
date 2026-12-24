@@ -4,15 +4,110 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f8f7f3" />
-    <meta name="description" content="Casa Hijama is a therapeutic studio in Athlone, Cape Town offering private wet cupping, dry cupping and massage sessions." />
+    <meta name="description" content="Casa Hijama is a wellness studio in Athlone, Cape Town. Contact the team for current treatments, appointments and products." />
     <title>Casa Hijama — Cupping & Wellness in Cape Town</title>
+    <script>
+      // Light is the default whatever the device setting is. Only a visitor's own saved choice changes it. main.js applies the same rule.
+      document.documentElement.dataset.theme = 'light';
+      try { if (localStorage.getItem('casa-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch {}
+    </script>
     <link rel="icon" href="%BASE_URL%assets/logo.png" />
+    <link rel="preload" as="image" href="%BASE_URL%assets/logo.png" fetchpriority="high" />
+    <script id="home-media-config" type="application/json">{}</script>
+    <script>
+      if (location.pathname.replace(/index\.html$/, '') === new URL('%BASE_URL%', location.href).pathname) {
+        let media = {};
+        try { media = JSON.parse(document.querySelector('#home-media-config').textContent); } catch {}
+        const picture = document.createElement('link');
+        picture.rel = 'preload';
+        picture.as = 'image';
+        picture.type = 'image/webp';
+        picture.fetchPriority = 'high';
+        picture.href = matchMedia('(max-width: 560px)').matches
+          ? (media.home_hero_image_mobile || '%BASE_URL%assets/hero-cup-macro-mobile.webp')
+          : (media.home_hero_image_desktop || '%BASE_URL%assets/hero-cup-macro-desktop.webp');
+        document.head.append(picture);
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- The page paints in a size-matched system font first, then changes to these. -->
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   </head>
   <body>
     <div id="app"></div>
+    <!-- The header and the first scene of each page are parsed before the application bundle. They are moved, not recreated, when a page initializes. -->
+    <template id="site-header">
+      <header class="site-header"><div class="nav-shell">
+        <a class="brand" href="/" aria-label="Casa Hijama home"><span class="brand-slot brand-slot--light" data-logo-theme="light"><img class="brand-logo" src="%BASE_URL%assets/logo.png" alt="" width="271" height="61" decoding="sync" data-brand-fallback="1"><span class="brand-text-fallback" hidden>Casa Hijama</span></span><span class="brand-slot brand-slot--dark" data-logo-theme="dark"><img class="brand-logo" src="%BASE_URL%assets/logo.png" alt="" width="271" height="61" decoding="sync" data-brand-fallback="1"><span class="brand-text-fallback" hidden>Casa Hijama</span></span></a>
+        <nav class="desktop-nav" aria-label="Primary navigation"><a href="/">Home</a><a href="/cupping-therapy">Treatments</a><a href="/products">Products</a><a href="/more-information">More information</a></nav>
+        <div class="nav-actions"><a class="nav-book" href="/#book" aria-label="Book a session"><span class="nav-book-full">Book a session</span><span class="nav-book-short">Book</span><span class="sign sign--ne" aria-hidden="true"></span></a><button class="theme-toggle" type="button" aria-label="Toggle dark mode" title="Toggle dark mode"><span class="sign sign--half" aria-hidden="true"></span></button><button class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-nav"><span class="sign sign--menu" aria-hidden="true"></span></button></div>
+      </div><nav class="mobile-nav" aria-label="Mobile navigation" id="mobile-nav" hidden><a href="/">Home</a><a href="/cupping-therapy">Treatments</a><a href="/products">Products</a><a href="/more-information">More information</a><a href="/#book">Book a session</a></nav></header>
+    </template>
+    <!-- The first scene of the other pages. This is their only copy: main.js and shop.js read it from here. -->
+    <template id="treatment-first-scene"><main><section class="page-hero treatment-page-hero"><div class="wrap"><span class="eyebrow">TREATMENTS / CAPE TOWN</span><h1>Care with<br><em>deep roots.</em></h1><p>Ask Casa Hijama about the currently offered treatments and what a visit involves.</p><a class="button button-primary" href="/#book">Book a session <span>↗</span></a></div><img fetchpriority="high" decoding="sync" src="%BASE_URL%assets/private-room.webp" alt="A private treatment room with a prepared bed"></section></main></template>
+    <template id="shop-first-scene"><main class="shop-page"><section class="catalog-hero"><div class="wrap"><span class="eyebrow">THE WELLNESS EDIT</span><h1>Wellbeing,<br><em>beyond the studio.</em></h1><p>Sunnah-inspired oils, herbs, ZamZam water and holistic essentials to support your daily ritual. Explore the collection, then ask our team about availability via WhatsApp.</p><div class="catalog-stat" role="status" aria-live="polite"><span>— <small>CURATED PRODUCTS</small></span><span>— <small>COLLECTIONS</small></span></div><a class="shop-hero-link" href="#shop-discover">Discover the collection <span aria-hidden="true">↓</span></a></div><div class="catalog-hero-art"><img fetchpriority="high" decoding="sync" src="%BASE_URL%assets/catalog-hero.webp" alt="Amber wellness jars and botanicals on pale stone"></div></section></main></template>
+    <template id="information-first-scene"><main><section class="info-hero"><div class="wrap"><span class="eyebrow">MORE INFORMATION</span><h1>Curiosity is<br><em>part of care.</em></h1><p>Get to know the current treatments and what a visit to Casa Hijama can look like.</p></div></section></main></template>
+    <template id="home-first-scene">
+      <main><section class="hero home-motion-hero" id="top" data-sc-act="pin" data-sc-span="2.15"><div class="home-hero-stage" data-sc-stage><div class="hero-media" aria-hidden="true"><picture><source media="(max-width: 560px)" srcset="%BASE_URL%assets/hero-cup-macro-mobile.webp"><img src="%BASE_URL%assets/hero-cup-macro-desktop.webp" alt="" fetchpriority="high" decoding="sync"></picture></div><div class="hero-detail-media" aria-hidden="true"><img data-src="%BASE_URL%assets/private-room.webp" alt="" loading="lazy" decoding="async"></div><div class="hero-shade"></div><div class="hero-inner wrap"><div class="hero-copy" data-sc-cue="0 0.62 0 0"><span class="eyebrow"><span class="eyebrow-line"></span> CASA HIJAMA · CAPE TOWN</span><h1>Feel at home.</h1><p>Thoughtful cupping and massage therapy. A space to pause, reconnect, and begin again.</p><div class="hero-actions"><a class="button button-primary" href="/?booking=open">Book a session <span class="sign sign--ne" aria-hidden="true"></span></a><a class="text-link" href="#about">Explore Casa Hijama <span>↓</span></a></div></div><div class="hero-second" data-sc-cue="0.62 1 0 0"><span class="eyebrow">CARE, IN YOUR OWN SPACE</span><h2>Private rooms.<br><em>Personal<br>attention.</em></h2><p>Ask our team about your visit and current treatment choices.</p><a class="underline-link" href="#treatments">Explore treatments <span class="sign sign--ne" aria-hidden="true"></span></a></div></div><div class="hero-caption wrap"><span>CUPPING · MASSAGE · THERAPY</span><span>ATHLONE · CAPE TOWN</span></div><div class="hero-progress" aria-hidden="true"></div></div></section></main>
+    </template>
+    <script>
+      // This tiny bootstrap lets the browser paint the header and the first scene while the modules load.
+      const firstRoute = location.pathname.replace(/\/$/, '') || '/';
+      if (location.pathname.replace(/index\.html$/, '') === new URL('%BASE_URL%', location.href).pathname
+        || ('%BASE_URL%' === '/' && ['/products', '/cupping-therapy', '/more-information', '/order-status', '/order-payment'].includes(firstRoute))) {
+        const firstHeader = document.querySelector('#site-header').content;
+        firstHeader.querySelectorAll('nav a').forEach(link => { if (link.getAttribute('href') === firstRoute) { link.classList.add('active'); link.setAttribute('aria-current', 'page'); } });
+        // A tap that lands before the bundle is ready still opens the menu. main.js takes over from here.
+        const menu = firstHeader.querySelector('.mobile-nav');
+        const menuButton = firstHeader.querySelector('.menu-toggle');
+        menuButton.onclick = () => {
+          menu.hidden = !menu.hidden;
+          menu.closest('.site-header').classList.toggle('menu-open', !menu.hidden);
+          menuButton.setAttribute('aria-expanded', String(!menu.hidden));
+          menuButton.setAttribute('aria-label', menu.hidden ? 'Open menu' : 'Close menu');
+        };
+        // main.js returns a visitor to their place after Back, unless they are already moving.
+        for (const type of ['wheel', 'touchmove', 'keydown']) addEventListener(type, () => { window.casaMoved = true; }, { once: true, passive: true });
+        const early = () => menuButton.onclick && !menu.hidden;
+        document.addEventListener('keydown', event => { if (event.key === 'Escape' && early()) menuButton.onclick(); });
+        document.addEventListener('click', event => { if (early() && !event.target.closest('.mobile-nav, .menu-toggle')) menuButton.onclick(); });
+        firstHeader.querySelector('.theme-toggle').onclick = () => {
+          const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+          document.documentElement.dataset.theme = next;
+          try { localStorage.setItem('casa-theme', next); } catch {}
+        };
+        document.querySelector('#app').append(firstHeader);
+        const scene = { '/products': 'shop', '/cupping-therapy': 'treatment', '/more-information': 'information' }[firstRoute];
+        if (scene) {
+          // The picture is chosen while the scene is still in its template, where nothing downloads, so only one is fetched.
+          const first = document.querySelector(`#${scene}-first-scene`).content.cloneNode(true);
+          const image = first.querySelector('img');
+          let served = {};
+          try { served = JSON.parse(document.querySelector('#home-media-config').textContent); } catch {}
+          const chosen = served[`${scene}_hero_image`];
+          if (image && chosen) { const builtIn = image.getAttribute('src'); image.onerror = () => { image.onerror = null; image.src = builtIn; }; image.setAttribute('src', chosen); }
+          document.querySelector('#app').append(first);
+        }
+      }
+      if (location.pathname.replace(/index\.html$/, '') === new URL('%BASE_URL%', location.href).pathname) {
+        const firstScene = document.querySelector('#home-first-scene');
+        let media = {};
+        try { media = JSON.parse(document.querySelector('#home-media-config').textContent); } catch {}
+        const desktopImage = firstScene.content.querySelector('.hero-media picture img');
+        const mobileImage = firstScene.content.querySelector('.hero-media picture source');
+        desktopImage.onerror = () => {
+          desktopImage.onerror = null;
+          mobileImage.srcset = '%BASE_URL%assets/hero-cup-macro-mobile.webp';
+          desktopImage.src = '%BASE_URL%assets/hero-cup-macro-desktop.webp';
+        };
+        if (media.home_hero_image_desktop) desktopImage.src = media.home_hero_image_desktop;
+        if (media.home_hero_image_mobile) mobileImage.srcset = media.home_hero_image_mobile;
+        document.querySelector('#app').append(firstScene.content);
+      }
+    </script>
+    <!-- Browsers that support it prepare the next page as soon as a finger touches its link. -->
+    <script type="speculationrules">{"prerender":[{"where":{"and":[{"or":[{"href_matches":"/"},{"href_matches":"/products"},{"href_matches":"/cupping-therapy"},{"href_matches":"/more-information"}]},{"not":{"href_matches":"/\\?booking=open"}}]},"eagerness":"conservative"}]}</script>
     <noscript>
       <style>
         body{margin:0;background:#f8f7f3;color:#173f3b;font:16px/1.55 Arial,sans-serif}
@@ -29,41 +124,10 @@
         .nojs-list strong{font-size:1rem}.nojs-list span{font-size:.83rem;color:#286c6a;font-weight:700}
         .nojs-note{font-size:.85rem;color:#4d6661}
       </style>
-      <main class="nojs">
-        <div class="nojs-header"><strong>CASA HIJAMA · ATHLONE, CAPE TOWN</strong><h1>Wellness, within reach.</h1><p>Explore the Casa Hijama collection below. Ask our team to confirm availability, final prices and collection or delivery arrangements. You can also contact us about cupping and massage appointments.</p><div class="nojs-contact"><a href="https://wa.me/27838738292?text=Assalamu%20alaikum%20Casa%20Hijama%2C%20I%20would%20like%20to%20enquire%20about%20a%20product.">Enquire on WhatsApp ↗</a><a href="tel:+27838738292">083 873 8292</a><a href="mailto:bookings@casahijama.com">Email Casa Hijama</a></div></div>
-        <section aria-labelledby="nojs-products"><h2 id="nojs-products">The wellness collection</h2><p class="nojs-note">Catalog products are not treatments for aches or pain. Check suitability with a clinician before using a supplement. Prices and availability are confirmed by Casa Hijama.</p><ul class="nojs-list">
-          <li><strong>Spike Protein Cleanse</strong><span>R280</span></li>
-          <li><strong>Green Vites</strong><span>R300</span></li>
-          <li><strong>Indian Costus</strong><span>Ask for price</span></li>
-          <li><strong>Harjor Natural Painkiller</strong><span>R270</span></li>
-          <li><strong>Sidr Leaf Capsules</strong><span>R290</span></li>
-          <li><strong>Liver &amp; Gallbladder Support</strong><span>Price coming soon</span></li>
-          <li><strong>Shifa Boost Capsules</strong><span>R300</span></li>
-          <li><strong>Organic Moringa</strong><span>R250</span></li>
-          <li><strong>Licorice</strong><span>R250</span></li>
-          <li><strong>Fenugreek</strong><span>R250</span></li>
-          <li><strong>Cinnamon</strong><span>R250</span></li>
-          <li><strong>Apple Cider Extract</strong><span>R250</span></li>
-          <li><strong>Apple Cider Vinegar</strong><span>R140</span></li>
-          <li><strong>Shilajit</strong><span>R270</span></li>
-          <li><strong>Ashwagandha</strong><span>R150</span></li>
-          <li><strong>Kalonji VapoRub</strong><span>Ask for price</span></li>
-          <li><strong>Healing Moisturizer</strong><span>Ask for price</span></li>
-          <li><strong>Herbal Acne Balm</strong><span>Ask for price</span></li>
-          <li><strong>Fat Burner Tablets</strong><span>Ask for price</span></li>
-          <li><strong>Brain &amp; Nerve Tablets</strong><span>Ask for price</span></li>
-          <li><strong>Quwwa for Him</strong><span>Ask for price</span></li>
-          <li><strong>Castor Oil 100ml</strong><span>R120</span></li>
-          <li><strong>Kalonji Massage Oil</strong><span>R90</span></li>
-          <li><strong>Neem Soap</strong><span>R50</span></li>
-          <li><strong>Himalayan Soap</strong><span>R50</span></li>
-          <li><strong>Black Seed Soap</strong><span>R55</span></li>
-          <li><strong>ZamZam Water 5L</strong><span>R420</span></li>
-          <li><strong>ZamZam Water (Small)</strong><span>R70</span></li>
-          <li><strong>Black Seeds</strong><span>R90</span></li>
-          <li><strong>Cupping Set (24 Cups)</strong><span>R370</span></li>
-        </ul><p>77 Belgravia Road, Athlone, Cape Town 7764</p></section>
-      </main>
+      <!--casa-noscript--><main class="nojs">
+        <div class="nojs-header"><strong>CASA HIJAMA · ATHLONE, CAPE TOWN</strong><h1>Wellness, within reach.</h1><p>Explore the Casa Hijama collection below. Ask our team to confirm availability, final prices and collection or delivery arrangements. You can also contact us about cupping and massage appointments.</p><div class="nojs-contact"><a href="https://wa.me/27838738292?text=Assalamu%20alaikum%20Casa%20Hijama%2C%20I%20would%20like%20to%20enquire%20about%20a%20product.">Enquire on WhatsApp ↗</a><a href="tel:+27838738292">083 873 8292</a><a href="mailto:casahijama.cpt@gmail.com">Email Casa Hijama</a></div></div>
+        <section aria-labelledby="nojs-products"><h2 id="nojs-products">The wellness collection</h2><p class="nojs-note">Catalog products are not treatments for aches or pain. Check suitability with a clinician before using a supplement. Prices and availability are confirmed by Casa Hijama.</p><p>Ask Casa Hijama for the current product collection and prices.</p><p>77 Belgravia Road, Athlone, Cape Town 7764</p></section>
+      </main><!--/casa-noscript-->
     </noscript>
     <script type="module" src="/src/main.js"></script>
   </body>

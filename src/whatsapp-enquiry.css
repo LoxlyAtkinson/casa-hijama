@@ -26,12 +26,25 @@ body:has(.shop-bag-trigger) .enquiry-fab{bottom:94px;z-index:71}
 .enquiry-submit:disabled{cursor:wait;opacity:.65}
 .enquiry-form-note,.enquiry-status{margin:10px 0 0;color:var(--muted);font-size:.73rem;line-height:1.5}
 .enquiry-status{color:var(--teal-dark);font-weight:700}
+.enquiry-recovery{margin-top:16px;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--surface-alt)}
+.enquiry-recovery p{margin:0 0 14px;font-size:.82rem;line-height:1.5;color:var(--ink)}
+.enquiry-recovery>div{display:flex;flex-wrap:wrap;gap:9px}
+.enquiry-recovery .button{min-height:43px;font-size:.76rem}
+.enquiry-recovery .button:disabled{opacity:.48;cursor:not-allowed;filter:saturate(.45)}
+.enquiry-start-new{border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.enquiry-recovery small{display:block;margin-top:10px;color:var(--muted);line-height:1.5}
 .enquiry-dialog [hidden]{display:none!important}
 .enquiry-dialog.is-saved .enquiry-intro{display:none}
 .enquiry-result{padding:25px 0 8px}
 .enquiry-result-mark{display:grid;place-items:center;width:55px;height:55px;margin-bottom:24px;border-radius:50%;background:color-mix(in srgb,var(--teal) 22%,var(--surface));color:var(--teal-dark);font-size:1.5rem}
 .enquiry-result h2{margin:15px 0;font-size:clamp(2.4rem,4vw,3.5rem);line-height:1.12}
 .enquiry-result>p{max-width:31em;color:var(--muted);line-height:1.65;font-size:.9rem}
+.enquiry-saved-details{margin-top:22px;padding:18px 20px;border:1px solid var(--line);border-radius:14px;background:var(--surface-alt)}
+.enquiry-saved-details>strong{display:block;margin-bottom:12px;font-size:.82rem}
+.enquiry-saved-details dl{display:grid;gap:11px;margin:0}
+.enquiry-saved-details dl>div{display:grid;grid-template-columns:85px minmax(0,1fr);gap:10px}
+.enquiry-saved-details dt{color:var(--muted);font-size:.72rem}
+.enquiry-saved-details dd{margin:0;overflow-wrap:anywhere;font-size:.8rem;line-height:1.45}
 .enquiry-reference{margin:30px 0;padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--surface-alt)}
 .enquiry-reference span{display:block;color:var(--teal-dark);font-size:.65rem;font-weight:800;letter-spacing:.13em}
 .enquiry-reference strong{display:block;margin-top:7px;font:700 clamp(1.5rem,3vw,2rem) Manrope,sans-serif;letter-spacing:-.04em}
@@ -39,3 +52,7 @@ body:has(.shop-bag-trigger) .enquiry-fab{bottom:94px;z-index:71}
 .enquiry-again{display:block;margin-top:22px;padding:0 0 7px;border:0;border-bottom:1px solid var(--teal-dark);background:none;color:var(--teal-dark);font-size:.8rem;font-weight:800}
 @media(max-width:560px){.enquiry-fab{right:14px;bottom:max(14px,env(safe-area-inset-bottom));min-height:52px;padding:0 15px}body:has(.shop-bag-trigger) .enquiry-fab{bottom:86px}.enquiry-dialog{max-height:calc(100dvh - 20px);width:calc(100vw - 20px);border-radius:18px}.enquiry-panel{padding:22px 19px 28px}.enquiry-close{margin:-6px -3px -40px 0}.enquiry-intro h2{font-size:2.45rem}.enquiry-intro p{font-size:.8rem}.enquiry-form{margin-top:22px}.enquiry-fields{grid-template-columns:1fr;gap:13px}.enquiry-result{padding-top:18px}}
 @media(prefers-reduced-motion:reduce){.enquiry-fab{transition:none}.enquiry-dialog::backdrop{backdrop-filter:none}}
+@media(max-width:560px){.enquiry-fab{width:54px;min-width:54px;min-height:54px;padding:0;justify-content:center;gap:0}.enquiry-fab span{display:none}}
+/* On the narrow Shop, keep the two fixed actions in one short bottom row.
+   The previous vertical stack covered two lines of right-hand product text. */
+@media(max-width:560px){body:has(.shop-page) .enquiry-fab{left:max(14px,env(safe-area-inset-left));right:auto;bottom:max(14px,env(safe-area-inset-bottom))}}

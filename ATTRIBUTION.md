@@ -1,26 +1,22 @@
 # Human body mesh attribution
 
-The interactive body guide combines two openly licensed anatomical sources. They are separate atlases, visually registered for this illustration; the combined model is a conversation aid, not a clinically precise anatomical registration or a treatment map.
+The interactive body guide is a conversation aid. It is not a clinical model, a diagnosis or a treatment map.
 
-## Exterior and sacrum: HuBMAP CCF v1.2
+**Man (`public/assets/casa-body.glb`).** An illustration made for this site in Blender 5.3. He is not a portrait of anyone. Everything he is made from is public domain (CC0 1.0), so no credit is required; the sources are listed so the work can be repeated:
 
-`public/assets/body-hubmap-skin.glb` and `public/assets/body-hubmap-pelvis.glb` are unmodified copies of **VH_M_Skin.glb** and **VH_M_Pelvis.glb** from the HuBMAP CCF 3D Reference Object Library, version 1.2. The renderer uses the pelvis file's sacrum mesh.
+- Body and eyes: Blender Studio, [Human Base Meshes 1.4.1](https://www.blender.org/download/demo-files/#assets), realistic male body (archive SHA-256 `811f43accbb31a88266d932f8f5563b2d13586fca0ba2693aad1f5fe582b3515`).
+- Skin colours: MakeHuman community asset pack `skins02_cc0`, blended from "toigo light skin male bronze" and "onlytheghosts old eurasian male" (archive SHA-256 `1613f1ef3afca53094511d26620ed7cf1d2dedc29ed3d384d60bdebe250698ae`), placed with the MakeHuman base figure from MPFB 2.0.18.
+- Muscle relief, hair, beard, brows and shorts were made for this site. The body beneath the shorts was removed.
 
-- Creators: Kristen Browne and the HuBMAP CCF 3D Reference Object Library team.
-- Sources: [skin](https://github.com/hubmapconsortium/ccf-releases/blob/main/v1.2/models/VH_M_Skin.glb), [pelvis](https://github.com/hubmapconsortium/ccf-releases/blob/main/v1.2/models/VH_M_Pelvis.glb), [library and suggested citation](https://hubmapconsortium.github.io/ccf/pages/ccf-3d-reference-library.html).
-- License: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
-- Local SHA-256: skin `8cab299d04323e6364938a271647df5671138a2177f412e741a0d6bd4536ee1c`; pelvis `06349b8c70a019b3fd36d4e059e02efed915bf305cf15f8e32547732c6865b09`.
-
-Suggested citation: Browne, K., Schlehlein, H., Herr II, B. W., Quardokus, E., Bueckle, A., Börner, K. (2022). *HuBMAP CCF 3D Reference Object Library*. https://hubmapconsortium.github.io/ccf/pages/ccf-3d-reference-library.html. Accessed 2026-10-17.
-
-## Inner bones: BodyParts3D 4.0
-
-`public/assets/body-bp3d-anatomy.glb` is an adapted, selected subset of the **BodyParts3D 4.0 PART-OF tree** 99% polygon-reduced OBJ archive. It contains 30 separate real meshes: left and right clavicles and scapulae; first through sixth ribs on each side; first through seventh thoracic vertebrae; first through fifth lumbar vertebrae; and the manubrium and body of the sternum. It is 3,408,012 bytes.
+**Skeleton (`public/assets/casa-skeleton.glb`).** Adapted from the **BodyParts3D 4.0 PART-OF tree** 99% polygon-reduced OBJ archive.
 
 - Required source credit: **BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International.**
-- Sources: [official archive](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/partof_BP3D_4.0_obj_99.zip), [structure list](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/partof_parts_list_e.txt), [element mapping](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/partof_element_parts.txt), [official license and README](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/README_e.html).
-- License: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
-- Adaptation: selected OBJ meshes were combined into one GLB, with axes changed from millimetres/Z-up to metres/Y-up, uniformly scaled for the HuBMAP figure, and translated to align sacrum and shoulder landmarks. The source topology was not sculpted or replaced.
-- Local SHA-256: `83297ab2cd080757d9dfbf75778df50c73091aaeee7ad3526bd7f6a2a9d6b857`.
+- Sources: [official archive](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/partof_BP3D_4.0_obj_99.zip) (SHA-256 `1fba9424c85fafa28ccebf939fd4a6b36cce216f51ae5936f790b0419cccee11`, downloaded 2026-12-23), [element mapping](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/partof_element_parts.txt), [official licence and README](https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/README_e.html).
+- Licence: [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/).
+- Changes: 239 bone, disc and cartilage meshes were simplified, moved and turned joint by joint to fit the man above, pushed inwards where they touched the skin, coloured, shaded and joined. The teeth are illustrations made for this site.
 
-The browser renders these meshes through a translucent cyan exterior and soft pink region focus. The two atlases describe different source bodies, so the relative positions are illustrative. The body guide gives general information and does not diagnose symptoms or identify cupping placement.
+The four `public/assets/body-skin-*.webp` and `public/assets/body-bones-*.webp` pictures are taken from these two models. The build steps are in `scripts/body-model/`.
+
+# Symbol font
+
+The arrows and small signs in `src/styles.css` (font name `Casa signs`) are 29 glyphs taken unchanged from DejaVu Sans, Copyright (c) 2003 Bitstream, Inc. and (c) 2006 Tavmjong Bah. Licence: https://dejavu-fonts.github.io/License.html

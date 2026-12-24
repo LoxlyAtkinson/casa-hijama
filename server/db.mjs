@@ -3,6 +3,21 @@ import { readFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { version, statements } from './migrations/001-init.mjs';
+import { ensureProductCategoriesSchema } from './product-categories.mjs';
+import { ensureContentCmsSchema } from './content-cms.mjs';
+import { ensureOperationsSchema } from './operations.mjs';
+import { ensureMediaSchema } from './media-cms.mjs';
+import { ensureBodyQuestionsSchema } from './body-checkins.mjs';
+import { ensurePaymentSchema } from './payment-schema.mjs';
+import { defaultBusinessProfile } from './business-profile.mjs';
+import { assertNotRestoredCopy } from './recovery-guard.mjs';
+import { ensureServiceFactsSchema } from './service-facts.mjs';
+import { ensureTherapistCalendarSchema } from './therapist-calendar.mjs';
+import { ensureOrderQuoteSchema } from './order-quotes.mjs';
+import { ensureOrderFulfilmentSchema } from './order-fulfilment.mjs';
+import { ensureOrderNoticeSchema } from './order-notices.mjs';
+import { ensureBookingCapacitySchema } from './booking-capacity.mjs';
+import { ensureAdminLoginLimitSchema } from './admin-login-limit.mjs';
 
 const base = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const required = ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
@@ -45,21 +60,98 @@ export async function readyDb() {
 async function initialize(db) {
   const connection = await db.getConnection();
   try {
+    if (await assertNotRestoredCopy(connection)) return;
     const [[lock]] = await connection.query('SELECT GET_LOCK(?, 15) AS acquired', ['casa_cms_schema']);
     if (lock.acquired !== 1) throw new Error('Could not acquire Casa CMS schema lock');
     for (const sql of statements) await connection.query(sql);
     const [existing] = await connection.query('SELECT version FROM schema_migrations WHERE version = ?', [version]);
     if (!existing.length) await connection.query('INSERT INTO schema_migrations (version) VALUES (?)', [version]);
     await seed(connection);
+    await ensureProductCategoriesSchema(connection);
     await migrateDefaultBuffer(connection);
     await migrateAdminRoles(connection);
     await migrateForcedPasswordChange(connection);
     await migrateBookingNotifications(connection);
+    await migrateEnquiryNotifications(connection);
+    await migrateInboxReceipts(connection);
+    await ensureAdminLoginLimitSchema(connection);
+    await migrateOrderStockIndex(connection);
+    await ensureOrderRequestBindingSchema(connection);
+    await ensureEnquiryRequestBindingSchema(connection);
     await bootstrapAdmin(connection);
+    await ensureMediaSchema(connection);
+    await ensureBodyQuestionsSchema(connection);
+    await reconcileProductImages(connection);
+    await ensureContentCmsSchema(connection);
+    await ensureOperationsSchema(connection);
+    await ensurePaymentSchema(connection);
+    await ensureServiceFactsSchema(connection);
+    await ensureTherapistCalendarSchema(connection);
+    await ensureOrderQuoteSchema(connection);
+    await ensureOrderFulfilmentSchema(connection);
+    await ensureOrderNoticeSchema(connection);
+    await ensureBookingCapacitySchema(connection);
   } finally {
     try { await connection.query('SELECT RELEASE_LOCK(?)', ['casa_cms_schema']); } catch { /* Connection may have failed. */ }
     connection.release();
   }
+}
+
+// Each start gives every product a main gallery row that matches products.image and photo_alt,
+// including products edited by older code that does not know the gallery.
+export async function reconcileProductImages(connection) {
+  await connection.beginTransaction();
+  try {
+    const [products] = await connection.query('SELECT id,name,image,photo_alt FROM products ORDER BY id FOR UPDATE');
+    const [mains] = await connection.query('SELECT product_id,media_path,alt_text FROM product_images WHERE is_main=1');
+    const saved = new Map(mains.map(row => [row.product_id, row]));
+    for (const product of products) {
+      const alt = String(product.photo_alt || product.name).slice(0, 160);
+      const main = saved.get(product.id);
+      if (main?.media_path === product.image && main.alt_text === alt) continue;
+      await connection.execute('DELETE FROM product_images WHERE product_id=? AND (is_main=1 OR media_path=?)', [product.id, product.image]);
+      await connection.execute('INSERT INTO product_images (product_id,media_path,alt_text,sort_order,is_main) VALUES (?,?,?,0,1)', [product.id, product.image, alt]);
+    }
+    const [[missing]] = await connection.query(`SELECT COUNT(*) AS n FROM product_images i
+      LEFT JOIN site_media m ON m.id=CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(i.media_path,'/',4),'/',-1) AS UNSIGNED)
+      WHERE i.media_path LIKE '/api/media/%' AND m.id IS NULL`);
+    if (Number(missing.n)) console.warn(`Product gallery: ${missing.n} photo(s) are missing from the media library and are not shown.`);
+    await connection.commit();
+  } catch (error) { await connection.rollback(); throw error; }
+}
+
+// Nullable columns intentionally leave pre-binding requests unbound. Those rows
+// can be found by staff, but public request-ID replay must fail closed.
+export async function ensureOrderRequestBindingSchema(connection) {
+  const migration = '012-order-request-binding';
+  const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders'
+      AND COLUMN_NAME IN ('request_intent_version','request_intent_fingerprint')`);
+  const present = new Set(columns.map(row => row.COLUMN_NAME));
+  if (!present.has('request_intent_version')) {
+    await connection.query('ALTER TABLE orders ADD COLUMN request_intent_version SMALLINT UNSIGNED NULL');
+  }
+  if (!present.has('request_intent_fingerprint')) {
+    await connection.query('ALTER TABLE orders ADD COLUMN request_intent_fingerprint CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL');
+  }
+  await connection.execute('INSERT IGNORE INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
+// Historical enquiries have no verified intent binding. Keep those request IDs
+// private: a replay against an unbound row must fail closed rather than return PII.
+export async function ensureEnquiryRequestBindingSchema(connection) {
+  const migration = '013-enquiry-request-binding';
+  const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'enquiries'
+      AND COLUMN_NAME IN ('request_intent_version','request_intent_fingerprint')`);
+  const present = new Set(columns.map(row => row.COLUMN_NAME));
+  if (!present.has('request_intent_version')) {
+    await connection.query('ALTER TABLE enquiries ADD COLUMN request_intent_version SMALLINT UNSIGNED NULL');
+  }
+  if (!present.has('request_intent_fingerprint')) {
+    await connection.query('ALTER TABLE enquiries ADD COLUMN request_intent_fingerprint CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL');
+  }
+  await connection.execute('INSERT IGNORE INTO schema_migrations (version) VALUES (?)', [migration]);
 }
 
 async function seed(connection) {
@@ -79,6 +171,8 @@ async function seed(connection) {
   }
   const defaults = {
     whatsapp_phone: '27838738292',
+    business_profile: defaultBusinessProfile,
+    contact_email: 'casahijama.cpt@gmail.com',
     booking_enabled: false,
     opening_hours: { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] },
     closed_dates: [],
@@ -161,6 +255,51 @@ async function migrateBookingNotifications(connection) {
   const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings' AND COLUMN_NAME = 'notification_version'`);
   if (!columns.length) await connection.query('ALTER TABLE bookings ADD COLUMN notification_version INT NOT NULL DEFAULT 1');
+  await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
+async function migrateEnquiryNotifications(connection) {
+  const migration = '006-enquiry-notifications';
+  const [applied] = await connection.execute('SELECT version FROM schema_migrations WHERE version = ?', [migration]);
+  if (applied.length) return;
+  await connection.query('ALTER TABLE notification_outbox MODIFY booking_id BIGINT NULL');
+  const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notification_outbox' AND COLUMN_NAME = 'enquiry_id'`);
+  if (!columns.length) await connection.query('ALTER TABLE notification_outbox ADD COLUMN enquiry_id BIGINT NULL');
+  await connection.query("ALTER TABLE notification_outbox MODIFY event_type ENUM('REQUEST','CONFIRM','REMINDER','ENQUIRY') NOT NULL");
+  const [foreignKeys] = await connection.execute(`SELECT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notification_outbox' AND COLUMN_NAME = 'enquiry_id'
+      AND REFERENCED_TABLE_NAME = 'enquiries'`);
+  if (!foreignKeys.length) await connection.query('ALTER TABLE notification_outbox ADD CONSTRAINT fk_notification_enquiry FOREIGN KEY (enquiry_id) REFERENCES enquiries(id) ON DELETE CASCADE');
+  await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
+async function migrateInboxReceipts(connection) {
+  const migration = '007-inbox-receipts';
+  const [applied] = await connection.execute('SELECT version FROM schema_migrations WHERE version = ?', [migration]);
+  if (applied.length) return;
+  const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'notification_test_sends'`);
+  const present = new Set(columns.map(row => row.COLUMN_NAME));
+  const missing = [
+    ['receipt_code_hash', 'CHAR(64) NULL'],
+    ['receipt_expires_at', 'DATETIME NULL'],
+    ['receipt_verified_at', 'DATETIME NULL'],
+    ['receipt_attempts', 'TINYINT NOT NULL DEFAULT 0'],
+  ];
+  for (const [name, definition] of missing) {
+    if (!present.has(name)) await connection.query(`ALTER TABLE notification_test_sends ADD COLUMN ${name} ${definition}`);
+  }
+  await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
+async function migrateOrderStockIndex(connection) {
+  const migration = '008-order-stock-index';
+  const [applied] = await connection.execute('SELECT version FROM schema_migrations WHERE version = ?', [migration]);
+  if (applied.length) return;
+  const [indexes] = await connection.execute(`SELECT INDEX_NAME FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_items' AND INDEX_NAME = 'idx_order_items_product_order'`);
+  if (!indexes.length) await connection.query('CREATE INDEX idx_order_items_product_order ON order_items (product_id, order_id)');
   await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
 }
 

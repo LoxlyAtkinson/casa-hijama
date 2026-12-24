@@ -1,4 +1,5 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 
 export class HttpError extends Error {
   constructor(status, code, message, details) { super(message); this.status = status; this.code = code; this.details = details; }
@@ -87,15 +88,32 @@ export function verifyPassword(password, hash) {
 }
 
 const attempts = new Map();
+export function requestClientIp(request) {
+  const remote = String(request.socket?.remoteAddress || 'unknown').replace(/^::ffff:/, '');
+  const trusted = new Set((process.env.CASA_TRUSTED_PROXY_IPS || '').split(',')
+    .map(value => value.trim().replace(/^::ffff:/, '')).filter(value => isIP(value)));
+  if (!trusted.has(remote)) return { ip: remote, trustedForwarded: false };
+  const chain = String(request.headers['x-forwarded-for'] || '').split(',').map(value => value.trim().replace(/^::ffff:/, ''));
+  if (!chain.length || chain.some(value => !isIP(value))) return { ip: remote, trustedForwarded: false };
+  // A trusted proxy must append or replace the forwarded chain. Walk from
+  // the socket inward so a caller-supplied leftmost address cannot bypass it.
+  const client = chain.reverse().find(value => !trusted.has(value));
+  return client ? { ip: client, trustedForwarded: true } : { ip: remote, trustedForwarded: false };
+}
+
 export function rateLimit(request, key, limit, windowMs) {
-  const ip = String(request.headers['x-forwarded-for'] || request.socket.remoteAddress || 'unknown').split(',')[0].trim();
+  const { ip, trustedForwarded } = requestClientIp(request);
+  // Until the hosting proxy chain is verified, one socket may represent all
+  // staff. The shared database account limit is authoritative for login;
+  // keep only a coarse local circuit breaker on an unidentified proxy peer.
+  const cap = key === 'admin-login' && !trustedForwarded ? Math.max(limit, 1000) : limit;
   const now = Date.now();
-  for (const [id, cap] of [[`${key}:client:${ip}`, limit], [`${key}:socket:${request.socket.remoteAddress || 'unknown'}`, limit * 12]]) {
+  for (const [id, bucketCap] of [[`${key}:client:${ip}`, cap]]) {
     const current = attempts.get(id);
     if (!current || current.resetAt <= now) attempts.set(id, { count: 1, resetAt: now + windowMs });
     else {
       current.count += 1;
-      if (current.count > cap) throw new HttpError(429, 'TOO_MANY_REQUESTS', 'Please wait a moment and try again.');
+      if (current.count > bucketCap) throw new HttpError(429, 'TOO_MANY_REQUESTS', 'Please wait a moment and try again.');
     }
   }
   if (attempts.size > 5000) for (const [entry, value] of attempts) if (value.resetAt <= now) attempts.delete(entry);

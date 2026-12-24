@@ -639,6 +639,7 @@
           // the first request (visible as ERR_ABORTED on the blob URL).
           V.el.addEventListener('loadedmetadata', function () {
             V.ready = true;
+            wake();
             // Force one seek even when the target is already 0. The reveal is
             // gated on a 'seeked' event, and the raf loop only seeks when the
             // time actually needs to change, so a clip sitting at the very top
@@ -984,13 +985,18 @@
         var max = Math.max(document.body.scrollHeight - vh, 1);
         progressBar.style.transform = 'scaleX(' + clamp01(y / max).toFixed(4) + ')';
       }
+      wake();
     }
 
     // ---- video seek loop --------------------------------------------------
     // Split from read() on purpose: seeking is asynchronous and rate-limited by
     // the decoder, while read() must stay cheap enough to run on every scroll
     // event. The lerp here is also what turns a jittery wheel into a glide.
+    // It sleeps once every clip has arrived; read() and a clip that becomes ready wake it.
+    var looping = false;
+    function wake() { if (!looping) { looping = true; requestAnimationFrame(tick); } }
     function tick() {
+      var busy = false;
       // Deadband. A phone decoder cannot service a seek every frame, so asking
       // for one costs more than it shows; 20ms of clip is under a frame of
       // footage anyway.
@@ -1004,6 +1010,7 @@
         // the page through this very guard, so a seek stuck past 700ms is
         // re-issued rather than waited on forever.
         if (V.el.seeking) {
+          busy = true;
           var nw = performance.now();
           if (!V.stuckAt) V.stuckAt = nw;
           else if (nw - V.stuckAt > 700) {
@@ -1016,11 +1023,13 @@
         // An offscreen clip that has already arrived stops costing anything.
         if (!V.live && Math.abs(V.cur - V.target) < 0.002) continue;
         V.cur += (V.target - V.cur) * (reduce ? 1 : V.lerp);
+        if (Math.abs(V.target - V.cur) > 0.0005) busy = true; else V.cur = V.target;
         var dur = V.el.duration || 1;
         var t = clamp(V.cur, 0, 0.999) * dur;
-        if (Math.abs(V.el.currentTime - t) > eps) { try { V.el.currentTime = t; } catch (e) {} }
+        if (Math.abs(V.el.currentTime - t) > eps) { busy = true; try { V.el.currentTime = t; } catch (e) {} }
       }
-      requestAnimationFrame(tick);
+      looping = busy;
+      if (busy) requestAnimationFrame(tick);
     }
 
     // iOS will not paint a muted video that has never been handed a user
@@ -1129,15 +1138,19 @@
           spots[s].style.setProperty('--sc-mx', clamp01((e.clientX - sr.left) / sr.width).toFixed(3));
           spots[s].style.setProperty('--sc-my', clamp01((e.clientY - sr.top) / sr.height).toFixed(3));
         }
+        if (!following) { following = true; requestAnimationFrame(pointerTick); }
       }, { passive: true });
 
-      (function pointerTick() {
+      var following = false;
+      function pointerTick() {
+        var moving = false;
         // Interpolate toward the target rather than tracking the pointer
         // directly. Direct tracking reads as artificial because it carries no
         // momentum; the lerp gives it weight.
         for (var i = 0; i < tilts.length; i++) {
           var T = tilts[i];
           T.x += (T.tx - T.x) * 0.09; T.y += (T.ty - T.y) * 0.09;
+          if (Math.abs(T.tx - T.x) + Math.abs(T.ty - T.y) > 0.002) moving = true;
           if (Math.abs(T.x) > 0.001 || Math.abs(T.y) > 0.001) {
             T.el.style.transform = 'perspective(1100px) rotateX(' + T.x.toFixed(3) + 'deg) rotateY(' + T.y.toFixed(3) + 'deg)';
           }
@@ -1145,10 +1158,12 @@
         for (var m = 0; m < magnets.length; m++) {
           var M = magnets[m];
           M.x += (M.tx - M.x) * 0.12; M.y += (M.ty - M.y) * 0.12;
+          if (Math.abs(M.tx - M.x) + Math.abs(M.ty - M.y) > 0.02) moving = true;
           M.el.style.transform = 'translate3d(' + M.x.toFixed(2) + 'px,' + M.y.toFixed(2) + 'px,0)';
         }
-        requestAnimationFrame(pointerTick);
-      })();
+        following = moving;
+        if (moving) requestAnimationFrame(pointerTick);
+      }
     }
 
     // ---- wiring -----------------------------------------------------------
@@ -1195,7 +1210,7 @@
 
     layout();
     initPointer();
-    requestAnimationFrame(tick);
+    wake();
     document.documentElement.classList.add('sc-ready');
 
     var api = { layout: layout, read: read, acts: acts, worlds: worlds, clips: playheads, lerp: LERP };
