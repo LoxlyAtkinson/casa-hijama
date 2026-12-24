@@ -113,7 +113,7 @@ export const extendedContentFields = [
   { key: 'home_visit_lead', label: 'Visit heading first line', group: 'Home', limit: 90, kind: 'input', fallback: 'Right here' },
   { key: 'home_visit_emphasis', label: 'Visit heading emphasized line', group: 'Home', limit: 90, kind: 'input', fallback: 'when you need us.' },
   { key: 'home_visit_link', label: 'Visit directions action', group: 'Home', limit: 55, kind: 'input', fallback: 'Get directions' },
-  { key: 'home_intro_lead', label: 'Home welcome line', group: 'Home', limit: 180, kind: 'input', fallback: 'Mi Casa es Su Casa. Marhaban Ahlan Wa Sahlan.' },
+  { key: 'home_intro_lead', label: 'Home welcome line', group: 'Home', limit: 180, kind: 'input', fallback: 'My home is your home. Hello, and a warm welcome.' },
   { key: 'home_intro_body', label: 'Home studio introduction', group: 'Home', limit: 600, kind: 'textarea', fallback: 'Casa Hijama is a Cape Town studio where you can ask about cupping, massage and a visit that suits you.' },
   { key: 'home_intro_closing', label: 'Home welcome closing paragraph', group: 'Home', limit: 600, kind: 'textarea', fallback: 'We will talk you through the current treatments before you choose a session.' },
   { key: 'home_treatments_intro', label: 'Home treatments introduction', group: 'Home', limit: 300, kind: 'textarea', fallback: 'A considered mix of traditional therapy and restorative touch.' },
@@ -241,6 +241,8 @@ export function normalizeExtendedContent(content) {
     normalized.home_intro_image = '/assets/treatment-wet.png';
     normalized.home_intro_image_alt = 'Therapist preparing cupping cups in a treatment room';
   }
+  // The first setup saved this line; the owner asked for it in English on 24 December 2026.
+  if (normalized.home_intro_lead === 'Mi Casa es Su Casa. Marhaban Ahlan Wa Sahlan.') normalized.home_intro_lead = extendedContentDefaults.home_intro_lead;
   const optimizedShopImages = {
     '/assets/studio.jpg': '/assets/catalog-hero.webp',
     '/assets/catalog-hero.png': '/assets/catalog-hero.webp',

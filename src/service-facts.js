@@ -1,3 +1,5 @@
+import { showWhenNear } from './media-fallback.js';
+
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 
 let current = null;
@@ -73,7 +75,10 @@ export function applyServiceFacts(facts, root = document) {
   if (cards) {
     const combined = serviceByKey(facts, 'combined');
     cards.querySelector('[data-service-key="combined"]')?.remove();
-    if (combined) cards.insertAdjacentHTML('beforeend', `<a href="/cupping-therapy#hijama" class="treatment-card" data-service-key="combined" data-service-id="${Number(combined.id)}"><div class="treatment-number">04 / TREATMENT</div><div class="treatment-art art-wet"><div class="cup-illustration"><i></i><i></i></div></div><div class="treatment-bottom"><h3>${escapeHtml(combined.name)}</h3><span class="round-arrow">↗</span></div></a>`);
+    if (combined) {
+      cards.insertAdjacentHTML('beforeend', `<a href="/cupping-therapy#hijama" class="treatment-card" data-service-key="combined" data-service-id="${Number(combined.id)}"><div class="treatment-number">04 / TREATMENT</div><div class="treatment-art art-combined"></div><div class="treatment-bottom"><h3>${escapeHtml(combined.name)}</h3><span class="round-arrow">↗</span></div></a>`);
+      showWhenNear(cards.querySelector('.art-combined'));
+    }
     cards.querySelectorAll('[data-service-key]').forEach(card => { card.hidden = !card.dataset.serviceId; });
     cards.dataset.serviceCount = String(cards.querySelectorAll('.treatment-card:not([hidden])').length);
     let empty = root.querySelector('.treatments-empty');

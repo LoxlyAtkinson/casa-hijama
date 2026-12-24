@@ -1,5 +1,16 @@
 const probes = [];
 
+// Shows a photo that is added to the page after it loads, once the visitor comes near it.
+export function showWhenNear(element) {
+  if (!('IntersectionObserver' in window)) { element.classList.add('media-approaching'); return; }
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    element.classList.add('media-approaching');
+    observer.disconnect();
+  }, { rootMargin: '500px 0px' });
+  observer.observe(element);
+}
+
 export function initHomeMediaFallback(base = '/') {
   const media = [
     ['.treatment-art.art-wet', null, null],

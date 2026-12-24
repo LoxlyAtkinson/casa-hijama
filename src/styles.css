@@ -34,6 +34,7 @@
 .treatment-art.art-wet{background-image:url('/assets/treatment-wet.webp');background-position:center 46%}
 .treatment-art.art-dry{background-image:url('/assets/treatment-dry.png');background-image:image-set(url('/assets/treatment-dry.webp') type('image/webp'),url('/assets/treatment-dry.png') type('image/png'));background-position:center 43%}
 .treatment-art.art-massage{background-image:url('/assets/treatment-massage.png');background-image:image-set(url('/assets/treatment-massage.webp') type('image/webp'),url('/assets/treatment-massage.png') type('image/png'));background-position:center 38%}
+.treatment-art.art-combined{background-image:url('/assets/treatment-combined.webp');background-position:center 62%}
 html.media-dry-webp-failed .treatment-art.art-dry{background-image:url('/assets/treatment-dry.png')}
 html.media-massage-webp-failed .treatment-art.art-massage{background-image:url('/assets/treatment-massage.png')}
 .treatment-art:not(.media-approaching){background-image:none!important}
