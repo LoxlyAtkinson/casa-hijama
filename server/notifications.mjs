@@ -4,6 +4,7 @@ import { recordAdminAudit } from './operations.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
 import { calendarReady } from './therapist-calendar.mjs';
 import { processOrderNoticesOnce } from './order-notices.mjs';
+import { emailTransportMode, sendCasaMail, smtpConfiguration } from './email-transport.mjs';
 
 const staffAddress = 'casahijama.cpt@gmail.com';
 const gatewayDefault = 'http://127.0.0.1:2525/api/email/send';
@@ -171,8 +172,7 @@ async function sendClaimed(db, job) {
       return;
     }
     try {
-      const response = await fetch(gatewayUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(mailFor(job)), signal: AbortSignal.timeout(5000) });
+      const response = await sendCasaMail(mailFor(job), { gatewayUrl });
       if (!response.ok) {
         await mark(connection, job.id, job.attempts >= 5 ? 'FAILED' : 'FAILED', `GATEWAY_${response.status}`, null, Math.min(3600, 60 * 2 ** Math.min(job.attempts, 5)));
         return;
@@ -185,8 +185,8 @@ async function sendClaimed(db, job) {
       }
       await mark(connection, job.id, 'ACCEPTED', null, result.messageId.slice(0, 180));
     } catch (error) {
-      const preSendFailure = error?.cause?.code === 'ECONNREFUSED';
-      await mark(connection, job.id, preSendFailure ? 'FAILED' : 'UNKNOWN', preSendFailure ? 'GATEWAY_UNREACHABLE' : 'AMBIGUOUS_SEND', null,
+      const preSendFailure = error?.preSend === true || error?.cause?.code === 'ECONNREFUSED';
+      await mark(connection, job.id, preSendFailure ? 'FAILED' : 'UNKNOWN', error?.code === 'SMTP_PRE_SEND' || error?.code === 'SMTP_NOT_CONFIGURED' ? error.code : preSendFailure ? 'GATEWAY_UNREACHABLE' : 'AMBIGUOUS_SEND', null,
         preSendFailure ? Math.min(3600, 60 * 2 ** Math.min(job.attempts, 5)) : 0);
     }
   } finally {
@@ -233,6 +233,7 @@ export async function processOutboxOnce(db, { beforeHandoff } = {}) {
 
 export function startOutboxWorker(readyDb) {
   if (process.env.CASA_EMAIL_ENABLED !== 'true') return null;
+  if (!smtpConfiguration().ready) return null;
   let running = false;
   const poll = async () => {
     if (running) return;
@@ -249,6 +250,8 @@ export function startOutboxWorker(readyDb) {
 
 export async function notificationReadiness(db) {
   if (process.env.CASA_EMAIL_ENABLED !== 'true') return { ready: false, reason: 'Email notifications are disabled.' };
+  const transport = smtpConfiguration();
+  if (!transport.ready) return { ready: false, reason: transport.reason };
   const [[state]] = await db.query(`SELECT last_run_at,last_error_code,
     TIMESTAMPDIFF(SECOND,last_run_at,UTC_TIMESTAMP()) AS age_seconds
     FROM notification_worker_state WHERE id=1`);
@@ -298,7 +301,8 @@ export async function notificationStatus(db, offset = 0, issuesOnly = false) {
   const [testSends] = await db.query(`SELECT id,recipient_email,status,gateway_message_id,last_error_code,
     receipt_expires_at,receipt_verified_at,receipt_attempts,created_at,updated_at
     FROM notification_test_sends ORDER BY id DESC LIMIT 20`);
-  return { enabled: process.env.CASA_EMAIL_ENABLED === 'true', gateway: 'GoDaddy local transactional gateway',
+  return { enabled: process.env.CASA_EMAIL_ENABLED === 'true', gateway: emailTransportMode() === 'smtp' ? 'Authenticated SMTP sender' :
+    emailTransportMode() === 'gateway' ? 'GoDaddy local transactional gateway' : 'Invalid email transport setting',
     lastRunAt: health?.last_run_at ?? null, lastErrorCode: health?.last_error_code ?? null,
     oldestDueAgeSeconds: health?.oldest_due_age_seconds ?? null,
     late: Number(health?.oldest_due_age_seconds || 0) > 300,
@@ -320,6 +324,8 @@ export async function sendControlledTestEmail(db, input, adminId) {
   const recipient = email(input.recipient, true);
   const allowed = new Set([staffAddress, ...(process.env.CASA_EMAIL_TEST_RECIPIENTS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean)]);
   if (!allowed.has(recipient)) throw new HttpError(403, 'RECIPIENT_NOT_ALLOWED', 'Choose an allowlisted controlled inbox.');
+  const transport = smtpConfiguration();
+  if (!transport.ready) throw new HttpError(503, 'EMAIL_TRANSPORT_NOT_READY', transport.reason);
   const receiptCode = randomBytes(6).toString('hex').toUpperCase();
   const receiptHash = createHash('sha256').update(receiptCode).digest('hex');
   let id;
@@ -339,7 +345,8 @@ export async function sendControlledTestEmail(db, input, adminId) {
         gatewayMessageId: existing.gateway_message_id, lastErrorCode: existing.last_error_code, repeated: true };
     }
     const [[active]] = await connection.execute(`SELECT id FROM notification_test_sends
-      WHERE recipient_email=? AND receipt_verified_at IS NULL AND receipt_expires_at > UTC_TIMESTAMP()
+      WHERE recipient_email=? AND status IN ('CLAIMED','ACCEPTED','UNKNOWN')
+        AND receipt_verified_at IS NULL AND receipt_expires_at > UTC_TIMESTAMP()
       ORDER BY id DESC LIMIT 1`, [recipient]);
     if (active) throw new HttpError(409, 'ACTIVE_TEST_EXISTS', `Test #${active.id} is still active for this inbox. Enter its code or wait for it to expire before sending another.`);
     const [[hour]] = await connection.execute(`SELECT COUNT(*) AS attempted FROM notification_test_sends
@@ -363,10 +370,9 @@ export async function sendControlledTestEmail(db, input, adminId) {
   let code = null;
   let messageId = null;
   try {
-    const response = await fetch(gatewayUrl(), { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to: [recipient], subject: `Casa Hijama email delivery test #${id}`,
+    const response = await sendCasaMail({ to: [recipient], subject: `Casa Hijama email delivery test #${id}`,
         text: `This is a controlled delivery test from Casa Hijama. No appointment has been created.\nTest ID: ${id}\n\nTo verify this inbox in the Casa CMS, enter this one-time code within 30 minutes: ${receiptCode}\n\nDo not forward the code. You may reply separately to confirm the reply-to address works.`,
-        replyTo: staffAddress }), signal: AbortSignal.timeout(5000) });
+        replyTo: staffAddress }, { gatewayUrl });
     if (!response.ok) { status = 'FAILED'; code = `GATEWAY_${response.status}`; }
     else {
       let result;
@@ -376,9 +382,9 @@ export async function sendControlledTestEmail(db, input, adminId) {
       } else { status = 'UNKNOWN'; code = 'INVALID_ACK'; }
     }
   } catch (error) {
-    const preSend = error?.cause?.code === 'ECONNREFUSED';
+    const preSend = error?.preSend === true || error?.cause?.code === 'ECONNREFUSED';
     status = preSend ? 'FAILED' : 'UNKNOWN';
-    code = preSend ? 'GATEWAY_UNREACHABLE' : 'AMBIGUOUS_SEND';
+    code = error?.code === 'SMTP_PRE_SEND' || error?.code === 'SMTP_NOT_CONFIGURED' ? error.code : preSend ? 'GATEWAY_UNREACHABLE' : 'AMBIGUOUS_SEND';
   }
   await db.execute('UPDATE notification_test_sends SET status=?,gateway_message_id=?,last_error_code=? WHERE id=?', [status, messageId, code, id]);
   return { id, recipientEmail: recipient, status, gatewayMessageId: messageId, lastErrorCode: code, repeated: false };

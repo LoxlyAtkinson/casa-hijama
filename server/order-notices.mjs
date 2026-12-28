@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError, bad, requestId } from './api-utils.mjs';
 import { recordAdminAudit } from './operations.mjs';
+import { sendCasaMail, smtpConfiguration } from './email-transport.mjs';
 
 const staffAddress = 'casahijama.cpt@gmail.com';
 const gatewayDefault = 'http://127.0.0.1:2525/api/email/send';
 const lockName = 'casa_order_notice_worker';
 const sendEnabled = () => process.env.CASA_EMAIL_ENABLED === 'true' &&
   process.env.CASA_ORDER_NOTICE_ENABLED === 'true' &&
-  process.env.CASA_ORDER_NOTICE_POLICY_APPROVED === 'true';
+  process.env.CASA_ORDER_NOTICE_POLICY_APPROVED === 'true' && smtpConfiguration().ready;
 
 export async function ensureOrderNoticeSchema(connection) {
   const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
@@ -166,8 +167,7 @@ async function handoff(db, id, claim, { beforeHandoff } = {}) {
       let status = 'UNKNOWN', code = 'AMBIGUOUS_SEND', messageId = null, retry = false;
       try {
         sent = true;
-        const response = await fetch(process.env.CASA_EMAIL_GATEWAY_URL || gatewayDefault,
-          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(mailFor(job)), signal: AbortSignal.timeout(5000) });
+        const response = await sendCasaMail(mailFor(job), { gatewayUrl: () => process.env.CASA_EMAIL_GATEWAY_URL || gatewayDefault });
         if (response.ok) {
           let result;
           try { result = await response.json(); } catch { /* Uncertain acknowledgement. */ }
@@ -176,7 +176,9 @@ async function handoff(db, id, claim, { beforeHandoff } = {}) {
           } else code = 'INVALID_ACK';
         } else code = `GATEWAY_${response.status}_UNVERIFIED`;
       } catch (error) {
-        if (error?.cause?.code === 'ECONNREFUSED') { status = 'FAILED'; code = 'GATEWAY_UNREACHABLE'; retry = true; }
+        if (error?.preSend === true || error?.cause?.code === 'ECONNREFUSED') {
+          status = 'FAILED'; code = error?.code?.startsWith('SMTP_') ? error.code : 'GATEWAY_UNREACHABLE'; retry = true;
+        }
       }
       await connection.execute(`UPDATE order_notice_outbox SET status=?,last_error_code=?,gateway_message_id=?,
         claim_token=NULL,claim_expires_at=NULL,next_attempt_at=DATE_ADD(CURRENT_TIMESTAMP(), INTERVAL ? SECOND) WHERE id=?`,
