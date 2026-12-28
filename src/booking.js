@@ -60,8 +60,9 @@ export function mountBookingDialog({ bookingMarkup, route }) {
     event.preventDefault();
     open(link);
   });
+  document.addEventListener('casa:body-booking', event => open(event.detail?.opener));
   if (new URLSearchParams(location.search).get('booking') === 'open' || location.hash === '#book') {
-    if (location.hash === '#book') history.replaceState(history.state, '', location.pathname + location.search);
+    if (location.hash === '#book') history.replaceState(null, '', location.pathname + location.search);
     queueMicrotask(() => open(null));
   }
   return { dialog, open, close };
@@ -70,6 +71,7 @@ export function mountBookingDialog({ bookingMarkup, route }) {
 export function initBooking({ whatsapp }) {
   const form = document.querySelector('#booking-form');
   if (!form) return;
+  let bodyContext = null;
   if (serviceFactsPreviewId) {
     const heading = form.querySelector('.form-heading');
     const summary = document.createElement('div');
@@ -97,6 +99,17 @@ export function initBooking({ whatsapp }) {
   treatment.innerHTML = '<option value="">Loading treatments…</option>';
   treatment.disabled = true;
   const status = form.querySelector('.form-status');
+  document.addEventListener('casa:body-booking', event => {
+    const context = event.detail;
+    if (!context?.reference || !Array.isArray(context.areas) || !context.areas.length) return;
+    bodyContext = context;
+    form.elements.name.value = context.name || '';
+    form.elements.email.value = context.email || '';
+    form.elements.phone.value = context.phone || '';
+    form.elements.notes.value = `Body check-in reference: ${context.reference}`;
+    status.textContent = 'Your check-in details are ready. Choose a treatment, day and exact time to request an appointment.';
+  });
+  form.closest('.booking-dialog')?.addEventListener('close', () => { bodyContext = null; });
   const submit = form.querySelector('.form-submit');
   submit.before(status);
   submit.innerHTML = 'Send to Casa Hijama <span aria-hidden="true">↗</span>';
@@ -131,7 +144,7 @@ export function initBooking({ whatsapp }) {
   const peopleLabel = people.closest('label');
   const stepOne = document.createElement('div');
   stepOne.className = 'booking-step';
-  stepOne.innerHTML = '<span>01</span><div><strong>Choose your care.</strong><small>Choose a treatment to open the calendar.</small></div>';
+  stepOne.innerHTML = '<span>01</span><div><strong>Choose your care.</strong><small>Start with a treatment, then find a time that works.</small></div>';
   const stepTwo = document.createElement('div');
   stepTwo.className = 'booking-step booking-step--contact';
   stepTwo.innerHTML = '<span>02</span><div><strong>Tell us about yourself.</strong><small>We will use these details to confirm your request.</small></div>';
@@ -200,7 +213,7 @@ export function initBooking({ whatsapp }) {
     serviceNote.hidden = false;
     const offer = currentOffer(service.offer);
     const price = offer?.price?.kind === 'amount' && Number.isSafeInteger(offer.price.amountCents) ? new Intl.NumberFormat('en-ZA', { style: 'currency', currency: offer.price.currency || 'ZAR', maximumFractionDigits: 0 }).format(offer.price.amountCents / 100) : offer?.price?.kind === 'on_request' ? 'Price on request' : 'Price to confirm with Casa';
-    serviceNote.innerHTML = `<strong>${escapeHtml(service.name)}: ${duration} minute treatment</strong><span>${Number.isFinite(gap) && gap >= 0 ? `${gap ? `${gap} minute studio gap after the session` : 'No studio gap after the session'} ·` : 'The studio confirms any time needed after the session.'} ${escapeHtml(price)}${offer?.includedMassageMinutes != null ? ` · ${Number(offer.includedMassageMinutes)} minute massage included` : ''}</span>`;
+    serviceNote.innerHTML = `<strong>${escapeHtml(service.name)}: ${duration} minute treatment</strong><span>${Number.isFinite(gap) && gap >= 0 ? `${gap ? `${gap} minute studio gap after the session` : 'No studio gap after the session'} · The gap is not treatment time.` : 'The studio confirms any time needed after the session.'} ${escapeHtml(price)}${offer?.includedMassageMinutes != null ? ` · ${Number(offer.includedMassageMinutes)} minute massage included` : ''}</span>`;
   };
   const renderTherapists = () => {
     const selected = therapist.value;
@@ -213,7 +226,7 @@ export function initBooking({ whatsapp }) {
     const treatmentName = treatment.selectedOptions[0]?.textContent || 'Treatment';
     selection.hidden = false;
     const live = canReserve && people.value === '1';
-    selection.innerHTML = `<span class="booking-selection-mark" aria-hidden="true">✓</span><span><strong>${escapeHtml(treatmentName)} · ${escapeHtml(longDate(date.value))} · ${escapeHtml(live ? liveSpan(time.value) : `Preferred arrival window: ${time.value}`)}</strong><small>${live ? 'South Africa time. Pending until Casa Hijama confirms it.' : 'This range is not treatment duration. No slot is held; our team will arrange availability with you on WhatsApp.'}</small></span>`;
+    selection.innerHTML = `<span class="booking-selection-mark" aria-hidden="true">✓</span><span><strong>${escapeHtml(treatmentName)} · ${escapeHtml(longDate(date.value))} · ${escapeHtml(live ? liveSpan(time.value) : `Preferred arrival window: ${time.value}`)}</strong><small>${live ? 'Exact treatment time in South Africa (SAST). The studio gap follows the treatment. This is pending until Casa Hijama confirms it.' : 'This range is not treatment duration. No slot is held; our team will arrange availability with you on WhatsApp.'}</small></span>`;
   };
   const liveCard = slot => `<button type="button" class="booking-time-choice${slot.available ? '' : ' is-unavailable'}" data-booking-time="${escapeHtml(slot.time)}" aria-label="${escapeHtml(liveSpan(slot.time))}, ${slot.available ? 'available' : 'full treatment and studio gap unavailable'}" aria-pressed="${String(time.value === slot.time)}" ${slot.available ? '' : 'disabled'}><strong>${escapeHtml(liveSpan(slot.time))}</strong><span>${slot.available ? `${Number(chosenService()?.durationMinutes) > 0 ? `${Number(chosenService().durationMinutes)} min treatment` : 'Session time'}` : 'Full span unavailable'}</span></button>`;
   const renderTimeButtons = (values, mode = 'manual') => {
@@ -262,6 +275,7 @@ export function initBooking({ whatsapp }) {
       therapist: String(fields.get('therapist') || 'any'), date: String(fields.get('date') || ''),
       time: String(fields.get('time') || ''), people: String(fields.get('people') || ''),
       notes: String(fields.get('notes') || '').trim(), consent: fields.get('confirm') === 'on',
+      bodyCheckinReference: bodyContext?.reference || null,
       offerId: offer?.id ?? null, offerVersion: offer?.version ?? null,
     });
   };
@@ -327,7 +341,43 @@ export function initBooking({ whatsapp }) {
       const version = submitted ? `Offer version ${submitted.offerVersion || 'not available'} · published details revision ${submitted.publicFactsRevision || 'not available'}${submitted.policyProposalId ? ` · policy version ${submitted.policyProposalId}` : ' · appointment confirmation remains a request until Casa confirms'}` : '';
       terms.innerHTML = `<strong>Details saved with your request</strong><p>${escapeHtml(details)} · ${escapeHtml(price)}</p><small>${escapeHtml(version)}</small>`;
     } else terms.replaceChildren();
-    confirmation.querySelector('.booking-confirmation-whatsapp').href = url;
+    const whatsappLink = confirmation.querySelector('.booking-confirmation-whatsapp');
+    whatsappLink.hidden = false;
+    whatsappLink.href = url;
+    if (live && bodyContext) {
+      // The server's saved response carries the current configured Casa number.
+      // Never fall back to a stale built-in number for health information.
+      const savedUrl = String(result.whatsappUrl || '');
+      let destination = '';
+      try {
+        const parsed = new URL(savedUrl);
+        if (parsed.protocol === 'https:' && parsed.hostname === 'wa.me') destination = parsed.pathname.replace(/\D/g, '');
+        if (parsed.protocol === 'https:' && parsed.hostname === 'api.whatsapp.com') destination = (parsed.searchParams.get('phone') || '').replace(/\D/g, '');
+      } catch { /* Do not offer a message to an unknown destination. */ }
+      if (/^\d{8,15}$/.test(destination)) {
+        const message = [
+          'Assalamu alaikum Casa Hijama. Please review my appointment request.',
+          '',
+          `Booking reference: ${result.reference}`,
+          `Treatment: ${treatment.selectedOptions[0]?.textContent?.split(' · ')[0] || 'To confirm'}`,
+          `Requested session: ${longDate(String(fields.get('date')))}, ${liveSpan(String(fields.get('time')))} SAST`,
+          'Status: Pending Casa Hijama confirmation',
+          '',
+          `Body check-in reference: ${bodyContext.reference}`,
+          `Areas selected: ${bodyContext.areas.join(', ')}`,
+          ...Object.entries(bodyContext.answers).map(([label, answer]) => `${label}: ${answer}`),
+          '',
+          `Name: ${String(fields.get('name') || '')}`,
+          `Email: ${String(fields.get('email') || '')}`,
+          `WhatsApp: ${String(fields.get('phone') || '')}`,
+        ].join('\n');
+        whatsappLink.href = `https://wa.me/${destination}?text=${encodeURIComponent(message)}`;
+        confirmation.querySelector('.booking-confirmation-footnote').textContent += ' Your selected areas and answers appear in the WhatsApp draft only if you open it. Review the message before sending.';
+      } else {
+        whatsappLink.hidden = true;
+        confirmation.querySelector('.booking-confirmation-footnote').textContent += ' WhatsApp is not currently configured; keep your booking and check-in references for the team.';
+      }
+    } else whatsappLink.hidden = false;
     form.hidden = true;
     confirmation.hidden = false;
     form.closest('.booking-dialog')?.classList.add('is-confirmed');
@@ -336,6 +386,7 @@ export function initBooking({ whatsapp }) {
     confirmation.querySelector('#booking-confirmation-title')?.focus();
   };
   confirmation?.querySelector('.booking-new-request').addEventListener('click', () => {
+    bodyContext = null;
     confirmation.hidden = true;
     form.hidden = false;
     form.closest('.booking-dialog')?.classList.remove('is-confirmed');
@@ -422,7 +473,7 @@ export function initBooking({ whatsapp }) {
         time.innerHTML = '<option value="">Select an exact session time</option>' + available.map(slot => `<option value="${escapeHtml(slot.time)}">${escapeHtml(liveSpan(slot.time))}</option>`).join('');
         time.disabled = false;
         canReserve = true;
-        slotStatus.textContent = `${available.length} ${available.length === 1 ? 'time' : 'times'} open on ${longDate(date.value)}. Choose one to continue.`;
+        slotStatus.textContent = `${available.length} ${available.length === 1 ? 'session' : 'sessions'} available on ${date.value}. Open starts appear first. Each card shows the treatment start and end; the studio gap follows. Unavailable starts are listed below because they cannot cover the full treatment and gap.`;
         renderTimeButtons(result.data.slots, 'live');
       } else {
         manualTimeOptions();
@@ -583,6 +634,10 @@ export function initBooking({ whatsapp }) {
     const fields = new FormData(form);
     status.dataset.requestChanged = 'false';
     const manualUrl = whatsapp(fallbackMessage(fields));
+    if (bodyContext && (!enabled || people.value !== '1' || !canReserve)) {
+      status.textContent = 'Choose one available exact session time for this body check-in before sending an appointment request. If times are unavailable, contact Casa Hijama directly with your check-in reference.';
+      return;
+    }
     if (!enabled || people.value !== '1' || !canReserve) {
       if (submit.disabled) return;
       const message = `Preferred booking enquiry · ${chosenService()?.name || fields.get('treatment')} · ${fields.get('date')} · ${fields.get('time')} · ${fields.get('people')} ${String(fields.get('people')) === '1' ? 'person' : 'people'} · Therapist: ${therapist.selectedOptions[0]?.textContent || 'No preference'}${fields.get('notes') ? ` · Notes: ${fields.get('notes')}` : ''}`;
@@ -618,6 +673,21 @@ export function initBooking({ whatsapp }) {
     }
     if (submit.disabled) return;
     ensureRequestId();
+    // Open during the visitor's submit gesture so browsers can allow the new
+    // tab. Navigate it only after Casa returns a saved booking reference and
+    // its configured WhatsApp destination; close it on any failed request.
+    const fromBodyCheckin = Boolean(bodyContext);
+    let bodyDraftTab = null;
+    if (fromBodyCheckin) {
+      try {
+        bodyDraftTab = window.open('about:blank', '_blank');
+        if (bodyDraftTab) {
+          bodyDraftTab.opener = null;
+          bodyDraftTab.document.title = 'Preparing your WhatsApp draft';
+          bodyDraftTab.document.body.textContent = 'Waiting for your saved appointment reference…';
+        }
+      } catch { bodyDraftTab = null; }
+    }
     submit.disabled = true;
     const original = submit.innerHTML;
     const checkingSameRequest = submit.dataset.retrySameRequest === 'true';
@@ -628,7 +698,7 @@ export function initBooking({ whatsapp }) {
     try {
       const response = await fetch('/api/booking/request', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requestId, name: String(fields.get('name') || '').trim(), phone: String(fields.get('phone') || '').trim(), email: String(fields.get('email') || '').trim(), serviceId: Number(fields.get('treatment')), therapistId: fields.get('therapist') === 'any' ? 'any' : Number(fields.get('therapist')), date: String(fields.get('date')), time: String(fields.get('time')), people: 1, notes: String(fields.get('notes') || '').trim(), consent: true, publicFactsRevision, ...(currentOffer(chosenService()?.offer) ? { offerId: chosenService().offer.id, offerVersion: chosenService().offer.version } : {}) }),
+        body: JSON.stringify({ requestId, name: String(fields.get('name') || '').trim(), phone: String(fields.get('phone') || '').trim(), email: String(fields.get('email') || '').trim(), serviceId: Number(fields.get('treatment')), therapistId: fields.get('therapist') === 'any' ? 'any' : Number(fields.get('therapist')), date: String(fields.get('date')), time: String(fields.get('time')), people: 1, notes: String(fields.get('notes') || '').trim(), consent: true, publicFactsRevision, ...(bodyContext ? { bodyCheckin: { reference: bodyContext.reference, requestId: bodyContext.requestId } } : {}), ...(currentOffer(chosenService()?.offer) ? { offerId: chosenService().offer.id, offerVersion: chosenService().offer.version } : {}) }),
       });
       const result = await response.json();
       authoritativeResponse = true;
@@ -637,6 +707,11 @@ export function initBooking({ whatsapp }) {
           if (result.error?.code === 'REQUEST_ID_REUSED') {
             requestIdsByFingerprint.delete(requestFingerprint); requestId = null; requestFingerprint = null;
             const mismatch = new Error('The request ID belongs to different details.'); mismatch.code = 'REQUEST_ID_REUSED'; throw mismatch;
+          }
+          if (['CHECKIN_NOT_FOUND', 'CHECKIN_CONTACT_MISMATCH', 'CHECKIN_ALREADY_BOOKED'].includes(result.error?.code)) {
+            const checkinError = new Error(result.error?.message || 'This saved check-in needs review before another booking request.');
+            checkinError.code = result.error.code;
+            throw checkinError;
           }
           canReserve = false;
           time.value = '';
@@ -664,10 +739,44 @@ export function initBooking({ whatsapp }) {
       if (!result.data?.reference) throw new Error('We could not verify the saved request.');
       const url = /^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(String(result.data.whatsappUrl || '')) ? result.data.whatsappUrl : manualUrl;
       showConfirmation(result.data, fields, url);
+      const draftLink = confirmation.querySelector('.booking-confirmation-whatsapp');
+      let draftOpened = false;
+      if (bodyDraftTab && !bodyDraftTab.closed && !draftLink.hidden && /^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(draftLink.href)) {
+        try { bodyDraftTab.location.replace(draftLink.href); draftOpened = true; } catch { /* Keep the visible fallback link. */ }
+      }
+      if (!draftOpened) bodyDraftTab?.close();
+      if (fromBodyCheckin) confirmation.querySelector('.booking-confirmation-footnote').textContent = draftLink.hidden
+        ? 'Your request is saved, but Casa Hijama’s WhatsApp number is not configured. Keep your booking and body check-in references for the team. Your appointment is still pending Casa Hijama confirmation.'
+        : draftOpened
+          ? 'Your WhatsApp draft opened in a separate tab. Review it and press Send there. If the tab did not open, use Continue on WhatsApp here. Your appointment is still pending Casa Hijama confirmation.'
+          : 'Your request is saved. If your browser blocked the WhatsApp tab, use Continue on WhatsApp here. Review the draft and press Send there; your appointment is still pending Casa Hijama confirmation.';
       return;
     } catch (error) {
+      bodyDraftTab?.close();
       if (error.code === 'REQUEST_ID_REUSED') showRequestReuseRecovery(manualUrl);
       else if (error.code === 'PUBLIC_FACTS_STALE') status.innerHTML = `${error.message} <button type="button" class="booking-refresh-options" data-booking-refresh>Reload current booking options ↗</button>`;
+      else if (['CHECKIN_NOT_FOUND', 'CHECKIN_CONTACT_MISMATCH', 'CHECKIN_ALREADY_BOOKED'].includes(error.code)) {
+        status.textContent = `${error.message} `;
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.className = 'booking-refresh-options';
+        if (error.code === 'CHECKIN_CONTACT_MISMATCH') {
+          action.textContent = 'Use saved check-in contact details ↗';
+          action.addEventListener('click', () => {
+            for (const key of ['name', 'email', 'phone']) form.elements[key].value = bodyContext?.[key] || '';
+            form.dispatchEvent(new Event('input', { bubbles: true }));
+            status.textContent = 'Saved check-in contact details restored. Your selected treatment and time remain ready to send.';
+            form.elements.name.focus();
+          });
+        } else {
+          action.textContent = error.code === 'CHECKIN_ALREADY_BOOKED' ? 'View saved check-in ↗' : 'Start a new check-in ↗';
+          action.addEventListener('click', () => {
+            form.closest('.booking-dialog')?.close();
+            (error.code === 'CHECKIN_ALREADY_BOOKED' ? document.querySelector('.bj-resume-checkin') : document.querySelector('.bj-checkin-trigger'))?.click();
+          });
+        }
+        status.append(action);
+      }
       else if (error.code === 'CAPACITY_CONFLICT') {
         addStatusLink(error.message, manualUrl, 'Ask about a preferred time ↗');
         submit.dataset.chooseAnotherTime = 'true';

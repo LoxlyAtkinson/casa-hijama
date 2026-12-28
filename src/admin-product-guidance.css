@@ -1,0 +1,16 @@
+.admin-guidance { margin-block-start: 1.5rem; padding: clamp(1rem,3vw,1.75rem); border: 1px solid var(--border, #b8c6b8); border-radius: 1rem; background: var(--surface, rgba(138,166,139,.08)); }
+.admin-guidance h3, .admin-guidance h4 { margin-block: 0 .5rem; }
+.admin-guidance-intro { max-width: 65ch; }
+.admin-guidance-manager { margin-block: 1.25rem; }
+.admin-guidance-manager summary { cursor: pointer; font-weight: 700; padding-block: .75rem; }
+.admin-guidance-manager-body { display: grid; gap: 1rem; margin-block-start: 1rem; }
+.admin-guidance-manager form, .admin-guidance-row { display: grid; gap: .65rem; padding: 1rem; border: 1px solid var(--border, #b8c6b8); border-radius: .75rem; }
+.admin-guidance form label { display: grid; gap: .35rem; min-width: 0; }
+.admin-guidance input:not([type=checkbox]), .admin-guidance textarea { width: 100%; min-width: 0; box-sizing: border-box; padding: .7rem; border: 1px solid var(--border, #7b8c7b); border-radius: .45rem; color: inherit; background: var(--surface, #fff); font: inherit; }
+.admin-guidance-check { display: flex !important; align-items: center; gap: .5rem !important; }
+.admin-guidance-check input { width: 1.15rem; height: 1.15rem; }
+.admin-guidance-form { display: grid; gap: 1rem; }
+.admin-guidance-form button { justify-self: start; }
+.admin-guidance-status { min-height: 1.5rem; }
+.admin-guidance :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+@media (max-width: 480px) { .admin-guidance { margin-inline: 0; } .admin-guidance-form button { width: 100%; } }

@@ -15,7 +15,7 @@ export function initWhatsappEnquiry(route) {
   trigger.className = 'enquiry-fab';
   trigger.setAttribute('aria-label', 'Ask Casa Hijama a question on WhatsApp');
   trigger.setAttribute('aria-haspopup', 'dialog');
-  trigger.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16 .9A15 15 0 0 0 3 23.4L.9 31l7.8-2.1A15.1 15.1 0 1 0 16 .9Zm0 27.3a12.1 12.1 0 0 1-6.2-1.7l-.4-.3-4.6 1.2 1.2-4.5-.3-.5A12.1 12.1 0 1 1 16 28.2Zm6.6-9.1c-.4-.2-2.2-1.1-2.5-1.2-.3-.1-.6-.2-.8.2-.2.4-1 1.2-1.2 1.4-.2.2-.4.3-.8.1a10 10 0 0 1-4.9-4.3c-.4-.7.4-.7 1.1-1.9.1-.2.1-.5 0-.7l-1.2-2.8c-.3-.7-.6-.6-.8-.6h-.7c-.3 0-.7.1-1 .5-.4.4-1.3 1.3-1.3 3.1s1.3 3.6 1.5 3.8a13.8 13.8 0 0 0 5.2 4.8 4.8 4.8 0 0 0 4.6.4c1.4-.6 2.2-1.9 2.4-2.6.2-.7.2-1.3.1-1.4-.2-.2-.4-.3-.8-.5Z"/></svg><span>Ask us</span>';
+  trigger.innerHTML = '<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16 .9A15 15 0 0 0 3 23.4L.9 31l7.8-2.1A15.1 15.1 0 1 0 16 .9Zm0 27.3a12.1 12.1 0 0 1-6.2-1.7l-.4-.3-4.6 1.2 1.2-4.5-.3-.5A12.1 12.1 0 1 1 16 28.2Zm6.6-9.1c-.4-.2-2.2-1.1-2.5-1.2-.3-.1-.6-.2-.8.2-.2.4-1 1.2-1.2 1.4-.2.2-.4.3-.8.1a10 10 0 0 1-4.9-4.3c-.4-.7.4-.7 1.1-1.9.1-.2.1-.5 0-.7l-1.2-2.8c-.3-.7-.6-.6-.8-.6h-.7c-.3 0-.7.1-1 .5-.4.4-1.3 1.3-1.3 3.1s1.3 3.6 1.5 3.8a13.8 13.8 0 0 0 5.2 4.8 4.8 0 0 0 4.6.4c1.4-.6 2.2-1.9 2.4-2.6.2-.7.2-1.3.1-1.4-.2-.2-.4-.3-.8-.5Z"/></svg><span>Ask us</span>';
 
   const dialog = document.createElement('dialog');
   dialog.className = 'enquiry-dialog';
@@ -79,6 +79,7 @@ export function initWhatsappEnquiry(route) {
   let opener = null;
   let oldOverflow = '';
   let openedFromProduct = false;
+  let generatedProductQuestion = '';
   const updateProductQuestion = () => {
     const productQuestion = form.elements.category.value === 'products';
     form.elements.message.required = productQuestion;
@@ -99,14 +100,19 @@ export function initWhatsappEnquiry(route) {
     clearPending();
     recovery.hidden = true;
   };
-  const open = (category = '', productName = '') => {
+  const open = (category = '', productName = '', shoppingNeedLabel = '') => {
     if (dialog.open) return;
     opener = document.activeElement;
     oldOverflow = document.body.style.overflow;
     if (category && categories.some(([value]) => value === category)) {
       if (!result.hidden) resetToForm();
       if (!pending) form.elements.category.value = category;
-      if (!pending && category === 'products' && productName) form.elements.message.value = `I would like to ask about ${String(productName).slice(0, 160)}. `;
+      if (!pending && category === 'products' && (productName || shoppingNeedLabel) && (!form.elements.message.value.trim() || form.elements.message.value === generatedProductQuestion)) {
+        generatedProductQuestion = productName
+          ? `I would like to ask about ${String(productName).slice(0, 160)}${shoppingNeedLabel ? ` for ${String(shoppingNeedLabel).slice(0, 80)}` : ''}. `
+          : `I would like to ask which products might fit ${String(shoppingNeedLabel).slice(0, 80)}. `;
+        form.elements.message.value = generatedProductQuestion;
+      }
       openedFromProduct = category === 'products';
     } else {
       if (!result.hidden) resetToForm();
@@ -126,7 +132,7 @@ export function initWhatsappEnquiry(route) {
     if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
   };
   trigger.addEventListener('click', () => open());
-  trigger.addEventListener('casa:open-product-enquiry', event => open('products', event.detail?.productName || ''));
+  trigger.addEventListener('casa:open-product-enquiry', event => open('products', event.detail?.productName || '', event.detail?.shoppingNeedLabel || ''));
   form.elements.category.addEventListener('change', updateProductQuestion);
   dialog.querySelector('.enquiry-close').addEventListener('click', close);
   dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });

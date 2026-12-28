@@ -17,6 +17,9 @@ const safeDetailKeys = new Set(['changedFields', 'fromStatus', 'toStatus', 'acti
 const exportTables = [
   ['product_categories', 'SELECT * FROM product_categories ORDER BY sort_order,slug'],
   ['products', 'SELECT * FROM products'],
+  ['shopping_intents', 'SELECT * FROM shopping_intents ORDER BY sort_order,id'],
+  ['product_guidance_revisions', 'SELECT * FROM product_guidance_revisions ORDER BY product_id'],
+  ['product_intent_matches', 'SELECT * FROM product_intent_matches ORDER BY product_id,sort_order,intent_id'],
   ['product_images', 'SELECT * FROM product_images ORDER BY product_id,sort_order'],
   ['site_media', 'SELECT * FROM site_media'],
   ['services', 'SELECT * FROM services'],
@@ -53,6 +56,7 @@ const exportTables = [
   ['payment_attempts', 'SELECT * FROM payment_attempts'],
   ['payment_events', 'SELECT * FROM payment_events'],
   ['bookings', 'SELECT * FROM bookings'],
+  ['booking_request_fences', 'SELECT * FROM booking_request_fences ORDER BY request_id'],
   ['booking_slots', 'SELECT * FROM booking_slots ORDER BY therapist_id,booking_date,slot_index'],
   ['enquiries', 'SELECT * FROM enquiries'],
   ['body_checkins', 'SELECT * FROM body_checkins'],

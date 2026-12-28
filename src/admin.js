@@ -1,7 +1,7 @@
-import { bodyAreaLabel } from '../shared/body-areas.mjs';
 import './admin.css';
 import './admin-booking-calendar.css';
 import './admin-product-media.css';
+import { mountProductGuidance } from './admin-product-guidance.js';
 import { imageBase64, mountContentEditor, normalizedImage } from './content-editor.js';
 import { mountServiceFactsEditor } from './admin-service-facts.js';
 import { mountOperations, operationsPage } from './admin-operations.js';
@@ -9,12 +9,12 @@ import { safeBusinessProfile, businessDetails } from './business-profile.js';
 import { mountTherapistCalendars, hasWorkingHours } from './therapist-calendar.js';
 import { mountOrderQuotes } from './admin-order-quotes.js';
 import { calendarRange, moveCalendar, renderBookingCalendar } from './admin-booking-calendar.js';
+import { mountStaffBookingCreate } from './admin-booking-create.js';
 import { mountMonthlyGrowth } from './admin-growth.js';
-import { mountBodyQuestions } from './admin-body-questions.js';
-import { mountTreatments } from './admin-treatments.js';
 import { brandLogoMarkup } from './brand-logo.js';
 import { packPhotoWithheld } from '../shared/product-media-truth.mjs';
 import { spotlightIneligibility, selectSpotlightProduct } from '../shared/product-spotlight.mjs';
+import { bodyAreaLabel } from '../shared/body-areas.mjs';
 
 const sections = [
   ['dashboard', 'Overview', '◫'],
@@ -27,26 +27,23 @@ const sections = [
   ['notifications', 'Notifications', '✉'],
   ['products', 'Products', '▦'],
   ['availability', 'Booking setup', '◌'],
-  ['treatments', 'Treatments', '✚'],
   ['service-facts', 'Treatment details', '◇'],
   ['content', 'Website content', '▤'],
-  ['body-questions', 'Body guide questions', '◉'],
   ['settings', 'Site settings', '⚙'],
-  ['accounts', 'Team and admins', '♙'],
+  ['accounts', 'Team accounts', '♙'],
   ['operations', 'Records & activity', '≡'],
   ['security', 'My password', '◇'],
 ];
 
 const sectionGroups = [
-  ['Work today', ['dashboard', 'bookings', 'enquiries', 'body-checkins', 'orders', 'notifications']],
-  ['Manage care and products', ['treatments', 'availability', 'service-facts', 'products', 'order-quotes']],
-  ['Website and studio', ['content', 'body-questions', 'settings', 'monthly-growth']],
+  ['Current work', ['dashboard', 'bookings', 'enquiries', 'body-checkins', 'orders', 'notifications', 'products']],
+  ['Manage care and quotes', ['availability', 'service-facts', 'order-quotes']],
+  ['Website and studio', ['content', 'settings', 'monthly-growth']],
   ['Account and records', ['accounts', 'operations', 'security']],
 ];
 
-const superOnly = ['accounts', 'operations', 'body-questions', 'treatments'];
 const maxProductPhotos = 5;
-const freshLists = () => ({ selectedOrderId: null, selectedEnquiryId: null, selectedProductId: null, selectedQuoteOrderId: null, notificationIssuesOnly: false,
+const freshLists = () => ({ selectedOrderId: null, selectedEnquiryId: null, selectedProductId: null, selectedQuoteOrderId: null, notificationIssuesOnly: false, productStockOnly: false, orderRequestsOnly: false, newEnquiriesOnly: false, newCheckinsOnly: false,
   listOffsets: { orders: 0, enquiries: 0, 'body-checkins': 0, notifications: 0, orderNotices: 0, requested: 0 } });
 // Page offsets that restart when staff open a section from the menu or the overview.
 const sectionLists = { orders: ['orders'], enquiries: ['enquiries'], 'body-checkins': ['body-checkins'],
@@ -69,8 +66,8 @@ export function initAdmin() {
   if (!root) return;
   const portalRole = location.pathname.replace(/\/$/, '') === '/super-admin' ? 'SUPER_ADMIN' : 'STAFF';
   const superPortal = portalRole === 'SUPER_ADMIN';
-  const visibleSections = sections.filter(([id]) => !superOnly.includes(id) || superPortal);
-  const state = { admin: null, csrfToken: '', view: 'dashboard', payload: {}, ...freshLists(), rescheduledBookingId: null, bookingCommunication: null, closedDatesDraft: [], bootstrapAvailable: false, notice: '', noticeType: 'success' };
+  const visibleSections = sections.filter(([id]) => !['accounts', 'operations'].includes(id) || superPortal);
+  const state = { admin: null, csrfToken: '', view: 'dashboard', payload: {}, ...freshLists(), productRecovery: null, createdTherapistId: null, therapistResultKind: null, rescheduledBookingId: null, bookingCommunication: null, closedDatesDraft: [], bootstrapAvailable: false, notice: '', noticeType: 'success' };
   const initialView = new URLSearchParams(location.search).get('content') === '1' ? 'content' : 'dashboard';
   let loadSequence = 0;
 
@@ -87,15 +84,6 @@ export function initAdmin() {
     let body;
     try { body = await response.json(); } catch { body = {}; }
     if (!response.ok) {
-      // The same person signed in again in another tab: fetch the new session's token and repeat once. Never for someone else's session.
-      if (body.error?.code === 'CSRF_REQUIRED' && !options.repeated && state.admin) {
-        const current = await api('/api/admin/me');
-        if (current.admin.id === state.admin.id) {
-          state.csrfToken = current.csrfToken;
-          return api(path, { ...options, repeated: true });
-        }
-        body.error.message = `${current.admin.displayName || current.admin.email} is now signed in to this browser. Refresh this page before you continue.`;
-      }
       const error = new Error(body.error?.message || (response.status === 503 ? 'The CMS database is unavailable. Please try again shortly.' : `Request failed (${response.status}).`));
       error.status = response.status;
       error.code = body.error?.code;
@@ -117,18 +105,19 @@ export function initAdmin() {
   }
 
   function renderLogin(message = '') {
-    root.innerHTML = `<section class="admin-login-wrap"><div class="admin-login-copy"><span class="admin-kicker">${superPortal ? 'CASA HIJAMA / SUPER ADMIN' : 'A PRIVATE SPACE FOR THE CASA TEAM'}</span><h1>${superPortal ? 'Lead with<br><em>clarity.</em>' : 'Care behind<br><em>the scenes.</em>'}</h1><p>${superPortal ? 'Manage team access and oversee the studio from one secure space.' : 'Manage your collection, appointment requests and everyday studio details in one place.'}</p><div class="admin-login-note"><span aria-hidden="true">✳</span><span>${superPortal ? 'This entrance is reserved for the owner or authorised Super Admin.' : 'Only authorised Casa Hijama staff can enter this workspace.'}</span></div></div><form class="admin-login-card" data-admin-form="login"><span class="admin-kicker">${superPortal ? 'SUPER ADMIN ACCESS' : 'STAFF ACCESS'}</span><h2>Sign in.</h2><p>Use your ${superPortal ? 'Super Admin' : 'staff'} account to continue.</p><label>Email address<input name="email" type="email" autocomplete="username" required placeholder="you@casahijama.com"></label><label>Password<span class="admin-password-wrap"><input name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="Your password"><button type="button" data-admin-action="toggle-field" aria-label="Show password">Show</button></span></label><p class="admin-login-error" role="alert">${escapeHtml(message)}</p><button class="admin-primary" type="submit">Sign in</button>${superPortal && state.bootstrapAvailable ? '<button type="button" class="admin-setup-link" data-admin-action="show-setup">Set up the first Super Admin →</button>' : ''}<a href="/" class="admin-back-link">← Return to website</a></form></section>`;
+    root.innerHTML = `<section class="admin-login-wrap"><div class="admin-login-copy"><span class="admin-kicker">${superPortal ? 'CASA HIJAMA / SUPER ADMIN' : 'A PRIVATE SPACE FOR THE CASA TEAM'}</span><h1>${superPortal ? 'Lead with<br><em>clarity.</em>' : 'Care behind<br><em>the scenes.</em>'}</h1><p>${superPortal ? 'Manage team access and oversee the studio from one secure space.' : 'Manage your collection, appointment requests and everyday studio details in one place.'}</p><div class="admin-login-note"><span aria-hidden="true">✳</span><span>${superPortal ? 'This entrance is reserved for the owner or authorised Super Admin.' : 'Only authorised Casa Hijama staff can enter this workspace.'}</span></div></div><form class="admin-login-card" data-admin-form="login"><span class="admin-kicker">${superPortal ? 'SUPER ADMIN ACCESS' : 'STAFF ACCESS'}</span><h2>Sign in.</h2><p>Use your ${superPortal ? 'Super Admin' : 'staff'} account to continue.</p><label>Email address<input name="email" type="email" autocomplete="username" required placeholder="you@casahijema.com"></label><label>Password<span class="admin-password-wrap"><input name="password" type="password" autocomplete="current-password" required minlength="8" placeholder="Your password"><button type="button" data-admin-action="toggle-field" aria-label="Show password">Show</button></span></label><p class="admin-login-error" role="alert">${escapeHtml(message)}</p><button class="admin-primary" type="submit">Open ${superPortal ? 'Super Admin' : 'staff'} workspace <span aria-hidden="true">↗</span></button>${superPortal && state.bootstrapAvailable ? '<button type="button" class="admin-setup-link" data-admin-action="show-setup">Set up the first Super Admin →</button>' : ''}<a href="/" class="admin-back-link">← Return to website</a></form></section>`;
     root.querySelector('input[name=email]')?.focus({ preventScroll: true });
   }
 
   function renderSetup(message = '') {
-    root.innerHTML = `<section class="admin-login-wrap"><div class="admin-login-copy"><span class="admin-kicker">FIRST TIME SETUP</span><h1>A calm place<br><em>to manage care.</em></h1><p>Create the first Super Admin account using the one-time setup code configured in GoDaddy hosting.</p><div class="admin-login-note"><span aria-hidden="true">✳</span><span>After the first account is created, this setup form closes automatically.</span></div></div><form class="admin-login-card" data-admin-form="bootstrap"><span class="admin-kicker">CASA HIJAMA SUPER ADMIN</span><h2>Create owner access.</h2><p>Choose the details you will use to sign in.</p><label>Your name<input name="displayName" autocomplete="name" required maxlength="100" placeholder="Your name"></label><label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@casahijama.com"></label><label>Password<span class="admin-password-wrap"><input name="password" type="password" autocomplete="new-password" required minlength="12" placeholder="At least 12 characters"><button type="button" data-admin-action="toggle-field" aria-label="Show password">Show</button></span></label><label>One-time setup code<span class="admin-password-wrap"><input name="setupToken" type="password" autocomplete="off" required placeholder="From GoDaddy hosting settings"><button type="button" data-admin-action="toggle-field" aria-label="Show setup code">Show</button></span></label><p class="admin-login-error" role="alert">${escapeHtml(message)}</p><button class="admin-primary" type="submit">Create Super Admin <span aria-hidden="true">↗</span></button><button type="button" class="admin-setup-link" data-admin-action="show-login">I already have an account</button></form></section>`;
+    root.innerHTML = `<section class="admin-login-wrap"><div class="admin-login-copy"><span class="admin-kicker">FIRST TIME SETUP</span><h1>A calm place<br><em>to manage care.</em></h1><p>Create the first Super Admin account using the one-time setup code configured in GoDaddy hosting.</p><div class="admin-login-note"><span aria-hidden="true">✳</span><span>After the first account is created, this setup form closes automatically.</span></div></div><form class="admin-login-card" data-admin-form="bootstrap"><span class="admin-kicker">CASA HIJAMA SUPER ADMIN</span><h2>Create owner access.</h2><p>Choose the details you will use to sign in.</p><label>Your name<input name="displayName" autocomplete="name" required maxlength="100" placeholder="Your name"></label><label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@casahijema.com"></label><label>Password<span class="admin-password-wrap"><input name="password" type="password" autocomplete="new-password" required minlength="12" placeholder="At least 12 characters"><button type="button" data-admin-action="toggle-field" aria-label="Show password">Show</button></span></label><label>One-time setup code<span class="admin-password-wrap"><input name="setupToken" type="password" autocomplete="off" required placeholder="From GoDaddy hosting settings"><button type="button" data-admin-action="toggle-field" aria-label="Show setup code">Show</button></span></label><p class="admin-login-error" role="alert">${escapeHtml(message)}</p><button class="admin-primary" type="submit">Create Super Admin <span aria-hidden="true">↗</span></button><button type="button" class="admin-setup-link" data-admin-action="show-login">I already have an account</button></form></section>`;
     root.querySelector('input[name=displayName]')?.focus({ preventScroll: true });
   }
 
   async function showLogin(message = '') {
     loadSequence += 1;
     Object.assign(state, freshLists());
+    state.productRecovery = null;
     state.bootstrapAvailable = false;
     if (superPortal) {
       try { state.bootstrapAvailable = Boolean((await api('/api/admin/bootstrap-status')).available); }
@@ -230,15 +219,22 @@ export function initAdmin() {
     const live = capacity?.liveReady === true && worker.ready;
     const heading = live ? 'Live booking is open.' : configured ? 'Live booking is paused.' : 'Live booking is off.';
     const summary = live ? 'Visitors can request available slots within your saved hours.' : capacityReadiness(capacity);
+    // Provisional operational priority; a larger count never outranks a more urgent queue.
     const queues = [
-      ['orders', 'Order requests', data.pendingOrders, 'Awaiting a reply', ''],
-      ['bookings', 'Appointments', data.pendingBookings, 'Awaiting confirmation', 'admin-stat-card--sage'],
-      ['enquiries', 'New enquiries', data.newEnquiries, 'Contact requests to review', ''],
-      ['body-checkins', 'Body check-ins', data.newCheckins, 'Private notes to review', 'admin-stat-card--sage'],
       ['notifications', 'Message issues', data.notificationIssues, 'Failed, uncertain or manual contact', 'admin-stat-card--warm'],
+      ['bookings', 'Appointments', data.pendingBookings, 'Awaiting confirmation', 'admin-stat-card--sage'],
+      ['orders', 'Order requests', data.pendingOrders, 'Awaiting a reply', ''],
+      ['body-checkins', 'Body check-ins', data.newCheckins, 'Private notes to review', 'admin-stat-card--sage'],
+      ['enquiries', 'New enquiries', data.newEnquiries, 'Contact requests to review', ''],
       ['products', 'Low stock', data.lowStock, 'Products to review', 'admin-stat-card--warm'],
-    ];
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">STUDIO WORK</span><h1>Overview.</h1><p>Open a queue to review its records. Counts show current work, not just items from today.</p></div><a class="admin-soft-link" href="/" target="_blank" rel="noopener">View live website ↗</a></section><section class="admin-booking-state ${live ? 'is-live' : 'is-closed'}"><div><span class="admin-kicker">BOOKING SETUP</span><h2>${heading}</h2><p>${escapeHtml(summary)}</p></div><button type="button" class="admin-outline" data-admin-view="availability">Open Booking setup ↗</button></section><section class="admin-attention" aria-labelledby="admin-attention-title"><div class="admin-attention-heading"><span class="admin-kicker">CURRENT QUEUES</span><h2 id="admin-attention-title">Choose what to review.</h2></div><div class="admin-stat-grid">${queues.map(([view, label, count, help, tone]) => `<button type="button" data-admin-view="${view}" class="admin-stat-card ${tone}" ${view === 'notifications' ? 'data-admin-notice-filter="issues"' : ''}><span>${escapeHtml(label)}</span><strong>${Number(count || 0)}</strong><small>${escapeHtml(help)} <b aria-hidden="true">↗</b></small></button>`).join('')}</div></section><section class="admin-next-card"><div><span class="admin-kicker">NEXT ACTIONS</span><h2>Keep the studio current.</h2><p>Review the records that need a response, then check availability and product details before visitors make another request.</p></div><ol><li><button type="button" data-admin-view="bookings"><span>01</span>Review appointment requests <b aria-hidden="true">↗</b></button></li><li><button type="button" data-admin-view="notifications" data-admin-notice-filter="issues"><span>02</span>Check message issues <b aria-hidden="true">↗</b></button></li><li><button type="button" data-admin-view="availability"><span>03</span>Review Booking setup <b aria-hidden="true">↗</b></button></li></ol></section>`);
+    ].sort((a, b) => Number(Number(b[2]) > 0) - Number(Number(a[2]) > 0));
+    const queueAttributes = view => `data-admin-view="${view}" ${view === 'notifications' ? 'data-admin-notice-filter="issues"' : ''} ${view === 'products' ? 'data-admin-stock-queue' : ''} ${view === 'orders' ? 'data-admin-order-queue' : ''} ${view === 'bookings' ? 'data-admin-booking-queue' : ''} ${['enquiries', 'body-checkins'].includes(view) ? 'data-admin-new-queue' : ''}`;
+    const active = queues.filter(([, , count]) => Number(count) > 0);
+    const first = active[0];
+    const nextActions = active.length
+      ? active.slice(0, 3).map(([view, label, count], index) => `<li><button type="button" ${queueAttributes(view)}><span>${String(index + 1).padStart(2, '0')}</span>Review ${escapeHtml(label.toLowerCase())} · ${Number(count)} <b aria-hidden="true">↗</b></button></li>`).join('')
+      : '<li><button type="button" data-admin-view="availability"><span>01</span>Review Booking setup <b aria-hidden="true">↗</b></button></li>';
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">STUDIO WORK</span><h1>Needs attention.</h1><p>Open a queue to review its records. Counts show current work, not just items from today.</p>${first ? `<button type="button" class="admin-outline admin-priority-link" ${queueAttributes(first[0])}>Review now: ${escapeHtml(first[1])} · ${Number(first[2])} ↗</button>` : '<p class="admin-no-queues">No queues are waiting. All work areas remain available below.</p>'}</div><a class="admin-soft-link" href="/" target="_blank" rel="noopener">View live website ↗</a></section><section class="admin-booking-state ${live ? 'is-live' : 'is-closed'}"><div><span class="admin-kicker">BOOKING SETUP</span><h2>${heading}</h2><p>${escapeHtml(summary)}</p></div><button type="button" class="admin-outline" data-admin-view="availability">Open Booking setup ↗</button></section><section class="admin-attention" aria-labelledby="admin-attention-title"><div class="admin-attention-heading"><span class="admin-kicker">CURRENT QUEUES</span><h2 id="admin-attention-title">Choose what to review.</h2></div><div class="admin-stat-grid">${queues.map(([view, label, count, help, tone]) => `<button type="button" ${queueAttributes(view)} class="admin-stat-card ${tone}"><span>${escapeHtml(label)}</span><strong>${Number(count || 0)}</strong><small>${escapeHtml(help)} <b aria-hidden="true">↗</b></small></button>`).join('')}</div></section><section class="admin-next-card"><div><span class="admin-kicker">NEXT ACTIONS</span><h2>Keep the studio current.</h2><p>${active.length ? 'Start with the queues above, then check availability and product details before visitors make another request.' : 'No queues are waiting. Check the studio setup before visitors make another request.'}</p></div><ol>${nextActions}</ol></section>`);
   }
 
   function productForm(product) {
@@ -253,6 +249,43 @@ export function initAdmin() {
     return `<form class="admin-edit-form" data-admin-form="product" data-id="${p.id ?? ''}"><div class="admin-form-head"><span class="admin-kicker">${p.id ? `PRODUCT ${p.id}` : 'NEW PRODUCT'}</span><h2>${p.id ? 'Edit product' : 'Add product'}</h2></div><label>Product name<input name="name" required maxlength="160" value="${escapeHtml(p.name)}"></label><div class="admin-form-row"><label>Category<select name="cat">${categoryOptions}</select></label><label>Price (ZAR)<input name="price" type="number" min="0" step="0.01" value="${p.price ?? ''}" placeholder="Leave blank to confirm"></label></div><label>Product description<textarea name="desc" rows="6" maxlength="4000">${escapeHtml(p.desc)}</textarea></label><div class="admin-product-image-field"><div class="admin-product-image-preview" aria-label="Current product image">${p.image ? `<img src="${escapeHtml(p.image)}" alt="Current image for ${escapeHtml(p.name || 'product')}">` : '<span>No product photo selected</span>'}</div><div><label>Main product photo<input name="productPhoto" type="file" accept="image/jpeg,image/png,image/webp" ${p.image ? '' : 'required'}></label><label>Photo description<input name="photoAlt" maxlength="160" value="${escapeHtml(p.photoAlt || p.name || '')}" placeholder="Describe what the product photo shows"></label><p class="admin-product-image-help">Choose a JPG, PNG or WebP photo without printed prices or promotional claims. Casa converts it to WebP, removes camera metadata and saves it in the media library when you save this product.</p><p class="admin-main-withheld" ${p.image && packPhotoWithheld(p) ? '' : 'hidden'}>Visitors do not see this photo, because the pack shows an old price or a different size. The Shop card shows a placeholder until you choose another main photo.</p><p class="admin-product-image-status" role="status" aria-live="polite"></p></div></div><fieldset class="admin-gallery"><legend>More photos</legend><p class="admin-product-image-help">Up to ${maxProductPhotos} photos per product. Visitors see the main photo in the Shop and all photos when they open the product.</p><ol class="admin-gallery-list">${galleryRows(p.images || [], p)}</ol><p class="admin-gallery-count">${galleryCount(p.images?.length || 0)}</p><label>Add photos<input name="galleryPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple ${p.images?.length ? '' : 'disabled'}></label><p class="admin-gallery-status" role="status" aria-live="polite">${p.images?.length ? '' : 'Choose the main product photo first. Then add more photos here.'}</p></fieldset><div class="admin-form-row"><label>Stock status<select name="stockStatus"><option value="available" ${p.stockStatus === 'available' ? 'selected' : ''}>Available</option><option value="low" ${p.stockStatus === 'low' ? 'selected' : ''}>Low stock</option><option value="unavailable" ${p.stockStatus === 'unavailable' ? 'selected' : ''}>Unavailable</option></select></label><label>Quantity on hand<input name="stockQuantity" type="number" min="0" step="1" value="${p.stockQuantity ?? ''}" placeholder="Not tracked"></label></div><div class="admin-check-row"><label><input name="active" type="checkbox" ${p.active !== false ? 'checked' : ''}> Visible in shop</label><label><input name="featured" type="checkbox" ${p.featured ? 'checked' : ''}> Show in Shop spotlight</label></div><p class="admin-spotlight-help">${escapeHtml(spotlightHelp)}</p><button class="admin-primary" type="submit">Save product <span aria-hidden="true">↗</span></button></form>`;
   }
 
+  const needsStockReview = item => item.active !== false && item.stockQuantity != null
+    && item.availableQuantity != null && Number(item.availableQuantity) <= 3;
+  function focusQueueRecord() {
+    const heading = root.querySelector('[data-queue-focus]');
+    heading?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    heading?.focus({ preventScroll: true });
+  }
+  function decorateRecordQueue(view, count) {
+    const labels = {
+      orders: ['Order requests.', 'Review requested orders before confirming stock and the final amount.', 'Show all orders'],
+      enquiries: ['New enquiries.', 'Follow up on new enquiries. No message is sent automatically.', 'Show all enquiries'],
+      'body-checkins': ['New body check-ins.', 'Review new private notes and contact each visitor directly.', 'Show all check-ins'],
+    };
+    const [title, intro, exit] = labels[view];
+    const heading = root.querySelector('.admin-page-heading');
+    const h1 = heading?.querySelector('h1');
+    if (!h1) return;
+    h1.textContent = title;
+    h1.dataset.queueFocus = '';
+    h1.tabIndex = -1;
+    heading.querySelector('p').textContent = intro;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'admin-outline admin-show-all';
+    button.dataset.adminAction = 'show-all-queue';
+    button.dataset.queueView = view;
+    button.textContent = exit;
+    heading.querySelector('div')?.append(button);
+    if (!count) {
+      const panel = root.querySelector('.admin-record-list .admin-empty');
+      if (panel) {
+        panel.querySelector('h3').textContent = `No ${title.toLowerCase().replace(/\.$/, '')} right now.`;
+        panel.querySelector('p').textContent = `New records will appear here. ${exit} to review earlier work.`;
+      }
+    }
+  }
+
   // Photos being edited, main photo first: { url } once saved, { file, preview } until then.
   const galleries = new WeakMap();
   const galleryOf = form => {
@@ -262,6 +295,91 @@ export function initAdmin() {
     form.querySelectorAll('[data-gallery-alt]').forEach(input => { photos[Number(input.dataset.galleryAlt)].alt = input.value.trim(); });
     return photos;
   };
+
+  function productDraftOf(form, photos = galleryOf(form)) {
+    const fields = ['name', 'cat', 'desc', 'price', 'stockStatus', 'stockQuantity'];
+    return {
+      id: form.dataset.id || null,
+      values: Object.fromEntries(fields.map(field => [field, form.elements[field].value])),
+      active: form.elements.active.checked,
+      featured: form.elements.featured.checked,
+      photos: photos.map(photo => ({ ...photo })),
+    };
+  }
+
+  function keepResumedProductDraft() {
+    const form = root.querySelector('form[data-product-recovery-draft]');
+    if (form && state.productRecovery) state.productRecovery.draft = productDraftOf(form);
+  }
+
+  function productRecoveryBanner() {
+    const recovery = state.productRecovery;
+    if (!recovery) return '';
+    const title = recovery.draft.id ? `Product #${recovery.draft.id}` : `New product “${recovery.draft.values.name || 'unnamed'}”`;
+    const checkResult = recovery.checkError
+      ? 'The product list could not be refreshed. Your draft is still available; try checking again.'
+      : recovery.missingRecord
+      ? 'The refreshed list has no record with this product ID. Your draft remains here; verify the record before any new save.'
+      : recovery.checked && recovery.draft.id
+      ? 'The current saved record is shown in Products. Compare it with your draft before choosing another save.'
+      : recovery.checked
+      ? `${recovery.possibleMatches} possible same-name product${recovery.possibleMatches === 1 ? '' : 's'} in the refreshed list. A matching name alone cannot confirm this save; review Products and Shop before another save.`
+      : 'The save response was uncertain. Check the current product list before another save.';
+    return `<section class="admin-product-recovery" role="status" aria-live="polite" aria-labelledby="admin-product-recovery-title"><div><span class="admin-kicker">SAVE NEEDS A CHECK</span><h2 id="admin-product-recovery-title">${escapeHtml(title)} may already be saved.</h2><p>${escapeHtml(checkResult)}</p></div><div class="admin-product-recovery-actions"><button type="button" class="admin-outline" data-admin-action="check-product-save">Check Products ↻</button><button type="button" class="admin-soft-link" data-admin-action="resume-product-draft">Resume draft ↗</button></div></section>`;
+  }
+
+  function resumeProductDraft() {
+    const recovery = state.productRecovery;
+    if (!recovery) return;
+    const product = recovery.draft.id ? state.payload.products?.find(item => Number(item.id) === Number(recovery.draft.id)) : null;
+    if (recovery.draft.id && !product) {
+      recovery.missingRecord = recovery.checked;
+      renderProducts(state.payload.products || []);
+      const heading = root.querySelector('#admin-product-recovery-title');
+      if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+      return;
+    }
+    const detail = root.querySelector('.admin-detail-panel');
+    if (!detail) return;
+    detail.innerHTML = productForm(product || null);
+    const form = detail.querySelector('form[data-admin-form="product"]');
+    form.dataset.productRecoveryDraft = 'true';
+    for (const [field, value] of Object.entries(recovery.draft.values)) form.elements[field].value = value;
+    form.elements.active.checked = recovery.draft.active;
+    form.elements.featured.checked = recovery.draft.featured;
+    galleries.set(form, recovery.draft.photos.map(photo => ({ ...photo })));
+    renderGallery(form);
+    form.querySelector('button[type="submit"]')?.insertAdjacentHTML('beforebegin', `<p class="admin-product-save-feedback" role="alert">${recovery.checked ? 'Review the refreshed product list and Shop before deliberately saving this draft again.' : 'Check Products before saving this draft again.'}</p>`);
+    if (!recovery.checked) form.querySelector('button[type="submit"]').disabled = true;
+    form.scrollIntoView({ block: 'start' });
+    form.elements.name.focus({ preventScroll: true });
+  }
+
+  async function checkProductSave() {
+    const recovery = state.productRecovery;
+    if (!recovery) return;
+    keepResumedProductDraft();
+    const viewSequence = loadSequence;
+    try {
+      const catalogue = await api('/api/admin/products');
+      if (state.productRecovery !== recovery) return;
+      state.payload.products = catalogue.products || [];
+      state.payload.productCategories = catalogue.categories || [];
+      recovery.checked = true;
+      recovery.checkError = false;
+      recovery.missingRecord = Boolean(recovery.draft.id && !state.payload.products.some(item => Number(item.id) === Number(recovery.draft.id)));
+      recovery.possibleMatches = state.payload.products.filter(item => String(item.name || '').trim().toLowerCase() === recovery.draft.values.name.trim().toLowerCase()).length;
+      if (recovery.draft.id) state.selectedProductId = Number(recovery.draft.id);
+      if (state.view === 'products' && loadSequence === viewSequence) renderProducts(state.payload.products);
+    } catch {
+      if (state.productRecovery !== recovery) return;
+      recovery.checkError = true;
+      const current = state.view === 'products' && loadSequence === viewSequence ? root.querySelector('.admin-product-recovery') : null;
+      if (current) current.outerHTML = productRecoveryBanner();
+    }
+    const heading = root.querySelector('#admin-product-recovery-title');
+    if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); heading.scrollIntoView({ block: 'nearest' }); }
+  }
 
   function galleryRows(photos, product) {
     return photos.slice(1).map((photo, offset) => {
@@ -338,7 +456,6 @@ export function initAdmin() {
   }
 
   function changeGallery(form, action, index) {
-    form.dataset.changed = '';
     const photos = galleryOf(form);
     const [photo] = photos.splice(index, 1);
     const target = action === 'main' ? 0 : action === 'up' ? index - 1 : index + 1;
@@ -383,8 +500,13 @@ export function initAdmin() {
       else {
         // fetch reports a lost connection as a TypeError. Once the save was sent, only a completed clean-up proves it did not happen.
         const connectionLost = error instanceof TypeError;
+        const gatewayReply = !error.code && error.status >= 500 && error.status <= 599;
+        const uncertainSave = saving && (connectionLost || gatewayReply);
         const savedName = form.elements.name.defaultValue;
-        if (connectionLost && saving && (!uploaded.length || failed.length)) error.message = 'The connection was lost, so Casa cannot tell whether the product was saved. Open Products again to check before saving again.';
+        if (uncertainSave) {
+          error.productOutcomeUncertain = true;
+          error.message = 'Casa cannot confirm whether this product was saved. Check Products before saving again.';
+        }
         else if (!form.isConnected) error.message = `Your changes to ${savedName ? `“${savedName}”` : 'the new product'} were not saved and are no longer on this page. Please enter them again.`;
         else if (connectionLost) error.message = 'The connection was lost, so the product was not saved. Your changes are still on this page. Check the connection, then save again.';
         else if (error.status === 429) error.message = 'Too many photos were uploaded in the last hour. The product was not saved. Keep this page open and try again later.';
@@ -397,7 +519,7 @@ export function initAdmin() {
 
   function categoryManager() {
     const categories = state.payload.productCategories || [];
-    return `<details class="admin-category-manager"><summary><span><strong>Organise categories</strong><small>${categories.length} saved · names and order appear in the public Shop</small></span><span aria-hidden="true">＋</span></summary><div class="admin-category-manager-body"><p>Rename or reorder a collection here. Its identifier stays fixed so existing product links remain stable. Move visible products before hiding a category.</p><div class="admin-category-list">${categories.map(item => `<details class="admin-category-item"><summary><strong>${escapeHtml(item.label)}</strong><small>${item.publicCount} in the Shop · ${item.active ? 'shown' : 'hidden'}</small></summary><form data-admin-form="product-category" data-slug="${escapeHtml(item.slug)}" class="admin-category-row"><div class="admin-category-identity"><strong>${escapeHtml(item.label)}</strong><small>${escapeHtml(item.slug)} · ${item.publicCount} in the Shop</small></div><label>Name<input name="label" maxlength="80" required value="${escapeHtml(item.label)}"></label><label>Description<input name="description" maxlength="240" value="${escapeHtml(item.description)}" placeholder="What belongs here?"></label><label>Order<input name="sortOrder" type="number" min="0" max="10000" required value="${item.sortOrder}"></label><label class="admin-category-visible"><input name="active" type="checkbox" ${item.active ? 'checked' : ''}> Show in Shop</label><button class="admin-outline" type="submit">Save category</button></form></details>`).join('')}</div><details class="admin-category-item admin-category-new"><summary><strong>＋ Add a category</strong></summary><form data-admin-form="product-category" class="admin-category-row"><div class="admin-category-identity"><strong>Add a category</strong><small>Choose a short, clear name.</small></div><label>Name<input name="label" maxlength="80" required placeholder="e.g. Herbal teas"></label><label>Description<input name="description" maxlength="240" placeholder="What belongs here?"></label><label>Order<input name="sortOrder" type="number" min="0" max="10000" required value="${categories.length * 10}"></label><label class="admin-category-visible"><input name="active" type="checkbox" checked> Show in Shop</label><button class="admin-outline" type="submit">Add category</button></form></details></div></details>`;
+    return `<details class="admin-category-manager"><summary><span><strong>Organise categories</strong><small>${categories.length} saved · names and order appear in the public Shop</small></span><span aria-hidden="true">＋</span></summary><div class="admin-category-manager-body"><p>Rename or reorder a collection here. Its identifier stays fixed so existing product links remain stable. Move visible products before hiding a category.</p><div class="admin-category-list">${categories.map(item => `<details class="admin-category-item"><summary><strong>${escapeHtml(item.label)}</strong><small>${item.productCount} products · ${item.active ? 'shown' : 'hidden'}</small></summary><form data-admin-form="product-category" data-slug="${escapeHtml(item.slug)}" class="admin-category-row"><div class="admin-category-identity"><strong>${escapeHtml(item.label)}</strong><small>${escapeHtml(item.slug)} · ${item.productCount} products</small></div><label>Name<input name="label" maxlength="80" required value="${escapeHtml(item.label)}"></label><label>Description<input name="description" maxlength="240" value="${escapeHtml(item.description)}" placeholder="What belongs here?"></label><label>Order<input name="sortOrder" type="number" min="0" max="10000" required value="${item.sortOrder}"></label><label class="admin-category-visible"><input name="active" type="checkbox" ${item.active ? 'checked' : ''}> Show in Shop</label><button class="admin-outline" type="submit">Save category</button></form></details>`).join('')}</div><details class="admin-category-item admin-category-new"><summary><strong>＋ Add a category</strong></summary><form data-admin-form="product-category" class="admin-category-row"><div class="admin-category-identity"><strong>Add a category</strong><small>Choose a short, clear name.</small></div><label>Name<input name="label" maxlength="80" required placeholder="e.g. Herbal teas"></label><label>Description<input name="description" maxlength="240" placeholder="What belongs here?"></label><label>Order<input name="sortOrder" type="number" min="0" max="10000" required value="${categories.length * 10}"></label><label class="admin-category-visible"><input name="active" type="checkbox" checked> Show in Shop</label><button class="admin-outline" type="submit">Add category</button></form></details></div></details>`;
   }
 
   function spotlightSummary(items) {
@@ -406,7 +528,7 @@ export function initAdmin() {
     const selected = shown?.featured ? shown : null;
     const heading = shown ? `${selected ? 'Selected' : 'Automatic'}: ${shown.name}` : 'No eligible product yet';
     const guidance = marked.length > 1
-      ? 'More than one product is ticked for the spotlight. Open the one you want, tick Show in Shop spotlight, and save.'
+      ? 'More than one product is marked. Choose one in its product form and save to make the spotlight unambiguous.'
       : marked.length && !selected
       ? 'The marked product is no longer eligible. The Shop uses an automatic eligible choice until you save a new selection.'
       : selected
@@ -415,22 +537,37 @@ export function initAdmin() {
     return `<section class="admin-spotlight-summary" aria-labelledby="admin-spotlight-title"><div><span class="admin-kicker">SHOP SPOTLIGHT</span><h2 id="admin-spotlight-title">${escapeHtml(heading)}</h2><p>${escapeHtml(guidance)}</p></div><a class="admin-soft-link" href="/products" target="_blank" rel="noopener">View Shop ↗</a></section>`;
   }
 
-  function productRow(item) {
-    const removed = item.active === false;
-    const soldOut = item.stockStatus === 'unavailable' || item.availableQuantity === 0;
-    const category = (state.payload.productCategories || []).find(entry => entry.slug === item.cat)?.label || item.cat;
-    return `<li class="admin-product-item${state.selectedProductId === item.id ? ' is-selected' : ''}"><button type="button" class="admin-product-row" data-product-id="${item.id}"><span class="admin-product-thumb">${item.image ? `<img src="${escapeHtml(item.image)}" alt="">` : '✳'}</span><span class="admin-product-meta"><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(category)} · ${money(item.price)}</small><span class="admin-product-state ${removed ? 'is-off' : ''}">${removed ? 'Removed' : soldOut ? 'Sold out' : 'Live'}</span></span></button><button type="button" class="${removed ? 'admin-product-return' : 'admin-product-remove'}" data-product-${removed ? 'return' : 'remove'}="${item.id}" aria-label="${removed ? 'Bring back' : 'Remove'} ${escapeHtml(item.name)}">${removed ? 'Bring back' : 'Remove'}</button></li>`;
-  }
-
-  // keptForm: an open form that must survive a change to another product, with everything typed in it.
-  function renderProducts(items, keptForm = null) {
-    const live = items.filter(item => item.active !== false);
-    const removed = items.filter(item => item.active === false);
-    const selected = keptForm ? items.find(item => item.id === Number(keptForm.dataset.id)) : items.find(item => item.id === state.selectedProductId) || live[0];
+  function renderProducts(items) {
+    const shown = state.productStockOnly ? items.filter(needsStockReview) : items;
+    const selected = shown.find(item => item.id === state.selectedProductId) || shown[0];
     state.selectedProductId = selected?.id ?? null;
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">THE WELLNESS EDIT</span><h1>Products.</h1><p>Keep prices and product details accurate for every visitor.</p></div><button class="admin-primary" type="button" data-admin-action="new-product">+ Add product</button></section>${categoryManager()}${spotlightSummary(items)}<div class="admin-split"><section class="admin-list-panel"><div class="admin-list-head"><h2>${live.length} ${live.length === 1 ? 'product' : 'products'} in the Shop</h2><span>Choose one to edit</span></div>${live.length ? `<ul class="admin-product-list">${live.map(productRow).join('')}</ul>` : '<p class="admin-product-none">No products are in the Shop. Add one, or bring one back.</p>'}${removed.length ? `<div class="admin-list-head admin-removed-head"><h2>Removed products (${removed.length})</h2><span>Visitors cannot see or order these</span></div><ul class="admin-product-list">${removed.map(productRow).join('')}</ul>` : ''}</section><section class="admin-detail-panel">${productForm(selected)}</section></div>`);
-    if (keptForm) { root.querySelector('.admin-detail-panel').replaceChildren(keptForm); return; }
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">THE WELLNESS EDIT</span><h1>Your collection.</h1><p>Keep prices and product details accurate for every visitor.</p></div><button class="admin-outline" type="button" data-admin-action="new-product">+ Add product</button></section>${productRecoveryBanner()}${categoryManager()}${spotlightSummary(items)}<div class="admin-split"><section class="admin-list-panel"><div class="admin-list-head"><strong>${items.length} products</strong><span>Choose an item to edit</span></div><div class="admin-product-list">${items.map(item => `<button type="button" class="admin-product-row${state.selectedProductId === item.id ? ' is-selected' : ''}" data-product-id="${item.id}"><span class="admin-product-thumb">${item.image ? `<img src="${escapeHtml(item.image)}" alt="">` : '✳'}</span><span class="admin-product-meta"><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml((state.payload.productCategories || []).find(category => category.slug === item.cat)?.label || item.cat)} · ${money(item.price)}</small></span><span class="admin-product-state ${item.active === false ? 'is-off' : ''}">${item.active === false ? 'Hidden' : item.stockStatus === 'out' ? 'Sold out' : 'Live'}</span></button>`).join('')}</div></section><section class="admin-detail-panel">${productForm(selected)}</section></div>`);
+    if (state.productStockOnly) {
+      const heading = root.querySelector('.admin-page-heading');
+      const title = heading.querySelector('h1');
+      title.textContent = 'Stock to review.';
+      heading.querySelector('p').textContent = 'These visible products have three or fewer units not held for orders. Update their stock details here.';
+      const showAll = document.createElement('button');
+      showAll.type = 'button'; showAll.className = 'admin-outline admin-show-all';
+      showAll.dataset.adminAction = 'show-all-queue'; showAll.dataset.queueView = 'products'; showAll.textContent = 'Show all products';
+      const add = heading.querySelector('[data-admin-action="new-product"]');
+      const actions = document.createElement('div'); actions.className = 'admin-queue-actions';
+      add.before(actions); actions.append(showAll, add);
+      const shownIds = new Set(shown.map(item => Number(item.id)));
+      root.querySelectorAll('.admin-product-row').forEach(row => { if (!shownIds.has(Number(row.dataset.productId))) row.remove(); });
+      const listHead = root.querySelector('.admin-list-head strong');
+      if (listHead) { listHead.textContent = `${shown.length} product${shown.length === 1 ? '' : 's'} to review`; listHead.dataset.queueFocus = ''; listHead.tabIndex = -1; listHead.setAttribute('role', 'heading'); listHead.setAttribute('aria-level', '2'); }
+      if (!shown.length) root.querySelector('.admin-split').innerHTML = '<section class="admin-empty admin-product-review-empty" data-queue-focus tabindex="-1"><h2>No stock reviews right now.</h2><p>Products with three or fewer available units will appear here. Open the full collection for other edits.</p></section>';
+    }
     root.querySelector('form[data-admin-form="product"] button[type="submit"]')?.insertAdjacentHTML('beforebegin', '<p class="admin-product-save-feedback" role="alert" hidden></p>');
+    if (selected?.id) mountProductGuidance(root.querySelector('.admin-detail-panel'), selected, api);
+    root.querySelectorAll('.admin-product-row').forEach(row => {
+      const product = items.find(item => Number(item.id) === Number(row.dataset.productId));
+      if (product?.active !== false && (product?.stockStatus === 'unavailable' || product?.availableQuantity === 0)) {
+        row.querySelector('.admin-product-state').textContent = 'Sold out';
+      }
+      else if (product && needsStockReview(product)) row.querySelector('.admin-product-state').textContent = 'Low stock';
+    });
     const stockInput = root.querySelector('.admin-edit-form input[name="stockQuantity"]');
     if (stockInput && selected?.id) {
       const held = Number(selected.reservedQuantity || 0);
@@ -441,77 +578,12 @@ export function initAdmin() {
     }
   }
 
-  /** Words typed under Organise categories and not saved yet, as a function that puts them back after the screen is drawn again. */
-  function keepCategoryWords() {
-    const fields = [...root.querySelectorAll('.admin-category-manager input')].filter(field => field.type === 'checkbox' ? field.checked !== field.defaultChecked : field.value !== field.defaultValue);
-    if (!fields.length) return null;
-    const typed = fields.map(field => ({ slug: field.form.dataset.slug || '', name: field.name, value: field.value, checked: field.checked }));
-    return () => {
-      for (const { slug, name, value, checked } of typed) {
-        const form = [...root.querySelectorAll('.admin-category-manager form')].find(item => (item.dataset.slug || '') === slug);
-        if (!form) continue;
-        Object.assign(form.elements[name], { value, checked });
-        for (let section = form.closest('details'); section; section = section.parentElement.closest('details')) section.open = true;
-      }
-    };
-  }
-
-  async function changeProductPlace(button) {
-    const remove = 'productRemove' in button.dataset;
-    const id = Number(button.dataset.productRemove || button.dataset.productReturn);
-    const name = `“${state.payload.products.find(item => item.id === id).name}”`;
-    const openForm = () => root.querySelector('form[data-admin-form="product"]');
-    const unsavedOnPage = () => 'changed' in (openForm()?.dataset || {}) || Boolean(keepCategoryWords());
-    const unsaved = Number(openForm()?.dataset.id) === id && 'changed' in openForm().dataset;
-    if (remove && !window.confirm(`Remove ${name} from the Shop? Visitors can no longer see or order it. Orders already placed stay as they are. You can bring it back at any time.${unsaved ? ' The changes you have not saved will be lost.' : ''}`)) return;
-    button.closest('.admin-list-panel').inert = true;
-    button.textContent = remove ? 'Removing…' : 'Bringing back…';
-    let message;
-    let failed = 0;
-    try {
-      const data = await api(`/api/admin/products/${id}${remove ? '' : '/bring-back'}`, remove ? { method: 'DELETE' } : { method: 'POST', body: '{}' });
-      if (!Array.isArray(data.products)) throw new TypeError('The reply was cut short.');
-      Object.assign(state.payload, { products: data.products, productCategories: data.categories });
-      message = remove ? `${name} is out of the Shop. It is under Removed products if you want it back.${data.spotlightCleared ? ' It is no longer in the Shop spotlight.' : ''}` : `${name} is back in the Shop.`;
-    } catch (error) {
-      failed = error.status || 1;
-      const undone = `${name} was not ${remove ? 'removed' : 'brought back'}.`;
-      const unknown = error instanceof TypeError || error.status >= 500;
-      const unsavedOpen = unsavedOnPage();
-      message = unknown ? `The connection was lost, so Casa cannot tell whether ${name} was ${remove ? 'removed' : 'brought back'}. Check your connection, then try again.${unsavedOpen ? ' Your unsaved changes are still on this page.' : ''}`
-        : error.status === 401 ? `Your session ended, so ${undone} ${unsavedOpen ? 'Your unsaved changes are still on this page. Sign in again in another tab, then try again here.' : 'Please sign in again.'}`
-        : error.code === 'PRODUCT_ALREADY_CHANGED' ? error.message : `${undone} ${error.message}`;
-      // Someone else got there first, or the reply was lost: show the list as it is now.
-      const latest = (unknown || error.code === 'PRODUCT_ALREADY_CHANGED') && await api('/api/admin/products').catch(() => null);
-      if (Array.isArray(latest?.products)) {
-        Object.assign(state.payload, { products: latest.products, productCategories: latest.categories });
-        if (unknown && (latest.products.find(item => item.id === id)?.active === false) === remove) {
-          failed = 0;
-          message = remove ? `${name} is out of the Shop. It is under Removed products if you want it back.` : `${name} is back in the Shop.`;
-        } else if (unknown) message = `${name} is still ${remove ? 'in' : 'out of'} the Shop. Casa did not get an answer to your request, so please try again.${unsavedOpen ? ' Your unsaved changes are still on this page.' : ''}`;
-      }
-    }
-    const form = openForm();
-    if (failed === 401 && !unsavedOnPage()) { state.admin = null; await showLogin(message); return; }
-    if (state.view === 'products' && form) {
-      const changedOpen = !failed && Number(form.dataset.id) === id;
-      if (changedOpen && remove) state.selectedProductId = null;
-      if (changedOpen && !remove) form.elements.active.checked = form.elements.active.defaultChecked = true;
-      const putBack = keepCategoryWords();
-      renderProducts(state.payload.products, changedOpen && (remove || !('changed' in form.dataset)) ? null : form);
-      putBack?.();
-    }
-    notice(message, failed ? 'error' : 'success');
-    const feedback = root.querySelector('.admin-feedback');
-    if (feedback) { feedback.tabIndex = -1; feedback.focus({ preventScroll: true }); feedback.scrollIntoView({ block: 'nearest' }); }
-  }
-
   function statusOptions(current, options) {
     return options.map(([value, label]) => `<option value="${value}" ${current === value ? 'selected' : ''}>${label}</option>`).join('');
   }
 
   function renderOrders(items) {
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">PRODUCT ORDERS</span><h1>Orders.</h1><p>Confirm stock, the final amount and collection or delivery with each client.</p></div><span class="admin-count-chip">${items.length} on this page</span></section>${state.selectedOrderId ? '<button type="button" class="admin-outline admin-orders-back" data-admin-orders-all>← Back to all orders</button>' : ''}<div class="admin-record-list">${items.length ? items.map(order => `<article class="admin-record" id="admin-order-${Number(order.id)}"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(order.reference || `Order #${order.id}`)}</span><h2>${escapeHtml(order.customerName || 'Customer')}</h2><p>${escapeHtml(order.customerPhone || '')} · ${dateTime(order.createdAt)}</p></div><span class="admin-status admin-status--${escapeHtml((order.status || 'requested').toLowerCase())}">${escapeHtml(order.status || 'REQUESTED')}</span></div><div class="admin-record-summary"><span>${(order.items || []).map(item => `${escapeHtml(item.productName)} × ${Number(item.quantity) || 1}` ).join(' · ') || 'Items to review'}</span><strong>${money(order.knownSubtotal)}${order.hasUnknownPrices ? ' + quote items' : ''}</strong></div><p class="admin-record-detail">${escapeHtml(order.fulfillmentMethod || 'Collection')}${order.deliveryAddress ? ` · ${escapeHtml(order.deliveryAddress)}` : ''}${order.notes ? ` · ${escapeHtml(order.notes)}` : ''}</p><form data-admin-form="order" data-id="${order.id}" class="admin-record-actions"><label>Status<select name="status">${statusOptions(order.status, [['REQUESTED','Requested'],['CONFIRMED','Confirmed'],['AWAITING_PAYMENT','Awaiting payment'],['PAID','Paid'],['FULFILLED','Fulfilled'],['CANCELLED','Cancelled']])}</select></label><label>Payment link<input name="paymentLink" type="url" value="${escapeHtml(order.paymentLink || '')}" placeholder="Add after confirming total"></label><button class="admin-outline" type="submit">Save</button><a class="admin-soft-link" href="${phoneLink(order.customerPhone, `Assalamu alaikum, this is Casa Hijama about your order ${order.reference || ''}.`)}" target="_blank" rel="noopener">WhatsApp ↗</a></form></article>`).join('') : empty('No order requests yet.', 'New requests from the shop will appear here for your team to review.')}</div>`);
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">PRODUCT ORDERS</span><h1>Every request,<br><em>considered.</em></h1><p>Confirm stock, the final amount and collection or delivery with each client.</p></div><span class="admin-count-chip">${items.length} on this page</span></section>${state.selectedOrderId ? '<button type="button" class="admin-outline admin-orders-back" data-admin-orders-all>← Back to all orders</button>' : ''}<div class="admin-record-list">${items.length ? items.map(order => `<article class="admin-record" id="admin-order-${Number(order.id)}"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(order.reference || `Order #${order.id}`)}</span><h2>${escapeHtml(order.customerName || 'Customer')}</h2><p>${escapeHtml(order.customerPhone || '')} · ${dateTime(order.createdAt)}</p></div><span class="admin-status admin-status--${escapeHtml((order.status || 'requested').toLowerCase())}">${escapeHtml(order.status || 'REQUESTED')}</span></div><div class="admin-record-summary"><span>${(order.items || []).map(item => `${escapeHtml(item.productName)} × ${Number(item.quantity) || 1}` ).join(' · ') || 'Items to review'}</span><strong>${money(order.knownSubtotal)}${order.hasUnknownPrices ? ' + quote items' : ''}</strong></div><p class="admin-record-detail">${escapeHtml(order.fulfillmentMethod || 'Collection')}${order.deliveryAddress ? ` · ${escapeHtml(order.deliveryAddress)}` : ''}${order.notes ? ` · ${escapeHtml(order.notes)}` : ''}</p><form data-admin-form="order" data-id="${order.id}" class="admin-record-actions"><label>Status<select name="status">${statusOptions(order.status, [['REQUESTED','Requested'],['CONFIRMED','Confirmed'],['AWAITING_PAYMENT','Awaiting payment'],['PAID','Paid'],['FULFILLED','Fulfilled'],['CANCELLED','Cancelled']])}</select></label><label>Payment link<input name="paymentLink" type="url" value="${escapeHtml(order.paymentLink || '')}" placeholder="Add after confirming total"></label><button class="admin-outline" type="submit">Save</button><a class="admin-soft-link" href="${phoneLink(order.customerPhone, `Assalamu alaikum, this is Casa Hijama about your order ${order.reference || ''}.`)}" target="_blank" rel="noopener">WhatsApp ↗</a></form></article>`).join('') : empty('No order requests yet.', 'New requests from the shop will appear here for your team to review.')}</div>`);
     items.forEach(order => {
       const form = root.querySelector(`form[data-admin-form="order"][data-id="${Number(order.id)}"]`);
       if (!form) return;
@@ -689,7 +761,7 @@ export function initAdmin() {
   function renderEnquiries(items) {
     const categories = { consultation: 'Consultation', availability: 'Availability', products: 'Products', bookings: 'Bookings', other: 'Other' };
     const ordered = [...items].sort((a, b) => ({ NEW: 0, CONTACTED: 1, RESOLVED: 2 }[a.status] ?? 3) - ({ NEW: 0, CONTACTED: 1, RESOLVED: 2 }[b.status] ?? 3));
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">WHATSAPP ENQUIRIES</span><h1>Enquiries.</h1><p>Review saved enquiries, follow up with each person, and mark progress. WhatsApp opens only when you choose it; no message is sent automatically.</p></div><span class="admin-count-chip">${items.length} ${items.length === 1 ? 'enquiry' : 'enquiries'} on this page</span></section><div class="admin-record-list">${ordered.length ? ordered.map(item => `<article class="admin-record admin-enquiry" id="admin-enquiry-${Number(item.id)}"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(item.reference || `Enquiry #${item.id}`)} · ${escapeHtml(categories[item.category] || item.category || 'General')}</span><h2>${escapeHtml(item.name || 'Visitor')}</h2><p>${escapeHtml(item.email || 'No email')}${item.phone ? ` · ${escapeHtml(item.phone)}` : ''} · ${dateTime(item.createdAt)}</p></div><span class="admin-status admin-status--${escapeHtml((item.status || 'new').toLowerCase())}">${escapeHtml(item.status || 'NEW')}</span></div><p class="admin-enquiry-message">${escapeHtml(item.message || 'No additional message.')}</p><form data-admin-form="enquiry" data-id="${Number(item.id)}" class="admin-record-actions"><label>Follow-up status<select name="status" required>${statusOptions(item.status, [['NEW','New'],['CONTACTED','Contacted'],['RESOLVED','Resolved']])}</select></label><button class="admin-outline" type="submit">Save status</button>${item.phone ? `<a class="admin-soft-link" href="${escapeHtml(phoneLink(item.phone, `Assalamu alaikum, this is Casa Hijama about your enquiry ${item.reference || ''}.`))}" target="_blank" rel="noopener">Reply on WhatsApp ↗</a>` : ''}${item.email ? `<a class="admin-soft-link" href="mailto:${escapeHtml(item.email)}?subject=${encodeURIComponent(`Casa Hijama enquiry ${item.reference || ''}`)}">Reply by email ↗</a>` : ''}</form></article>`).join('') : empty('No enquiries yet.', 'Messages saved through the website will appear here for the Casa team.')}</div>`);
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">WHATSAPP ENQUIRIES</span><h1>Every conversation<br><em>starts somewhere.</em></h1><p>Review saved enquiries, follow up with each person, and mark progress. WhatsApp opens only when you choose it; no message is sent automatically.</p></div><span class="admin-count-chip">${items.length} ${items.length === 1 ? 'enquiry' : 'enquiries'} on this page</span></section><div class="admin-record-list">${ordered.length ? ordered.map(item => `<article class="admin-record admin-enquiry" id="admin-enquiry-${Number(item.id)}"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(item.reference || `Enquiry #${item.id}`)} · ${escapeHtml(categories[item.category] || item.category || 'General')}</span><h2>${escapeHtml(item.name || 'Visitor')}</h2><p>${escapeHtml(item.email || 'No email')}${item.phone ? ` · ${escapeHtml(item.phone)}` : ''} · ${dateTime(item.createdAt)}</p></div><span class="admin-status admin-status--${escapeHtml((item.status || 'new').toLowerCase())}">${escapeHtml(item.status || 'NEW')}</span></div><p class="admin-enquiry-message">${escapeHtml(item.message || 'No additional message.')}</p><form data-admin-form="enquiry" data-id="${Number(item.id)}" class="admin-record-actions"><label>Follow-up status<select name="status" required>${statusOptions(item.status, [['NEW','New'],['CONTACTED','Contacted'],['RESOLVED','Resolved']])}</select></label><button class="admin-outline" type="submit">Save status</button>${item.phone ? `<a class="admin-soft-link" href="${escapeHtml(phoneLink(item.phone, `Assalamu alaikum, this is Casa Hijama about your enquiry ${item.reference || ''}.`))}" target="_blank" rel="noopener">Reply on WhatsApp ↗</a>` : ''}${item.email ? `<a class="admin-soft-link" href="mailto:${escapeHtml(item.email)}?subject=${encodeURIComponent(`Casa Hijama enquiry ${item.reference || ''}`)}">Reply by email ↗</a>` : ''}</form></article>`).join('') : empty('No enquiries yet.', 'Messages saved through the website will appear here for the Casa team.')}</div>`);
     if (state.selectedEnquiryId) root.querySelector('.admin-page-heading')?.insertAdjacentHTML('afterend', '<button type="button" class="admin-outline admin-enquiries-back" data-admin-enquiries-all>← Back to all enquiries</button>');
   }
 
@@ -745,9 +817,16 @@ export function initAdmin() {
     }
   }
 
+  function linkedCheckinBooking(item) {
+    const booking = item.linkedBooking;
+    if (!booking) return '<p class="admin-record-detail">No appointment is linked to this check-in yet. Follow up using the saved contact details.</p>';
+    return `<div class="admin-checkin-booking"><p class="admin-record-detail">Linked appointment: <strong>${escapeHtml(booking.reference || `Booking #${booking.id}`)}</strong> · ${escapeHtml(booking.status || 'REQUESTED')}</p><button type="button" class="admin-outline" data-admin-action="view-notification-booking" data-id="${Number(booking.id)}">View linked appointment ↗</button><div class="admin-notification-booking-detail" role="status" aria-live="polite"></div></div>`;
+  }
+
   function renderBodyCheckins(items) {
+    const questions = [['duration', 'How long'], ['symptoms', 'What to discuss'], ['goal', 'Goal'], ['safety', 'Safety context']];
     const ordered = [...items].sort((a, b) => ({ NEW: 0, CONTACTED: 1, RESOLVED: 2 }[a.status] ?? 3) - ({ NEW: 0, CONTACTED: 1, RESOLVED: 2 }[b.status] ?? 3));
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">PRIVATE BODY CHECK-INS</span><h1>Body check-ins.</h1><p>These notes contain personal health context. Use them only to respond to the visitor about their enquiry, and let a clinician assess persistent or worsening symptoms.</p></div><span class="admin-count-chip">${items.length} ${items.length === 1 ? 'check-in' : 'check-ins'} on this page</span></section><div class="admin-record-list">${ordered.length ? ordered.map(item => `<article class="admin-record admin-body-checkin"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(item.reference || `Check-in #${item.id}`)} · ${escapeHtml((item.regions || []).map(bodyAreaLabel).join(', ') || 'Body area')}</span><h2>${escapeHtml(`${item.firstName || ''} ${item.surname || ''}`.trim() || 'Visitor')}</h2><p>${escapeHtml(item.email || '')} · ${escapeHtml(item.phone || '')} · ${dateTime(item.createdAt)}</p></div><span class="admin-status admin-status--${escapeHtml((item.status || 'NEW').toLowerCase())}">${escapeHtml(item.status || 'NEW')}</span></div><dl class="admin-checkin-answers">${(item.responses || []).map(({ question, answer }) => `<div><dt>${escapeHtml(question)}</dt><dd>${escapeHtml(answer || 'Not provided')}</dd></div>`).join('')}</dl><form data-admin-form="body-checkin" data-id="${Number(item.id)}" class="admin-record-actions"><label>Follow-up status<select name="status" required>${statusOptions(item.status, [['NEW','New'],['CONTACTED','Contacted'],['RESOLVED','Resolved']])}</select></label><button class="admin-outline" type="submit">Save status</button><a class="admin-soft-link" href="${escapeHtml(phoneLink(item.phone, `Assalamu alaikum, this is Casa Hijama about your check-in ${item.reference || ''}. Please let us know a good time to talk.`))}" target="_blank" rel="noopener">Contact on WhatsApp ↗</a></form></article>`).join('') : empty('No body check-ins yet.', 'Visitors who send their body-area notes will appear here for follow-up.')}</div>`);
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">PRIVATE BODY CHECK-INS</span><h1>Listen before<br><em>the visit.</em></h1><p>These notes contain personal health context. Use them only to respond to the visitor about their enquiry, and let a clinician assess persistent or worsening symptoms.</p></div><span class="admin-count-chip">${items.length} ${items.length === 1 ? 'check-in' : 'check-ins'} on this page</span></section><div class="admin-record-list">${ordered.length ? ordered.map(item => `<article class="admin-record admin-body-checkin"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(item.reference || `Check-in #${item.id}`)} · ${escapeHtml((Array.isArray(item.selectedRegions) ? item.selectedRegions : [item.region]).map(bodyAreaLabel).join(', ') || 'Body area')}</span><h2>${escapeHtml(`${item.firstName || ''} ${item.surname || ''}`.trim() || 'Visitor')}</h2><p>${escapeHtml(item.email || '')} · ${escapeHtml(item.phone || '')} · ${dateTime(item.createdAt)}</p></div><span class="admin-status admin-status--${escapeHtml((item.status || 'NEW').toLowerCase())}">${escapeHtml(item.status || 'NEW')}</span></div><dl class="admin-checkin-answers">${questions.map(([key, label]) => `<div><dt>${label}</dt><dd>${escapeHtml(item.answers?.[key] || 'Not provided')}</dd></div>`).join('')}</dl>${linkedCheckinBooking(item)}<form data-admin-form="body-checkin" data-id="${Number(item.id)}" class="admin-record-actions"><label>Follow-up status<select name="status" required>${statusOptions(item.status, [['NEW','New'],['CONTACTED','Contacted'],['RESOLVED','Resolved']])}</select></label><button class="admin-outline" type="submit">Save status</button><a class="admin-soft-link" href="${escapeHtml(phoneLink(item.phone, `Assalamu alaikum, this is Casa Hijama about your check-in ${item.reference || ''}. Please let us know a good time to talk.`))}" target="_blank" rel="noopener">Contact on WhatsApp ↗</a></form></article>`).join('') : empty('No body check-ins yet.', 'Visitors who send their body-area notes will appear here for follow-up.')}</div>`);
   }
 
   function bookingMessage(booking) {
@@ -770,21 +849,73 @@ export function initAdmin() {
     const serviceOptions = services.filter(service => service.active !== false || Number(service.id) === Number(booking.serviceId));
     const therapistOptions = therapists.filter(therapist => therapist.active !== false || Number(therapist.id) === Number(booking.therapistId));
     if (!serviceOptions.length || !therapistOptions.length) return '';
-    return `<details class="admin-reschedule"><summary>Edit treatment or time</summary><form data-admin-form="booking-schedule" data-id="${booking.id}" class="admin-schedule-form"><div class="admin-form-row"><label>Treatment<select name="serviceId" required>${serviceOptions.map(service => `<option value="${Number(service.id)}" ${Number(service.id) === Number(booking.serviceId) ? 'selected' : ''}>${escapeHtml(service.name)}${service.active === false ? ' (not offered)' : ''}</option>`).join('')}</select></label><label>Therapist<select name="therapistId" required>${therapistOptions.map(therapist => `<option value="${Number(therapist.id)}" ${Number(therapist.id) === Number(booking.therapistId) ? 'selected' : ''}>${escapeHtml(therapist.name)}${therapist.active === false ? ' (unavailable)' : ''}</option>`).join('')}</select></label></div><div class="admin-form-row"><label>Date<input name="date" type="date" min="${today}" value="${escapeHtml(booking.date)}" required></label><label>Start time<input name="time" type="time" step="900" value="${escapeHtml(String(booking.time || '').slice(0, 5))}" required></label></div><p class="admin-schedule-help">Saving checks the new slot against treatment length and the gap after it. A conflict will stop the change. A revised-status email is queued when the client has an email address; delivery is not verified. Check Notifications and contact the client before confirming.</p><p class="admin-schedule-feedback" role="alert" hidden></p><button class="admin-outline" type="submit">Save appointment change</button></form></details>`;
+    return `<details class="admin-reschedule"><summary>Edit treatment or time</summary><form data-admin-form="booking-schedule" data-id="${booking.id}" class="admin-schedule-form"><div class="admin-form-row"><label>Treatment<select name="serviceId" required>${serviceOptions.map(service => `<option value="${Number(service.id)}" ${Number(service.id) === Number(booking.serviceId) ? 'selected' : ''}>${escapeHtml(service.name)}${service.active === false ? ' (not offered)' : ''}</option>`).join('')}</select></label><label>Therapist<select name="therapistId" required>${therapistOptions.map(therapist => `<option value="${Number(therapist.id)}" ${Number(therapist.id) === Number(booking.therapistId) ? 'selected' : ''}>${escapeHtml(therapist.name)}${therapist.active === false ? ' (unavailable)' : ''}</option>`).join('')}</select></label></div><div class="admin-form-row"><label>Date<input name="date" type="date" min="${today}" value="${escapeHtml(booking.date)}" required></label><label>Start time<input name="time" type="time" step="900" value="${escapeHtml(String(booking.time || '').slice(0, 5))}" required aria-describedby="admin-schedule-slot-note-${booking.id}"></label></div><div class="admin-schedule-preview" data-schedule-preview><p id="admin-schedule-slot-note-${booking.id}" class="admin-schedule-slot-status" role="status" aria-live="polite">Open this section to check available starts for the chosen day.</p><div class="admin-schedule-slots" role="group" aria-label="Available session starts"></div><button type="button" class="admin-outline" data-schedule-refresh>Refresh times</button></div><p class="admin-schedule-help">Saving checks the new slot against treatment length and the gap after it. A conflict will stop the change. A revised-status email is queued when the client has an email address; delivery is not verified. Check Notifications and contact the client before confirming.</p><p class="admin-schedule-feedback" role="alert" hidden></p><button class="admin-outline" type="submit">Save appointment change</button></form></details>`;
   }
 
-  const calendarUi = { view: 'week', anchor: todayIso(), status: 'all', therapist: 'all', cache: null };
+  const schedulePreviewVersion = new WeakMap();
+  async function refreshSchedulePreview(form, clearSelection = false) {
+    if (!form?.isConnected) return;
+    const panel = form.querySelector('[data-schedule-preview]');
+    const status = panel.querySelector('.admin-schedule-slot-status');
+    const slots = panel.querySelector('.admin-schedule-slots');
+    const submit = form.querySelector('button[type="submit"]');
+    const version = (schedulePreviewVersion.get(form) || 0) + 1;
+    schedulePreviewVersion.set(form, version);
+    if (clearSelection) form.elements.time.value = '';
+    slots.replaceChildren();
+    submit.disabled = !form.elements.time.value;
+    if (!form.elements.serviceId.value || !form.elements.therapistId.value || !form.elements.date.value) {
+      status.textContent = 'Choose a treatment, therapist and day to see available session starts.';
+      return;
+    }
+    status.textContent = 'Checking full session times and the studio gap…';
+    try {
+      const query = new URLSearchParams({ serviceId: form.elements.serviceId.value, therapistId: form.elements.therapistId.value, date: form.elements.date.value });
+      const result = await api(`/api/admin/bookings/${form.dataset.id}/schedule?${query}`);
+      if (!form.isConnected || schedulePreviewVersion.get(form) !== version) return;
+      status.textContent = result.message || 'Choose an available session start.';
+      const available = (result.slots || []).filter(slot => slot.available);
+      slots.innerHTML = available.map(slot => `<button type="button" class="admin-schedule-slot" data-schedule-start="${escapeHtml(slot.time)}" aria-pressed="false"><strong>${escapeHtml(slot.time)}–${escapeHtml(slot.treatmentEnd)}</strong><small>${Number(result.durationMinutes)} min care · ${Number(result.bufferMinutes)} min gap after</small></button>`).join('');
+      const current = available.find(slot => slot.time === form.elements.time.value);
+      if (current) {
+        slots.querySelector(`[data-schedule-start="${current.time}"]`)?.setAttribute('aria-pressed', 'true');
+        status.textContent = `${current.time} is available in this preview. Save rechecks it before moving the appointment.`;
+      } else if (form.elements.time.value) status.textContent += ' The entered time is not shown as available; Save will check it and may reject the change.';
+      if (!available.length && !result.message) status.textContent = 'No complete session is available on this day. Choose another day.';
+    } catch (error) {
+      if (!form.isConnected || schedulePreviewVersion.get(form) !== version) return;
+      status.textContent = `Could not check current starts: ${error.message}. You may enter a time manually; Save will recheck studio hours, therapist, room, treatment and gap rules and may reject it. Or refresh times.`;
+    }
+  }
+
+  const calendarUi = { view: 'week', anchor: todayIso(), preferredDay: Number(todayIso().slice(-2)), status: 'all', therapist: 'all', cache: null };
 
   function renderBookings(items, services, therapists, upcoming = [], requested = [], requestedNextOffset = null) {
     const today = todayIso();
     calendarUi.cache = { items, services, therapists, upcoming, requested, requestedNextOffset };
     const calendar = renderBookingCalendar({ items, services, therapists, today, ...calendarUi });
     const ordered = [...calendar.filtered].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.time || '').localeCompare(String(b.time || '')));
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">STUDIO CALENDAR</span><h1>Appointments.</h1><p>Confirm requests, move visits and see each day. Moving a confirmed visit asks you to confirm it again.</p></div><button type="button" class="admin-outline" data-admin-view="availability">Manage availability ↗</button></section><section class="admin-upcoming-queue" aria-labelledby="admin-upcoming-title"><div><span class="admin-kicker">NEXT IN THE STUDIO</span><h2 id="admin-upcoming-title">Next appointments.</h2><p>Open an appointment to see its details.</p></div>${upcoming.length ? `<ol>${upcoming.map(booking => `<li><button type="button" data-calendar-day="${escapeHtml(booking.date)}" data-open-booking="${Number(booking.id)}"><time datetime="${escapeHtml(booking.date)}">${escapeHtml(booking.date)} · ${escapeHtml(booking.time)}</time><strong>${escapeHtml(booking.name || 'Client')}</strong><span>${escapeHtml(booking.serviceName || 'Treatment')} · ${escapeHtml(booking.status || 'Requested')}</span></button></li>`).join('')}</ol>` : '<p class="admin-upcoming-empty">No future requested or confirmed appointments yet.</p>'}</section>${calendar.markup}<details class="admin-booking-records" id="admin-booking-records"><summary>Appointment details and actions · ${ordered.length} in this view</summary><div class="admin-record-list">${ordered.length ? ordered.map(booking => `<article class="admin-record" id="admin-booking-${Number(booking.id)}"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(booking.reference || `Booking #${booking.id}`)}</span><h2 tabindex="-1">${escapeHtml(booking.name || 'Client')}</h2><p>${escapeHtml(booking.phone || '')} · ${escapeHtml(booking.date || '')} at ${escapeHtml(booking.time || '')}</p></div><span class="admin-status admin-status--${escapeHtml((booking.status || 'requested').toLowerCase())}">${escapeHtml(booking.status || 'REQUESTED')}</span></div><div class="admin-record-summary"><span>${escapeHtml(booking.serviceName || 'Treatment')} · ${escapeHtml(booking.therapistName || 'Therapist to assign')}</span><strong>${booking.people || 1} ${Number(booking.people) === 1 ? 'person' : 'people'}</strong></div>${booking.notes ? `<p class="admin-record-detail">${escapeHtml(booking.notes)}</p>` : ''}${Number(state.rescheduledBookingId) === Number(booking.id) ? '<p class="admin-schedule-saved" role="status">Appointment changed and returned to Requested. Review the queued client notice and confirm the new details.</p>' : ''}${Number(state.bookingCommunication?.bookingId) === Number(booking.id) ? `<p class="admin-schedule-saved" role="status">${escapeHtml(state.bookingCommunication.message)}</p>` : ''}${bookingSchedule(booking, services, therapists, today)}${bookingActions(booking)}</article>`).join('') : empty('No appointments in this view.', 'Try another day, week, month or filter.')}</div></details>`);
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">STUDIO CALENDAR</span><h1>Upcoming care.</h1><p>See each saved appointment in the calendar, then open its details to review, reschedule, confirm or cancel. A changed confirmed appointment returns to Requested until your team confirms it again.</p></div><button type="button" class="admin-outline" data-admin-view="availability">Manage availability ↗</button></section><section class="admin-upcoming-queue" aria-labelledby="admin-upcoming-title"><div><span class="admin-kicker">NEXT IN THE STUDIO</span><h2 id="admin-upcoming-title">Next appointments.</h2><p>Jump to a day to review its requests and confirmed sessions.</p></div>${upcoming.length ? `<ol>${upcoming.map(booking => `<li><button type="button" data-calendar-day="${escapeHtml(booking.date)}"><time datetime="${escapeHtml(booking.date)}">${escapeHtml(booking.date)} · ${escapeHtml(booking.time)}</time><strong>${escapeHtml(booking.name || 'Client')}</strong><span>${escapeHtml(booking.serviceName || 'Treatment')} · ${escapeHtml(booking.status || 'Requested')}</span></button></li>`).join('')}</ol>` : '<p class="admin-upcoming-empty">No future requested or confirmed appointments yet.</p>'}</section>${calendar.markup}<details class="admin-booking-records" id="admin-booking-records"><summary>Appointment details and actions · ${ordered.length} in this view</summary><div class="admin-record-list">${ordered.length ? ordered.map(booking => `<article class="admin-record" id="admin-booking-${Number(booking.id)}"><div class="admin-record-top"><div><span class="admin-reference">${escapeHtml(booking.reference || `Booking #${booking.id}`)}</span><h2 tabindex="-1">${escapeHtml(booking.name || 'Client')}</h2><p>${escapeHtml(booking.phone || '')} · ${escapeHtml(booking.date || '')} at ${escapeHtml(booking.time || '')}</p></div><span class="admin-status admin-status--${escapeHtml((booking.status || 'requested').toLowerCase())}">${escapeHtml(booking.status || 'REQUESTED')}</span></div><div class="admin-record-summary"><span>${escapeHtml(booking.serviceName || 'Treatment')} · ${escapeHtml(booking.therapistName || 'Therapist to assign')}</span><strong>${booking.people || 1} ${Number(booking.people) === 1 ? 'person' : 'people'}</strong></div>${booking.notes ? `<p class="admin-record-detail">${escapeHtml(booking.notes)}</p>` : ''}${Number(state.rescheduledBookingId) === Number(booking.id) ? '<p class="admin-schedule-saved" role="status">Appointment changed and returned to Requested. Review the queued client notice and confirm the new details.</p>' : ''}${Number(state.bookingCommunication?.bookingId) === Number(booking.id) ? `<p class="admin-schedule-saved" role="status">${escapeHtml(state.bookingCommunication.message)}</p>` : ''}${bookingSchedule(booking, services, therapists, today)}${bookingActions(booking)}</article>`).join('') : empty('No appointments in this view.', 'Try another day, week, month or filter.')}</div></details>`);
+    root.querySelector('.admin-page-heading > button')?.insertAdjacentHTML('beforebegin', '<button type="button" class="admin-primary" data-staff-booking-open>Add appointment +</button>');
+    mountStaffBookingCreate({ root, api, onSaved: async (saved, day) => {
+      calendarUi.view = 'day'; calendarUi.anchor = day; calendarUi.status = 'all'; calendarUi.therapist = 'all';
+      if (!await load('bookings')) {
+        notice(`Appointment ${saved.reference} was saved, but Calendar could not refresh. Use Try again below to find it. Do not create a second request.`, 'error');
+        return false;
+      }
+      const record = root.querySelector(`#admin-booking-${Number(saved.id)}`);
+      if (!record) {
+        notice(`Appointment ${saved.reference} was saved, but is not in this Calendar view. Search the appointment list before creating another request.`, 'error');
+        return false;
+      }
+      record.closest('details')?.setAttribute('open', ''); record.scrollIntoView({ block: 'start' }); record.querySelector('h2')?.focus({ preventScroll: true });
+      notice(`Pending appointment ${saved.reference} saved. Request notices are queued, not yet delivered. Confirm it after reviewing the client details.`);
+      return true;
+    } });
     const queue = document.createElement('section');
     queue.className = 'admin-upcoming-queue admin-requested-queue';
     queue.setAttribute('aria-labelledby', 'admin-requested-title');
-    queue.innerHTML = `<div><span class="admin-kicker">NEEDS CONFIRMATION</span><h2 id="admin-requested-title">Requested appointments.</h2><p>Open a request to confirm, move or decline it.</p></div>${requested.length ? `<ol>${requested.map(booking => `<li><button type="button" data-calendar-day="${escapeHtml(booking.date)}" data-open-booking="${Number(booking.id)}"><time datetime="${escapeHtml(booking.date)}">${escapeHtml(booking.date)} · ${escapeHtml(booking.time)}</time><strong>${escapeHtml(booking.name || 'Client')}</strong><span>${escapeHtml(booking.serviceName || 'Treatment')}</span></button></li>`).join('')}</ol>` : '<p class="admin-upcoming-empty">No appointment requests await confirmation.</p>'}`;
+    queue.innerHTML = `<div><span class="admin-kicker">NEEDS CONFIRMATION</span><h2 id="admin-requested-title">Requested appointments.</h2><p>Open a date to review each request in the calendar.</p></div>${requested.length ? `<ol>${requested.map(booking => `<li><button type="button" data-calendar-day="${escapeHtml(booking.date)}"><time datetime="${escapeHtml(booking.date)}">${escapeHtml(booking.date)} · ${escapeHtml(booking.time)}</time><strong>${escapeHtml(booking.name || 'Client')}</strong><span>${escapeHtml(booking.serviceName || 'Treatment')}</span></button></li>`).join('')}</ol>` : '<p class="admin-upcoming-empty">No appointment requests await confirmation.</p>'}`;
     root.querySelector('.admin-upcoming-queue')?.before(queue);
     appendListPager('bookings', 'requested', requested.length, requestedNextOffset, '.admin-requested-queue');
   }
@@ -870,7 +1001,11 @@ export function initAdmin() {
       form.insertAdjacentHTML('beforeend', `<p class="admin-section-state" role="status">Saved settings loaded</p><div class="admin-section-feedback" role="alert" hidden></div><button class="admin-primary admin-section-save" type="submit">${label} <span aria-hidden="true">↗</span></button>`);
       section.replaceWith(form);
     }
-    for (const form of root.querySelectorAll('.admin-setup-resources form')) form.insertAdjacentHTML('beforeend', '<div class="admin-section-feedback" role="alert" hidden></div>');
+    for (const form of root.querySelectorAll('.admin-setup-resources form')) {
+      if (!form.querySelector(':scope > .admin-section-feedback')) {
+        form.insertAdjacentHTML('beforeend', '<div class="admin-section-feedback" role="alert" hidden></div>');
+      }
+    }
     for (let index = 0; index < 7; index += 1) {
       const row = wrapper.querySelector(`.admin-setup-day input[name="day-${index}"]`)?.closest('.admin-setup-day');
       if (!row) continue;
@@ -889,13 +1024,86 @@ export function initAdmin() {
     if (!live && !(hasService && hasTherapist && state.bookingPrereqs.hasHours && worker.ready && calendarReconciled)) liveForm.querySelector('input[name=booking_enabled]').disabled = true;
   }
 
+  function mountTherapistCreate(therapists) {
+    const panel = root.querySelector('.admin-setup-resources > .admin-panel:last-child');
+    const heading = panel?.querySelector('.admin-panel-heading');
+    if (!heading) return;
+    const details = document.createElement('details');
+    details.className = 'admin-service-add';
+    details.innerHTML = `<summary>Add therapist <span aria-hidden="true">＋</span></summary><form class="admin-compact-form admin-booking-section" data-admin-form="therapist-create" data-dirty="false"><p>A new therapist starts inactive. Set their working calendar and propose treatment eligibility for review before expecting public times.</p><label>Therapist name<input name="name" maxlength="140" required autocomplete="off" placeholder="Name shown to your team"></label><p class="admin-section-state" role="status">Not yet added</p><div class="admin-section-feedback" role="alert" hidden></div><button class="admin-outline" type="submit">Save new therapist</button></form>`;
+    heading.after(details);
+    if (!therapists.length) details.insertAdjacentHTML('afterend', '<p class="admin-form-guidance">No therapists yet. Add the first person, then set their calendar and propose treatment eligibility.</p>');
+    const saved = therapists.find(therapist => Number(therapist.id) === Number(state.createdTherapistId));
+    if (saved) {
+      const result = document.createElement('section');
+      result.className = 'admin-service-created';
+      result.dataset.createdTherapistId = String(saved.id);
+      const neutral = state.therapistResultKind === 'existing';
+      result.innerHTML = `<h3 tabindex="-1">${neutral ? 'A therapist with this name is saved.' : 'Therapist added as inactive.'}</h3><p>${escapeHtml(saved.name)} is ${saved.active ? 'active on the team' : 'inactive on the team'}. ${neutral ? 'Check this saved row before continuing. ' : ''}Public times need approved treatment eligibility, a current offer, matching hours and studio readiness.</p><div class="admin-form-row"><button class="admin-outline" type="button" data-admin-action="go-therapist-calendar" data-therapist-id="${Number(saved.id)}">Set working calendar ↗</button><button class="admin-outline" type="button" data-admin-view="service-facts" data-therapist-id="${Number(saved.id)}">Review treatment eligibility ↗</button></div>`;
+      details.after(result);
+    }
+    state.createdTherapistId = null;
+    state.therapistResultKind = null;
+    for (const therapist of therapists) {
+      const form = panel.querySelector(`form[data-admin-form="therapist"][data-id="${Number(therapist.id)}"]`);
+      if (!form) continue;
+      form.querySelector('.admin-form-tail label').lastChild.textContent = ' Active on team';
+      const readiness = therapist.readiness;
+      const note = document.createElement('p');
+      note.className = 'admin-therapist-readiness';
+      note.setAttribute('role', 'status');
+      const missing = [...(readiness?.missing || []), ...(readiness?.globalBlockers || [])];
+      note.textContent = readiness?.potentialPublicTimes
+        ? 'Setup supports public times. A chosen date may still be full or closed.'
+        : `No public times yet. ${missing.length ? missing.join('; ') + '.' : 'Check treatment, calendar and studio setup.'}`;
+      form.append(note);
+      const actions = document.createElement('div');
+      actions.className = 'admin-therapist-row-actions';
+      actions.innerHTML = `<button class="admin-outline" type="button" data-admin-action="go-therapist-calendar" data-therapist-id="${Number(therapist.id)}">Set working calendar ↗</button><button class="admin-outline" type="button" data-admin-view="service-facts" data-therapist-id="${Number(therapist.id)}">Review eligibility ↗</button>`;
+      form.append(actions);
+    }
+  }
+
+  function focusTherapistResult() {
+    const title = root.querySelector('.admin-service-created[data-created-therapist-id] h3');
+    title?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    title?.focus({ preventScroll: true });
+  }
+
+  async function recoverTherapistCreate(form, name, originalError) {
+    try {
+      const found = await api(`/api/admin/therapists?name=${encodeURIComponent(name)}`);
+      if (found.therapists?.length === 1) {
+        state.createdTherapistId = Number(found.therapists[0].id);
+        state.therapistResultKind = 'existing';
+        if (await load('availability')) {
+          focusTherapistResult();
+          notice('A therapist with this name is saved. Check the row before continuing.');
+        }
+        return;
+      }
+      if (found.therapists?.length > 1) {
+        showBookingSectionError(form, new Error('More than one saved therapist has this name. Review the team rows before trying again.'));
+        const feedback = form.querySelector('.admin-section-feedback');
+        if (feedback) { feedback.tabIndex = -1; feedback.focus({ preventScroll: true }); }
+        return;
+      }
+    } catch (lookupError) {
+      if (lookupError.status === 401) { state.admin = null; await showLogin('Your session ended. Please sign in again to check the saved therapist.'); return; }
+    }
+    showBookingSectionError(form, new Error(`${originalError.message} The save result is unconfirmed. Your name is still here; check the team list before retrying.`));
+    const feedback = form.querySelector('.admin-section-feedback');
+    if (feedback) { feedback.tabIndex = -1; feedback.focus({ preventScroll: true }); }
+  }
+
   function renderAvailability(services, therapists, settings, notificationStatus, calendarReconciled = false, capacity = {}) {
     const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
     const hours = openingHours(settings);
     const today = todayIso();
     state.closedDatesDraft = Array.isArray(settings.closed_dates) ? [...new Set(settings.closed_dates)].sort() : [];
     const live = capacity.liveReady === true;
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">APPOINTMENT CALENDAR</span><h1>Booking setup.</h1><p>Choose treatments and therapists, set weekly opening days, add one-off closures, then explicitly open live slot requests.</p></div><span class="admin-status ${live ? 'admin-status--confirmed' : 'admin-status--cancelled'}">${live ? 'LIVE BOOKING OPEN' : 'LIVE BOOKING OFF'}</span></section><ol class="admin-setup-steps"><li><span>01</span>Treatments and team</li><li><span>02</span>Weekly hours</li><li><span>03</span>One-off closures</li><li><span>04</span>Open live requests</li></ol><div class="admin-two-columns admin-setup-resources"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">01 / TREATMENTS</span><h2>Session and studio gap</h2><p>The studio gap after each treatment defaults to 60 minutes and is separate from the treatment length. You can change it in 15-minute steps. Conflicting changes are rejected.</p>${superPortal ? '<button type="button" class="admin-outline" data-admin-view="treatments">Add or remove treatments</button>' : ''}</div>${services.map(service => `<form class="admin-compact-form" data-admin-form="service" data-id="${service.id}"><label>Service name<input name="name" value="${escapeHtml(service.name)}" required></label><div class="admin-form-row"><label>Session length (minutes)<input name="durationMinutes" type="number" min="15" step="15" value="${service.durationMinutes ?? 60}" required></label><label>Gap after session (minutes)<input name="bufferMinutes" type="number" min="0" step="15" value="${service.bufferMinutes ?? 60}" required></label></div><div class="admin-form-tail"><label><input name="active" type="checkbox" ${service.active !== false ? 'checked' : ''}> Offered</label><button class="admin-outline" type="submit">Save treatment</button></div></form>`).join('')}</section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">01 / YOUR TEAM</span><h2>Therapists</h2><p>Only active therapists appear as choices for new appointment requests.</p></div>${therapists.map(therapist => `<form class="admin-compact-form" data-admin-form="therapist" data-id="${therapist.id}"><label>Therapist name<input name="name" value="${escapeHtml(therapist.name)}" required></label><div class="admin-form-tail"><label><input name="active" type="checkbox" ${therapist.active !== false ? 'checked' : ''}> Accepting requests</label><button class="admin-outline" type="submit">Save therapist</button></div></form>`).join('')}</section></div><form class="admin-booking-setup" data-admin-form="booking-setup"><div class="admin-two-columns"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">04 / WEEKLY SCHEDULE</span><h2>Open days and hours</h2><p>Switch a day off to close it every week. Switch it on and enter both times to accept slots. We have not assumed your hours.</p></div><div class="admin-hours-list">${days.map((day, index) => { const window = hours[index]?.[0] || []; const open = window.length === 2; return `<div class="admin-hours-row admin-setup-day" data-day-state="${open ? 'open' : 'off'}"><label class="admin-day-switch"><input name="day-${index}" type="checkbox" ${open ? 'checked' : ''}><span>${day}</span><small class="admin-day-state">${open ? 'Open' : 'Off'}</small></label><label>From<input name="open-${index}" type="time" value="${escapeHtml(window[0] || '')}" ${open ? 'required' : 'disabled'}></label><label>Until<input name="close-${index}" type="time" value="${escapeHtml(window[1] || '')}" ${open ? 'required' : 'disabled'}></label></div>`; }).join('')}</div></section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">05 / EXCEPTIONS</span><h2>One-off closed dates</h2><p>Close a specific day without changing your weekly rhythm. Choose today or a date within the next 60 days, then save the setup.</p></div><div class="admin-closed-add"><label>Closed date<input name="newClosedDate" type="date" min="${today}" max="${maxClosureDate(today)}"></label><button class="admin-outline" type="button" data-admin-action="add-closed-date">Add date</button></div><p class="admin-closed-draft" role="status" aria-live="polite"></p><ul class="admin-closed-list"></ul><p class="admin-form-guidance">Removing a date here also needs Save closed dates. Existing appointments are protected; a closure that affects them will be blocked with details.</p></section></div><section class="admin-panel admin-live-panel"><div class="admin-panel-heading"><span class="admin-kicker">06 / GO LIVE</span><h2>Live slot requests</h2><p>Review your treatment lengths, therapist list and weekly hours first. Visitors will see only days that are open and not closed above.</p></div><label class="admin-enable-booking"><input name="booking_enabled" type="checkbox" ${live ? 'checked' : ''}><span><strong>Open live slot requests</strong><small>${live ? 'Currently on. Switch off and save to return to preferred-date enquiries.' : 'Currently off. Saving your hours alone will keep live slots closed.'}</small></span></label></section><p class="admin-setup-feedback" role="alert" hidden></p><div class="admin-setup-submit"><button class="admin-primary" type="submit">Save booking setup <span aria-hidden="true">↗</span></button><button class="admin-outline" type="button" data-admin-view="bookings">Review appointments ↗</button></div></form>`);
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">APPOINTMENT CALENDAR</span><h1>Booking setup.</h1><p>Choose treatments and therapists, set weekly opening days, add one-off closures, then explicitly open live slot requests.</p></div><span class="admin-status ${live ? 'admin-status--confirmed' : 'admin-status--cancelled'}">${live ? 'LIVE BOOKING OPEN' : 'LIVE BOOKING OFF'}</span></section><ol class="admin-setup-steps"><li><span>01</span>Treatments and team</li><li><span>02</span>Weekly hours</li><li><span>03</span>One-off closures</li><li><span>04</span>Open live requests</li></ol><div class="admin-two-columns admin-setup-resources"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">01 / TREATMENTS</span><h2>Session and studio gap</h2><p>The studio gap after each treatment defaults to 60 minutes and is separate from the treatment length. You can change it in 15-minute steps. Conflicting changes are rejected.</p></div>${services.map(service => `<form class="admin-compact-form" data-admin-form="service" data-id="${service.id}"><label>Service name<input name="name" value="${escapeHtml(service.name)}" required></label><div class="admin-form-row"><label>Session length (minutes)<input name="durationMinutes" type="number" min="15" step="15" value="${service.durationMinutes ?? 60}" required></label><label>Gap after session (minutes)<input name="bufferMinutes" type="number" min="0" step="15" value="${service.bufferMinutes ?? 60}" required></label></div><div class="admin-form-tail"><label><input name="active" type="checkbox" ${service.active !== false ? 'checked' : ''}> Offered</label><button class="admin-outline" type="submit">Save treatment</button></div></form>`).join('')}</section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">01 / YOUR TEAM</span><h2>Therapists</h2><p>Only active therapists appear as choices for new appointment requests.</p></div>${therapists.map(therapist => `<form class="admin-compact-form" data-admin-form="therapist" data-id="${therapist.id}"><label>Therapist name<input name="name" value="${escapeHtml(therapist.name)}" required></label><div class="admin-form-tail"><label><input name="active" type="checkbox" ${therapist.active !== false ? 'checked' : ''}> Accepting requests</label><button class="admin-outline" type="submit">Save therapist</button></div></form>`).join('')}</section></div><form class="admin-booking-setup" data-admin-form="booking-setup"><div class="admin-two-columns"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">04 / WEEKLY SCHEDULE</span><h2>Open days and hours</h2><p>Switch a day off to close it every week. Switch it on and enter both times to accept slots. We have not assumed your hours.</p></div><div class="admin-hours-list">${days.map((day, index) => { const window = hours[index]?.[0] || []; const open = window.length === 2; return `<div class="admin-hours-row admin-setup-day" data-day-state="${open ? 'open' : 'off'}"><label class="admin-day-switch"><input name="day-${index}" type="checkbox" ${open ? 'checked' : ''}><span>${day}</span><small class="admin-day-state">${open ? 'Open' : 'Off'}</small></label><label>From<input name="open-${index}" type="time" value="${escapeHtml(window[0] || '')}" ${open ? 'required' : 'disabled'}></label><label>Until<input name="close-${index}" type="time" value="${escapeHtml(window[1] || '')}" ${open ? 'required' : 'disabled'}></label></div>`; }).join('')}</div></section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">05 / EXCEPTIONS</span><h2>One-off closed dates</h2><p>Close a specific day without changing your weekly rhythm. Choose today or a date within the next 60 days, then save the setup.</p></div><div class="admin-closed-add"><label>Closed date<input name="newClosedDate" type="date" min="${today}" max="${maxClosureDate(today)}"></label><button class="admin-outline" type="button" data-admin-action="add-closed-date">Add date</button></div><p class="admin-closed-draft" role="status" aria-live="polite"></p><ul class="admin-closed-list"></ul><p class="admin-form-guidance">Removing a date here also needs Save closed dates. Existing appointments are protected; a closure that affects them will be blocked with details.</p></section></div><section class="admin-panel admin-live-panel"><div class="admin-panel-heading"><span class="admin-kicker">06 / GO LIVE</span><h2>Live slot requests</h2><p>Review your treatment lengths, therapist list and weekly hours first. Visitors will see only days that are open and not closed above.</p></div><label class="admin-enable-booking"><input name="booking_enabled" type="checkbox" ${live ? 'checked' : ''}><span><strong>Open live slot requests</strong><small>${live ? 'Currently on. Switch off and save to return to preferred-date enquiries.' : 'Currently off. Saving your hours alone will keep live slots closed.'}</small></span></label></section><p class="admin-setup-feedback" role="alert" hidden></p><div class="admin-setup-submit"><button class="admin-primary" type="submit">Save booking setup <span aria-hidden="true">↗</span></button><button class="admin-outline" type="button" data-admin-view="bookings">Review appointments ↗</button></div></form>`);
+    mountTherapistCreate(therapists);
     renderClosedDatesList();
     upgradeBookingSetup(hours, services, therapists, live, notificationStatus, calendarReconciled);
     if (capacity.savedBookingEnabled && !capacity.liveReady) root.querySelector('.admin-enable-booking small').textContent = capacity.activationLatch
@@ -930,7 +1138,7 @@ export function initAdmin() {
   }
 
   function renderSettings(settings, history = []) {
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">CASA DETAILS</span><h1>Site settings.</h1><p>Edit contact details here. Review public website wording in Website content; calendar hours and closures are in Booking setup.</p></div><button type="button" class="admin-outline" data-admin-view="availability">Booking setup ↗</button></section>${settingsTabs('settings')}<form class="admin-settings-form admin-settings-form--content" data-admin-form="settings"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">CONTACT</span><h2>Public contact</h2></div><label>WhatsApp number, with country code<input name="whatsapp_phone" inputmode="tel" value="${escapeHtml(settings.whatsapp_phone || '')}" placeholder="27838738292" required></label><label>Public contact email (booking notices still go to Casa Gmail)<input name="contact_email" type="email" value="${escapeHtml(settings.contact_email || 'casahijama.cpt@gmail.com')}" required></label><button type="button" class="admin-outline" data-admin-view="content">Review website wording ↗</button></section><div class="admin-settings-submit"><button class="admin-primary" type="submit">Save site settings <span aria-hidden="true">↗</span></button><p class="admin-section-feedback" role="alert" hidden></p></div></form>`);
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">CASA DETAILS</span><h1>Site settings.</h1><p>Edit contact details here. Review public website wording in Website content; calendar hours and closures are in Booking setup.</p></div><button type="button" class="admin-outline" data-admin-view="availability">Booking setup ↗</button></section><form class="admin-settings-form admin-settings-form--content" data-admin-form="settings"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">CONTACT</span><h2>Public contact</h2></div><label>WhatsApp number, with country code<input name="whatsapp_phone" inputmode="tel" value="${escapeHtml(settings.whatsapp_phone || '')}" placeholder="27838738292" required></label><label>Public contact email (booking notices still go to Casa Gmail)<input name="contact_email" type="email" value="${escapeHtml(settings.contact_email || 'casahijama.cpt@gmail.com')}" required></label><button type="button" class="admin-outline" data-admin-view="content">Review website wording ↗</button></section><div class="admin-settings-submit"><button class="admin-primary" type="submit">Save site settings <span aria-hidden="true">↗</span></button><p class="admin-section-feedback" role="alert" hidden></p></div></form>`);
     const profile = safeBusinessProfile(settings.business_profile);
     state.payload.businessProfileHistory = history;
     root.querySelector('.admin-settings-form').insertAdjacentHTML('beforebegin', `<form class="admin-settings-form admin-business-profile" data-admin-form="business-profile"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">ONE PUBLIC ADDRESS</span><h2>Contact and studio location</h2><p>These details update the footer, visit directions, booking contact and common questions together. The separate WhatsApp number below is used for chat enquiries.</p></div><div class="admin-profile-grid"><label>Street address<input name="street" maxlength="120" value="${escapeHtml(profile.street)}" required></label><label>Suburb<input name="suburb" maxlength="80" value="${escapeHtml(profile.suburb)}" required></label><label>City<input name="city" maxlength="80" value="${escapeHtml(profile.city)}" required></label><label>Postal code<input name="postalCode" maxlength="12" value="${escapeHtml(profile.postalCode)}" required></label><label>Public call number<input name="callPhone" type="tel" inputmode="tel" maxlength="20" value="${escapeHtml(profile.callPhone)}" required></label></div><p class="admin-form-guidance">Public preview: ${escapeHtml(businessDetails(profile).address)} · ${escapeHtml(businessDetails(profile).phoneDisplay)}</p><button class="admin-primary" type="submit">Save contact and location <span aria-hidden="true">↗</span></button></section></form><section class="admin-panel admin-profile-history"><div class="admin-panel-heading"><span class="admin-kicker">RECENT CHANGES</span><h2>Contact history</h2><p>Restore an earlier saved profile if a contact detail changes by mistake. Website copy rollback does not change these operational details.</p></div>${history.length ? `<div class="admin-profile-history-list">${history.slice(0, 5).map(item => `<div><span>${escapeHtml(dateTime(item.createdAt))} · ${escapeHtml(item.actorEmail)}</span><strong>${escapeHtml(item.after?.street || 'Previous profile')}</strong><button type="button" class="admin-outline" data-profile-restore="${Number(item.id)}">Restore previous</button></div>`).join('')}</div>` : '<p>No contact changes yet.</p>'}</section>`);
@@ -941,18 +1149,9 @@ export function initAdmin() {
     return `<form class="admin-settings-form admin-settings-form--content admin-facts-confirmation" data-admin-form="business-facts"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">SUPER ADMIN</span><h2>Business facts confirmed</h2><p>Turn this on after the owner has approved the opening hours and prices. The website gives those two to search engines only while it is on. The address and phone number come from the business profile and are not affected.</p></div><label class="admin-facts-toggle"><input name="confirmed" type="checkbox" ${settings.business_facts_confirmed === true ? 'checked' : ''}> The owner has confirmed these facts</label><button class="admin-outline" type="submit">Save confirmation</button><p class="admin-section-feedback" role="alert" hidden></p></section></form>`;
   }
 
-  function settingsTabs(view) {
-    if (!superPortal) return '';
-    return `<nav class="admin-settings-tabs" aria-label="Settings">${[['settings', 'Contact details'], ['accounts', 'Team and admins'], ['security', 'My password']].map(([id, label]) => `<button type="button" data-admin-view="${id}" ${id === view ? 'aria-current="page"' : ''}>${label}</button>`).join('')}</nav>`;
-  }
-
   function renderAccounts(users) {
-    const staff = [...users].sort((a, b) => (b.role === 'SUPER_ADMIN') - (a.role === 'SUPER_ADMIN'));
-    const roleName = user => user.role === 'SUPER_ADMIN' ? 'Admin' : 'Staff';
-    const card = user => user.id === state.admin?.id
-      ? `<div class="admin-account-card"><div class="admin-account-card-head"><strong>${escapeHtml(user.displayName || user.email)}</strong><span class="admin-status admin-status--confirmed">${roleName(user)} · You</span></div><p class="admin-form-guidance">${escapeHtml(user.email)}</p></div>`
-      : `<form class="admin-account-card" data-admin-form="staff-account" data-id="${Number(user.id)}"><div class="admin-account-card-head"><strong>${escapeHtml(user.displayName || user.email)}</strong><span class="admin-status ${user.active ? 'admin-status--confirmed' : 'admin-status--cancelled'}">${roleName(user)}${user.active ? '' : ' · Paused'}</span></div><div class="admin-form-row"><label>Name<input name="displayName" value="${escapeHtml(user.displayName)}" maxlength="100" required></label><label>Email<input name="email" type="email" value="${escapeHtml(user.email)}" required></label></div><label>Reset password (optional)<span class="admin-password-wrap"><input name="password" type="password" autocomplete="new-password" minlength="12" placeholder="Leave blank to keep current password"><button type="button" data-admin-action="toggle-field" aria-label="Show replacement password">Show</button></span></label><label class="admin-account-active"><input name="active" type="checkbox" ${user.active ? 'checked' : ''}> Can sign in</label><button class="admin-outline" type="submit">Save account</button></form>`;
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">SETTINGS</span><h1>Team and admins.</h1><p>Give someone their own sign-in, or pause it when they leave.</p></div></section>${settingsTabs('accounts')}<div class="admin-accounts-layout"><section class="admin-panel"><div class="admin-panel-heading"><h2>Add a person</h2></div><form class="admin-account-form" data-admin-form="create-staff"><fieldset class="admin-role-choice"><legend>What they can do</legend><label><input type="radio" name="role" value="STAFF" checked><span><strong>Staff</strong>Bookings, orders, products and draft website wording.</span></label><label><input type="radio" name="role" value="SUPER_ADMIN"><span><strong>Admin</strong>Everything, including publishing and adding people.</span></label></fieldset><label>Name<input name="displayName" autocomplete="off" maxlength="100" required></label><label>Email address<input name="email" type="email" autocomplete="off" required></label><label>Temporary password<span class="admin-password-wrap"><input name="password" type="password" autocomplete="new-password" minlength="12" required placeholder="At least 12 characters"><button type="button" data-admin-action="toggle-field" aria-label="Show temporary password">Show</button></span></label><p class="admin-form-guidance">No email is sent. Give them this password yourself; they choose their own when they first sign in.</p><button class="admin-primary" type="submit">Create account</button></form></section><section class="admin-panel"><div class="admin-panel-heading"><h2>People with access</h2></div><div class="admin-account-list">${staff.map(card).join('')}</div></section></div>`);
+    const staff = users.filter(user => user.role === 'STAFF');
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">SUPER ADMIN / TEAM ACCESS</span><h1>People with access.</h1><p>Create staff sign-ins and update their access when the team changes. Passwords are set here and shared by your own secure channel.</p></div><span class="admin-count-chip">${staff.length} staff accounts</span></section><div class="admin-accounts-layout"><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">NEW ACCOUNT</span><h2>Add a staff member</h2><p>Staff can manage day-to-day bookings, products and availability. Only a Super Admin can manage accounts.</p></div><form class="admin-account-form" data-admin-form="create-staff"><label>Name<input name="displayName" autocomplete="name" maxlength="100" required></label><label>Email address<input name="email" type="email" autocomplete="off" required></label><label>Temporary password<span class="admin-password-wrap"><input name="password" type="password" autocomplete="new-password" minlength="12" required placeholder="At least 12 characters"><button type="button" data-admin-action="toggle-field" aria-label="Show temporary password">Show</button></span></label><p class="admin-form-guidance">No invitation is sent automatically. Share the temporary password privately and ask the person to change it after signing in.</p><button class="admin-primary" type="submit">Create staff account <span aria-hidden="true">↗</span></button></form></section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">CURRENT ACCESS</span><h2>Staff accounts</h2></div><div class="admin-account-list">${staff.length ? staff.map(user => `<form class="admin-account-card" data-admin-form="staff-account" data-id="${Number(user.id)}"><div class="admin-account-card-head"><strong>${escapeHtml(user.displayName || user.email)}</strong><span class="admin-status ${user.active ? 'admin-status--confirmed' : 'admin-status--cancelled'}">${user.active ? 'ACTIVE' : 'PAUSED'}</span></div><div class="admin-form-row"><label>Name<input name="displayName" value="${escapeHtml(user.displayName)}" maxlength="100" required></label><label>Email<input name="email" type="email" value="${escapeHtml(user.email)}" required></label></div><label>Reset password (optional)<span class="admin-password-wrap"><input name="password" type="password" autocomplete="new-password" minlength="12" placeholder="Leave blank to keep current password"><button type="button" data-admin-action="toggle-field" aria-label="Show replacement password">Show</button></span></label><label class="admin-account-active"><input name="active" type="checkbox" ${user.active ? 'checked' : ''}> Staff access active</label><button class="admin-outline" type="submit">Save account</button></form>`).join('') : empty('No staff accounts yet.', 'Add the first staff member using the form beside this list.')}</div></section></div>`);
     for (const user of staff.filter(item => !item.active)) {
       const form = root.querySelector(`[data-admin-form="staff-account"][data-id="${Number(user.id)}"]`);
       if (!form) continue;
@@ -963,7 +1162,7 @@ export function initAdmin() {
       label.firstChild.textContent = 'New temporary password (required to restore access)';
       const guidance = document.createElement('p');
       guidance.className = 'admin-form-guidance';
-      guidance.textContent = 'To restore this account, tick Can sign in and set a new temporary password. They must change it after signing in.';
+      guidance.textContent = 'To restore this account, check Staff access active and set a new temporary password. The staff member must change it after signing in.';
       const feedback = document.createElement('p');
       feedback.className = 'admin-schedule-feedback';
       feedback.setAttribute('role', 'alert');
@@ -1006,7 +1205,8 @@ export function initAdmin() {
 
   async function load(view, restoreNavigationFocus = false) {
     if (state.admin?.mustChangePassword) { renderRequiredPasswordChange(); return; }
-    if (superOnly.includes(view) && !superPortal) return;
+    if (['accounts', 'operations'].includes(view) && !superPortal) return;
+    keepResumedProductDraft();
     const sequence = ++loadSequence;
     const stale = new Error('A newer admin view is loading.');
     const current = async promise => {
@@ -1033,18 +1233,20 @@ export function initAdmin() {
         renderProducts(state.payload.products);
       }
       else if (view === 'orders') {
-        const query = state.selectedOrderId ? `orderId=${state.selectedOrderId}` : `offset=${state.listOffsets.orders || 0}`;
+        const query = state.selectedOrderId ? `orderId=${state.selectedOrderId}` : `offset=${state.listOffsets.orders || 0}${state.orderRequestsOnly ? '&status=REQUESTED' : ''}`;
         const result = await current(api(`/api/admin/orders?${query}`));
         if (!state.selectedOrderId && steppedBack('orders', result.orders?.length)) return load(view, restoreNavigationFocus);
         renderOrders(result.orders || []);
+        if (state.orderRequestsOnly && !state.selectedOrderId) decorateRecordQueue('orders', result.orders?.length || 0);
         if (!state.selectedOrderId) appendListPager('orders', 'orders', result.orders?.length || 0, result.nextOffset);
       }
       else if (view === 'order-quotes') await mountOrderQuotes(root, (...args) => current(api(...args)), shell, superPortal, state.selectedQuoteOrderId);
       else if (view === 'enquiries') {
-        const query = state.selectedEnquiryId ? `enquiryId=${state.selectedEnquiryId}` : `offset=${state.listOffsets.enquiries || 0}`;
+        const query = state.selectedEnquiryId ? `enquiryId=${state.selectedEnquiryId}` : `offset=${state.listOffsets.enquiries || 0}${state.newEnquiriesOnly ? '&status=NEW' : ''}`;
         const result = await current(api(`/api/admin/enquiries?${query}`));
         if (!state.selectedEnquiryId && steppedBack('enquiries', result.enquiries?.length)) return load(view, restoreNavigationFocus);
         renderEnquiries(result.enquiries || []);
+        if (state.newEnquiriesOnly && !state.selectedEnquiryId) decorateRecordQueue('enquiries', result.enquiries?.length || 0);
         if (!state.selectedEnquiryId) appendListPager('enquiries', 'enquiries', result.enquiries?.length || 0, result.nextOffset);
       }
       else if (view === 'notifications') {
@@ -1057,9 +1259,10 @@ export function initAdmin() {
           result.orderNotices?.nextOffset, '.admin-order-notices');
       }
       else if (view === 'body-checkins') {
-        const result = await current(api(`/api/admin/body-checkins?offset=${state.listOffsets['body-checkins'] || 0}`));
+        const result = await current(api(`/api/admin/body-checkins?offset=${state.listOffsets['body-checkins'] || 0}${state.newCheckinsOnly ? '&status=NEW' : ''}`));
         if (steppedBack('body-checkins', result.checkins?.length)) return load(view, restoreNavigationFocus);
         renderBodyCheckins(result.checkins || []);
+        if (state.newCheckinsOnly) decorateRecordQueue('body-checkins', result.checkins?.length || 0);
         appendListPager('body-checkins', 'body-checkins', result.checkins?.length || 0, result.nextOffset);
       }
       else if (view === 'bookings') {
@@ -1077,9 +1280,10 @@ export function initAdmin() {
         const [bookings, services, therapists, upcoming, requested] = await current(Promise.all([allBookings(), api('/api/admin/services'), api('/api/admin/therapists'), api('/api/admin/bookings?upcoming=1'), api(`/api/admin/bookings?requested=1&offset=${state.listOffsets.requested || 0}`)]));
         if (steppedBack('requested', requested.bookings?.length)) return load(view, restoreNavigationFocus);
         renderBookings(bookings, services.services || [], therapists.therapists || [], upcoming.bookings || [], requested.bookings || [], requested.nextOffset);
+        root.querySelector('#admin-requested-title')?.setAttribute('tabindex', '-1');
       }
       else if (view === 'availability') {
-        const [services, therapists, settings, notifications, capacity] = await current(Promise.all([api('/api/admin/services'), api('/api/admin/therapists'), api('/api/admin/settings'), api('/api/admin/notifications').catch(error => ({ enabled: false, loadError: error.message, jobs: [] })), api('/api/admin/booking-capacity')]));
+        const [services, therapists, settings, notifications, capacity] = await current(Promise.all([api('/api/admin/services'), api('/api/admin/therapists?readiness=1'), api('/api/admin/settings'), api('/api/admin/notifications').catch(error => ({ enabled: false, loadError: error.message, jobs: [] })), api('/api/admin/booking-capacity')]));
         renderAvailability(services.services || [], therapists.therapists || [], settings.settings || {}, notifications, therapists.calendarReconciled === true, capacity);
         if (state.capacityDraft != null) { root.querySelector('.admin-capacity-form input[name=capacityRooms]').value = state.capacityDraft; state.capacityDraft = null; }
       } else if (view === 'service-facts') {
@@ -1089,8 +1293,6 @@ export function initAdmin() {
         renderSettings(record.settings || {}, history.history || []);
       }
       else if (view === 'content') await mountContentEditor(root, (...args) => current(api(...args)), shell, notice, superPortal);
-      else if (view === 'treatments') await mountTreatments(root, (...args) => current(api(...args)), shell);
-      else if (view === 'body-questions') await mountBodyQuestions(root, (...args) => current(api(...args)), shell);
       else if (view === 'accounts') renderAccounts((await current(api('/api/admin/users'))).users || []);
       else if (view === 'operations') { shell(operationsPage()); mountOperations(root, state.csrfToken); }
       else if (view === 'security') renderSecurity();
@@ -1110,17 +1312,16 @@ export function initAdmin() {
     }
   }
 
-  function openBookingRecord(id) {
-    const records = root.querySelector('#admin-booking-records');
-    if (records) records.open = true;
-    const card = root.querySelector(`#admin-booking-${Number(id)}`);
-    card?.scrollIntoView({ block: 'start', behavior: 'instant' });
-    const heading = card?.querySelector('h2');
-    if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
-  }
-
   function hasUnsavedBookingDraft() {
     return state.view === 'availability' && Boolean(root.querySelector('.admin-booking-section[data-dirty="true"]'));
+  }
+
+  function leavingUnsavedTherapistRow(control) {
+    const form = control.closest('form[data-admin-form="therapist"]');
+    if (!form) return false;
+    const changed = form.elements.name.value !== form.elements.name.defaultValue
+      || form.elements.active.checked !== form.elements.active.defaultChecked;
+    return changed && !window.confirm('This therapist row has unsaved changes. Leave without saving them?');
   }
 
   window.addEventListener('beforeunload', event => {
@@ -1130,26 +1331,48 @@ export function initAdmin() {
   });
 
   root.addEventListener('click', async event => {
+    const scheduleStart = event.target.closest('[data-schedule-start]');
+    if (scheduleStart) {
+      const form = scheduleStart.closest('form[data-admin-form="booking-schedule"]');
+      form.elements.time.value = scheduleStart.dataset.scheduleStart;
+      form.querySelectorAll('[data-schedule-start]').forEach(button => button.setAttribute('aria-pressed', String(button === scheduleStart)));
+      form.querySelector('.admin-schedule-slot-status').textContent = `${scheduleStart.dataset.scheduleStart} selected. Save the appointment change to recheck this start.`;
+      form.querySelector('button[type="submit"]').disabled = false;
+      return;
+    }
+    const scheduleRefresh = event.target.closest('[data-schedule-refresh]');
+    if (scheduleRefresh) { await refreshSchedulePreview(scheduleRefresh.closest('form[data-admin-form="booking-schedule"]')); return; }
+    const scheduleSummary = event.target.closest('.admin-reschedule > summary');
+    if (scheduleSummary && !scheduleSummary.parentElement.open) setTimeout(() => refreshSchedulePreview(scheduleSummary.parentElement.querySelector('form')), 0);
     const calendarView = event.target.closest('[data-calendar-view]');
     const calendarMove = event.target.closest('[data-calendar-move]');
     const calendarToday = event.target.closest('[data-calendar-today]');
-    const calendarDay = event.target.closest('[data-calendar-day]');
+    const calendarDay = event.target.closest('button[data-calendar-day]');
     if (calendarView || calendarMove || calendarToday || calendarDay) {
-      if (calendarView) calendarUi.view = calendarView.dataset.calendarView;
-      else if (calendarMove) calendarUi.anchor = moveCalendar(calendarUi.anchor, calendarUi.view, Number(calendarMove.dataset.calendarMove));
-      else if (calendarToday) calendarUi.anchor = todayIso();
+      if (calendarView) {
+        if (calendarView.dataset.calendarView === 'month' && calendarUi.view !== 'month') calendarUi.preferredDay = Number(calendarUi.anchor.slice(-2));
+        calendarUi.view = calendarView.dataset.calendarView;
+      }
+      else if (calendarMove) calendarUi.anchor = moveCalendar(calendarUi.anchor, calendarUi.view, Number(calendarMove.dataset.calendarMove), calendarUi.preferredDay);
+      else if (calendarToday) { calendarUi.anchor = todayIso(); calendarUi.preferredDay = Number(calendarUi.anchor.slice(-2)); }
       else if (calendarDay) {
         calendarUi.view = 'day'; calendarUi.anchor = calendarDay.dataset.calendarDay;
+        calendarUi.preferredDay = Number(calendarUi.anchor.slice(-2));
         if (calendarDay.closest('.admin-upcoming-queue')) { calendarUi.status = 'all'; calendarUi.therapist = 'all'; }
       }
       await load('bookings');
-      if (calendarDay?.dataset.openBooking) openBookingRecord(calendarDay.dataset.openBooking);
-      else root.querySelector('#admin-calendar-title')?.focus({ preventScroll: true });
+      const calendarTitle = root.querySelector('#admin-calendar-title');
+      calendarTitle?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      calendarTitle?.focus({ preventScroll: true });
       return;
     }
     const calendarBooking = event.target.closest('[data-calendar-booking]');
     if (calendarBooking) {
-      openBookingRecord(calendarBooking.dataset.calendarBooking);
+      const records = root.querySelector('#admin-booking-records');
+      if (records) records.open = true;
+      const card = root.querySelector(`#admin-booking-${Number(calendarBooking.dataset.calendarBooking)}`);
+      card?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      card?.querySelector('h2')?.focus({ preventScroll: true });
       return;
     }
     const enquiryOpen = event.target.closest('[data-admin-enquiry-open]');
@@ -1163,11 +1386,11 @@ export function initAdmin() {
       return;
     }
     const allEnquiries = event.target.closest('[data-admin-enquiries-all]');
-    if (allEnquiries) { state.selectedEnquiryId = null; state.listOffsets.enquiries = 0; await load('enquiries', true); return; }
+    if (allEnquiries) { state.newEnquiriesOnly = false; state.selectedEnquiryId = null; state.listOffsets.enquiries = 0; await load('enquiries', true); return; }
     const orderOpen = event.target.closest('[data-admin-order-open]');
-    if (orderOpen) { state.selectedOrderId = Number(orderOpen.dataset.adminOrderOpen); await load('orders', true); root.querySelector(`#admin-order-${state.selectedOrderId}`)?.scrollIntoView({ block: 'start' }); const heading = root.querySelector(`#admin-order-${state.selectedOrderId} h2`); if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); } return; }
+    if (orderOpen) { state.orderRequestsOnly = false; state.selectedOrderId = Number(orderOpen.dataset.adminOrderOpen); await load('orders', true); root.querySelector(`#admin-order-${state.selectedOrderId}`)?.scrollIntoView({ block: 'start' }); const heading = root.querySelector(`#admin-order-${state.selectedOrderId} h2`); if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); } return; }
     const allOrders = event.target.closest('[data-admin-orders-all]');
-    if (allOrders) { state.selectedOrderId = null; state.listOffsets.orders = 0; await load('orders', true); return; }
+    if (allOrders) { state.orderRequestsOnly = false; state.selectedOrderId = null; state.listOffsets.orders = 0; await load('orders', true); return; }
     const noticeFilter = event.target.closest('[data-admin-notice-filter]');
     if (noticeFilter) {
       const fromOverview = !!noticeFilter.closest('.admin-stat-card, .admin-next-card');
@@ -1230,8 +1453,13 @@ export function initAdmin() {
     }
     const view = event.target.closest('[data-admin-view]');
     if (view) {
+      if (leavingUnsavedTherapistRow(view)) return;
       if (hasUnsavedBookingDraft() && !window.confirm('You have unsaved Booking setup changes. Leave without saving them?')) return;
       const section = view.dataset.adminView;
+      if (section === 'products') state.productStockOnly = view.hasAttribute('data-admin-stock-queue');
+      if (section === 'orders' && !('orderRecoveryReload' in view.dataset)) state.orderRequestsOnly = view.hasAttribute('data-admin-order-queue');
+      if (section === 'enquiries') state.newEnquiriesOnly = view.hasAttribute('data-admin-new-queue');
+      if (section === 'body-checkins') state.newCheckinsOnly = view.hasAttribute('data-admin-new-queue');
       // The recovery button after a rejected order save reloads the same page or linked order.
       if (!('orderRecoveryReload' in view.dataset)) {
         if (section === 'orders') state.selectedOrderId = null;
@@ -1239,20 +1467,57 @@ export function initAdmin() {
         if (section === 'notifications') state.notificationIssuesOnly = false;
         (sectionLists[section] || []).forEach(kind => { state.listOffsets[kind] = 0; });
       }
-      await load(view.dataset.adminView, true); return;
+      const loaded = await load(view.dataset.adminView, true);
+      if (loaded && section === 'products' && state.productStockOnly) focusQueueRecord();
+      if (loaded && ((section === 'orders' && state.orderRequestsOnly) || (section === 'enquiries' && state.newEnquiriesOnly) || (section === 'body-checkins' && state.newCheckinsOnly))) focusQueueRecord();
+      if (loaded && section === 'bookings' && view.hasAttribute('data-admin-booking-queue')) {
+        const heading = root.querySelector('#admin-requested-title');
+        heading?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        heading?.focus({ preventScroll: true });
+      }
+      if (loaded && view.dataset.adminView === 'service-facts' && view.dataset.therapistId) {
+        const factsForm = root.querySelector('.admin-service-facts-form');
+        const chooser = factsForm?.elements.therapistId;
+        if (chooser) {
+          factsForm.elements.kind.value = 'THERAPIST_ELIGIBILITY';
+          factsForm.elements.kind.dispatchEvent(new Event('change'));
+          chooser.value = view.dataset.therapistId;
+          factsForm.scrollIntoView({ block: 'start', behavior: 'instant' });
+          chooser.focus({ preventScroll: true });
+        }
+      }
+      return;
     }
     const product = event.target.closest('[data-product-id]');
     const galleryButton = event.target.closest('[data-gallery-action]');
     if (galleryButton) { changeGallery(galleryButton.closest('form'), galleryButton.dataset.galleryAction, Number(galleryButton.dataset.index)); return; }
-    const productPlace = event.target.closest('[data-product-remove], [data-product-return]');
-    if (productPlace) { await changeProductPlace(productPlace); return; }
-    if (product) { state.selectedProductId = Number(product.dataset.productId); renderProducts(state.payload.products || []); return; }
+    if (product) { keepResumedProductDraft(); state.selectedProductId = Number(product.dataset.productId); renderProducts(state.payload.products || []); return; }
     const action = event.target.closest('[data-admin-action]')?.dataset.adminAction;
+    if (action === 'show-all-queue') {
+      const section = event.target.closest('[data-queue-view]')?.dataset.queueView;
+      if (section === 'products') state.productStockOnly = false;
+      if (section === 'orders') state.orderRequestsOnly = false;
+      if (section === 'enquiries') state.newEnquiriesOnly = false;
+      if (section === 'body-checkins') state.newCheckinsOnly = false;
+      if (section) { (sectionLists[section] || []).forEach(kind => { state.listOffsets[kind] = 0; }); await load(section, true); const heading = root.querySelector('.admin-page-heading h1'); if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); } }
+      return;
+    }
+    if (action === 'check-product-save') { await checkProductSave(); return; }
+    if (action === 'resume-product-draft') { resumeProductDraft(); return; }
+    if (action === 'go-therapist-calendar') {
+      if (leavingUnsavedTherapistRow(event.target)) return;
+      const id = Number(event.target.closest('[data-therapist-id]')?.dataset.therapistId);
+      const calendar = root.querySelector(`[data-therapist-calendar="${id}"]`);
+      const heading = calendar?.querySelector('h3');
+      calendar?.scrollIntoView({ block: 'start', behavior: 'instant' });
+      if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+      return;
+    }
     if (action === 'toggle-field') {
       const input = event.target.closest('.admin-password-wrap')?.querySelector('input');
       if (input) { input.type = input.type === 'password' ? 'text' : 'password'; event.target.textContent = input.type === 'password' ? 'Show' : 'Hide'; event.target.setAttribute('aria-label', `${input.type === 'password' ? 'Show' : 'Hide'} ${input.name.replace(/([A-Z])/g, ' $1').toLowerCase()}`); event.target.setAttribute('aria-pressed', String(input.type === 'text')); }
     }
-    if (action === 'new-product') { state.selectedProductId = null; root.querySelector('.admin-detail-panel').innerHTML = productForm(null); root.querySelector('form[data-admin-form="product"] button[type="submit"]')?.insertAdjacentHTML('beforebegin', '<p class="admin-product-save-feedback" role="alert" hidden></p>'); root.querySelector('input[name=name]')?.focus(); }
+    if (action === 'new-product') { keepResumedProductDraft(); if (state.productStockOnly) { state.productStockOnly = false; renderProducts(state.payload.products || []); } state.selectedProductId = null; root.querySelector('.admin-detail-panel').innerHTML = productForm(null); root.querySelector('form[data-admin-form="product"] button[type="submit"]')?.insertAdjacentHTML('beforebegin', '<p class="admin-product-save-feedback" role="alert" hidden></p>'); root.querySelector('input[name=name]')?.focus(); }
     if (action === 'add-closed-date') {
       const field = root.querySelector('.admin-booking-setup input[name=newClosedDate]');
       const feedback = root.querySelector('.admin-closed-draft');
@@ -1296,7 +1561,7 @@ export function initAdmin() {
       } catch (error) { detail.textContent = `Could not load this appointment: ${error.message}`; }
     }
     if (action === 'view-notification-booking') {
-      const detail = event.target.closest('.admin-notification-record')?.querySelector('.admin-notification-booking-detail');
+      const detail = event.target.closest('.admin-notification-record, .admin-body-checkin')?.querySelector('.admin-notification-booking-detail');
       if (!detail) return;
       detail.textContent = 'Loading appointment details…';
       try {
@@ -1316,9 +1581,14 @@ export function initAdmin() {
   });
 
   root.addEventListener('change', event => {
+    if (event.target.closest('form[data-admin-form="booking-schedule"]') && event.target.matches('[name="serviceId"], [name="therapistId"], [name="date"]')) {
+      refreshSchedulePreview(event.target.closest('form'), true);
+      return;
+    }
     const calendarFilter = event.target.closest('[data-calendar-filter]');
     if (calendarFilter && calendarUi.cache) {
       calendarUi[calendarFilter.dataset.calendarFilter] = calendarFilter.value;
+      notice('');
       renderBookings(calendarUi.cache.items, calendarUi.cache.services, calendarUi.cache.therapists, calendarUi.cache.upcoming, calendarUi.cache.requested, calendarUi.cache.requestedNextOffset);
       root.querySelector(`[data-calendar-filter="${calendarFilter.dataset.calendarFilter}"]`)?.focus();
       return;
@@ -1357,11 +1627,20 @@ export function initAdmin() {
   });
 
   root.addEventListener('input', event => {
+    if (event.target.matches('form[data-admin-form="booking-schedule"] [name="time"]')) {
+      const form = event.target.closest('form');
+      form.querySelector('button[type="submit"]').disabled = !event.target.value;
+      form.querySelectorAll('[data-schedule-start]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.scheduleStart === event.target.value)));
+      if (event.target.value && !form.querySelector('[data-schedule-start][aria-pressed="true"]')) form.querySelector('.admin-schedule-slot-status').textContent = 'This manually entered time is not shown as available. Save will recheck every rule and may reject it.';
+      return;
+    }
     if (event.target.matches('form[data-admin-form="product"] input[name="photoAlt"], [data-gallery-alt]')) event.target.setCustomValidity('');
-    const productEditor = event.target.closest('form[data-admin-form="product"]');
-    if (productEditor) productEditor.dataset.changed = '';
-    const form = event.target.closest('form[data-admin-form=weekly-hours], form[data-admin-form=live-booking]');
+    const form = event.target.closest('form[data-admin-form=weekly-hours], form[data-admin-form=live-booking], form[data-admin-form=therapist-create]');
     if (form) markBookingDraft(form);
+    if (form?.dataset.adminForm === 'therapist-create') {
+      root.querySelector('.admin-service-created[data-created-therapist-id]')?.remove();
+      form.querySelector('.admin-section-state').textContent = 'Not yet added';
+    }
   });
 
   root.addEventListener('submit', async event => {
@@ -1371,7 +1650,9 @@ export function initAdmin() {
     if (!form.reportValidity()) return;
     const kind = form.dataset.adminForm;
     const button = form.querySelector('button[type=submit]');
+    let submittedProductDraft = null;
     if (button) button.disabled = true;
+    if (kind === 'therapist-create') form.querySelector('.admin-section-state').textContent = 'Saving therapist…';
     try {
       if (kind === 'login') {
         const credentials = new FormData(form);
@@ -1391,8 +1672,8 @@ export function initAdmin() {
       } else if (kind === 'create-staff') {
         if (!superPortal) return;
         const data = new FormData(form);
-        await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ displayName: String(data.get('displayName') || '').trim(), email: String(data.get('email') || '').trim(), password: String(data.get('password') || ''), role: data.get('role'), active: true }) });
-        await load('accounts'); notice(data.get('role') === 'SUPER_ADMIN' ? 'Admin account created. They sign in at /super-admin with the temporary password.' : 'Staff account created. They sign in at /admin with the temporary password.');
+        await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ displayName: String(data.get('displayName') || '').trim(), email: String(data.get('email') || '').trim(), password: String(data.get('password') || ''), role: 'STAFF', active: true }) });
+        await load('accounts'); notice('Staff account created. Share the temporary password privately; no invitation was sent.');
       } else if (kind === 'staff-account') {
         if (!superPortal) return;
         const data = new FormData(form);
@@ -1443,14 +1724,14 @@ export function initAdmin() {
           field.setCustomValidity('Describe the product photo before saving.'); field.reportValidity(); return;
         }
         if (photos[0] && !photos[0].alt) photos[0].alt = String(data.get('name')).trim().slice(0, 160);
-        const payload = { name: String(data.get('name')).trim(), cat: data.get('cat'), desc: String(data.get('desc') || '').trim(), price: data.get('price') === '' ? null : Number(data.get('price')), stockStatus: data.get('stockStatus'), stockQuantity: data.get('stockQuantity') === '' ? null : Number(data.get('stockQuantity')) };
-        // An untouched tick box is left out, so saving other details cannot undo a removal made by someone else.
-        for (const field of ['active', 'featured']) if (!form.dataset.id || form.elements[field].checked !== form.elements[field].defaultChecked) payload[field] = data.has(field);
+        const payload = { name: String(data.get('name')).trim(), cat: data.get('cat'), desc: String(data.get('desc') || '').trim(), price: data.get('price') === '' ? null : Number(data.get('price')), stockStatus: data.get('stockStatus'), stockQuantity: data.get('stockQuantity') === '' ? null : Number(data.get('stockQuantity')), active: data.has('active'), featured: data.has('featured') };
         const id = form.dataset.id;
         const wasFeatured = state.payload.products?.find(item => item.id === Number(id))?.featured === true;
+        submittedProductDraft = productDraftOf(form, photos);
         const saved = await saveProductWithPhotos(form, photos, images => api(id ? `/api/admin/products/${id}` : '/api/admin/products', { method: id ? 'PATCH' : 'POST', body: JSON.stringify({ ...payload, images }) }));
+        if (form.dataset.productRecoveryDraft === 'true' || (state.productRecovery?.checked && state.productRecovery.draft.id && Number(saved.id) === Number(state.productRecovery.draft.id))) state.productRecovery = null;
         state.selectedProductId = Number(saved.id); await load('products');
-        notice(saved.active === false ? 'Product saved. It is under Removed products, so visitors cannot see it. Choose Bring back to return it to the Shop.' : saved.spotlightCleared || (wasFeatured && !data.has('featured'))
+        notice(saved.spotlightCleared || (wasFeatured && !payload.featured)
           ? 'Product saved. The Shop spotlight returned to an automatic eligible choice.'
           : saved.spotlightSelected
           ? 'Product saved. This is now the single Shop spotlight choice.'
@@ -1540,6 +1821,17 @@ export function initAdmin() {
         state.rescheduledBookingId = Number(form.dataset.id);
         state.bookingCommunication = { bookingId: Number(form.dataset.id), message: updated.communication?.customer ? 'Revised appointment email queued; delivery is not yet verified. Confirm the new request and review Notifications.' : 'No revised appointment email was queued. Contact the client directly before confirming the new request.' };
         await load('bookings'); notice(`Appointment changed and returned to Requested. ${state.bookingCommunication.message}`);
+      } else if (kind === 'therapist-create') {
+        const otherDraft = root.querySelector('.admin-booking-section[data-dirty="true"]:not([data-admin-form="therapist-create"])');
+        if (otherDraft) { showBookingSectionError(form, new Error('Save the other Booking setup changes before adding this therapist.')); return; }
+        const name = String(new FormData(form).get('name') || '').trim();
+        const created = await api('/api/admin/therapists', { method: 'POST', body: JSON.stringify({ name }) });
+        state.createdTherapistId = Number(created.id);
+        state.therapistResultKind = 'created';
+        if (await load('availability')) {
+          focusTherapistResult();
+          notice('Therapist added as inactive. Set the calendar and propose treatment eligibility for review.');
+        }
       } else if (kind === 'service' || kind === 'therapist') {
         if (hasUnsavedBookingDraft()) { showBookingSectionError(form, new Error('Save therapist calendars, weekly hours, closed dates or live switch changes before updating this treatment or therapist.')); return; }
         const data = new FormData(form);
@@ -1616,6 +1908,25 @@ export function initAdmin() {
         if (feedback && refreshed !== undefined) { feedback.tabIndex = -1; feedback.focus({ preventScroll: true }); feedback.scrollIntoView({ block: 'nearest' }); }
       }
     } catch (error) {
+      if (kind === 'product' && error.productOutcomeUncertain && submittedProductDraft) {
+        state.productRecovery = { draft: submittedProductDraft, checked: false, checkError: false, possibleMatches: 0 };
+        if (form.isConnected) form.dataset.productRecoveryDraft = 'true';
+        if (state.view === 'products') {
+          root.querySelector('.admin-product-recovery')?.remove();
+          root.querySelector('.admin-page-heading')?.insertAdjacentHTML('afterend', productRecoveryBanner());
+        }
+      }
+      if (kind === 'therapist-create') {
+        const name = String(new FormData(form).get('name') || '').trim();
+        if (name && (error.code === 'THERAPIST_EXISTS' || error.status === 503 || !error.status)) {
+          await recoverTherapistCreate(form, name, error);
+          return;
+        }
+        showBookingSectionError(form, error);
+        const feedback = form.querySelector('.admin-section-feedback');
+        if (feedback) { feedback.tabIndex = -1; feedback.focus({ preventScroll: true }); }
+        return;
+      }
       if (['service', 'therapist'].includes(kind) && error.code === 'CAPABILITY_CONFLICT' && Array.isArray(error.details?.affectedBookings)) {
         form.querySelector('.admin-service-conflicts')?.remove();
         const panel = document.createElement('div');
@@ -1656,10 +1967,22 @@ export function initAdmin() {
           : orderConflict
             ? `Order ${form.dataset.reference || `#${form.dataset.id}`} was not updated. ${error.message}`
             : error.message;
-        notice(kind === 'order' && form.isConnected ? '' : failureMessage, 'error');
+        notice((kind === 'order' && form.isConnected) || (kind === 'product' && (form.isConnected || error.productOutcomeUncertain && state.view === 'products')) ? '' : failureMessage, 'error');
         if (kind === 'product') {
           const feedback = form.querySelector('.admin-product-save-feedback');
-          if (feedback) { feedback.textContent = failureMessage; feedback.hidden = false; feedback.scrollIntoView({ block: 'nearest' }); feedback.tabIndex = -1; feedback.focus({ preventScroll: true }); }
+          if (feedback && form.isConnected) {
+            feedback.textContent = failureMessage;
+            feedback.hidden = false;
+            if (error.productOutcomeUncertain) {
+              const check = document.createElement('button');
+              check.type = 'button'; check.className = 'admin-soft-link'; check.dataset.adminAction = 'check-product-save'; check.textContent = 'Check Products ↻';
+              feedback.after(check);
+            }
+            feedback.scrollIntoView({ block: 'nearest' }); feedback.tabIndex = -1; feedback.focus({ preventScroll: true });
+          } else if (error.productOutcomeUncertain && state.view === 'products') {
+            const heading = root.querySelector('#admin-product-recovery-title');
+            if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); heading.scrollIntoView({ block: 'nearest' }); }
+          }
         }
         if (kind === 'settings' || kind === 'business-facts') {
           const feedback = form.querySelector('.admin-section-feedback');
@@ -1694,10 +2017,11 @@ export function initAdmin() {
             }
             feedback.hidden = false;
           }
+          if (kind === 'booking-schedule' && error.status === 409) await refreshSchedulePreview(form, true);
         }
       }
     } finally {
-      if (button?.isConnected) button.disabled = false;
+      if (button?.isConnected) button.disabled = kind === 'booking-schedule' ? !form.elements.time.value : kind === 'product' && Boolean(state.productRecovery) && form.dataset.productRecoveryDraft === 'true' && !state.productRecovery.checked;
     }
   });
 

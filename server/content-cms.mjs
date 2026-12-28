@@ -19,7 +19,8 @@ const faqContradictionCopy = /\b(?:no|not|never|cannot|can't|won't|without|only|
 // This catches clear factual/clinical promises before the human reviewer can
 // attest ordinary editorial copy. It is intentionally conservative; the
 // separate per-field attestation remains required for semantic judgment.
-const unsupportedClaimCopy = /\b(cures?|heals?|prevents?|guarantees?|detox(?:ifies)?|eliminates? toxins|male and female therapists|sunnah healing|inflammation|anti[- ]inflammatory|chronic pain|pain relief|medical(?:ly)? proven|clinically proven|immunity|immune (?:system|response)|headaches?|migraines?|lower back|discomfort|blood flow|circulation|fatigue|symptoms?|boosts?|soothes?|alleviates?)\b|\b(?:reliev\w*|reduc\w*|treat\w*|alleviat\w*|eas\w*|improv\w*|helps? with|supports?)\s+(?:(?:\w+\s+){0,3})(?:pain|symptoms?|inflammation|stress|anxiety|illness|disease|injur\w*|immun\w*|headache\w*|discomfort|circulation|recovery)\b|\bR\s?\d{2,}\b|\b\d+\s*(?:cups?|minutes? of massage)\b/i;
+const unsupportedClaimCopy = /\b(?:cure(?:s|d)?|heal(?:s|ed|ing)?|prevent(?:s|ed|ing)?|guarantee(?:s|d)?|detox\w*|treat(?:s|ed|ing)?|eliminat\w*\s+toxins?|remov\w*\s+toxins?|toxins?|male and female therapists|sunnah healing|inflammation|anti[- ]inflammatory|chronic pain|pain relief|medical(?:ly)? proven|clinically proven|immunity|immune (?:system|response)|headaches?|migraines?|lower back|discomfort|blood flow|blood pressure|circulation|fatigue|symptoms?|boosts?|soothes?|alleviates?|good for (?:back )?pain|includes?\s+(?:a\s+)?(?:free\s+)?massage)\b|\b(?:reliev\w*|reduc\w*|alleviat\w*|eas\w*|improv\w*|helps? with|supports?)\s+(?:(?:\w+\s+){0,3})(?:pain|symptoms?|inflammation|stress|anxiety|illness|disease|injur\w*|immun\w*|headache\w*|discomfort|circulation|recovery)\b|\b(?:R|ZAR)\s*\d[\d, .]*\b|\b\d[\d, .]*\s*(?:rands?|cups?|minutes? of massage)\b/i;
+const hasUnsupportedClaim = value => unsupportedClaimCopy.test(String(value || '').normalize('NFKC').replace(/\s+/gu, ' '));
 const safeRootDefaults = {
   home_hero_title: 'Casa Hijama', home_hero_body: 'Ask the Casa Hijama team about current treatments and visits.',
   shop_intro: 'Explore the current collection and ask the team about availability.',
@@ -57,7 +58,7 @@ function validatePatch(input, complete = false) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw bad('Choose content fields to save.');
   const keys = Object.keys(input);
   if ((!keys.length && !complete) || keys.some(key => !contentKeys.includes(key))) throw bad('Choose valid content fields.');
-  if (!complete && keys.some(key => protectedEditorialKeys.has(key))) {
+  if (!complete && keys.some(key => protectedEditorialKeys.has(key) || key === 'footer_contact_blurb')) {
     throw bad('Treatment guidance and appointment facts need a separate review before publishing.');
   }
   const result = {};
@@ -71,7 +72,7 @@ function validatePatch(input, complete = false) {
     if (key === 'film_choice' && !approvedFramingFields.get(key).has(result[key])) throw bad('Choose one of the films that come with the website.');
     if (faqQuestion.test(key) && !approvedFramingFields.get(key)?.has(result[key])) throw bad(`${key} must use an approved question for its assigned topic.`);
     if (faqNote.test(key) && (faqFactCopy.test(result[key]) || faqContradictionCopy.test(result[key]))) throw bad(`${key} must be a general line consistent with the generated answer. Business, service and clinical facts come from their own reviewed sources.`);
-    if (homeBridgeField.test(key) && (unsupportedClaimCopy.test(result[key]) || homeBridgeClaimCopy.test(result[key]))) throw bad(`${key} must be ordinary framing, not a review, religious, treatment or price claim. Use the reviewed fact source instead.`);
+    if (homeBridgeField.test(key) && (hasUnsupportedClaim(result[key]) || homeBridgeClaimCopy.test(result[key]))) throw bad(`${key} must be ordinary framing, not a review, religious, treatment or price claim. Use the reviewed fact source instead.`);
     if (key === 'treatment_hero_image' && !mediaFields.get(key).has(result[key])) throw bad('Choose an approved built-in treatment image. Uploaded images need a separate review.');
     if (mediaFields.has(key) && !mediaFields.get(key).has(result[key]) && !mediaPathParts(result[key])) throw bad(`Choose an approved image for ${key.replaceAll('_', ' ')}.`);
     if (approvedFramingFields.has(key) && !approvedFramingFields.get(key).has(result[key])) throw bad(`Choose an approved phrase for ${key.replaceAll('_', ' ')}.`);
@@ -102,7 +103,7 @@ async function currentVersion(connection, lock = false) {
 }
 
 async function draftRow(connection, lock = false) {
-  const [[row]] = await connection.query(`SELECT base_version_id,revision,draft_json,source_snapshot_json,previewed_revision,previewed_sources_json,updated_by,updated_at FROM site_content_drafts WHERE id=1${lock ? ' FOR UPDATE' : ''}`);
+  const [[row]] = await connection.query(`SELECT base_version_id,revision,draft_json,source_snapshot_json,previewed_revision,previewed_sources_json,updated_by,field_authors_json,updated_at FROM site_content_drafts WHERE id=1${lock ? ' FOR UPDATE' : ''}`);
   if (!row) throw new Error('Casa content draft was not initialized');
   return row;
 }
@@ -132,11 +133,12 @@ async function assertUploadedMedia(connection, content) {
 }
 
 /** Old wording that nobody reviewed or changed shows as the safe default. Anything staff changed shows exactly as saved. */
-function visibleContent(raw, published) {
+function visibleContent(raw, published, fieldAuthors = {}) {
   const content = normalizeExtendedContent(parseObject(raw));
   const live = normalizeExtendedContent(parseObject(published.snapshot_json));
   const reviewed = parseObject(published.review_evidence_json);
-  for (const key of newlyEditableKeys) if (!reviewed[key] && content[key] === live[key]) content[key] = extendedContentDefaults[key];
+  const authors = parseObject(fieldAuthors);
+  for (const key of newlyEditableKeys) if (!reviewed[key] && (!authors[key] || content[key] === live[key])) content[key] = extendedContentDefaults[key];
   return content;
 }
 
@@ -168,10 +170,13 @@ export async function ensureContentCmsSchema(connection) {
     previewed_revision BIGINT NULL,
     previewed_sources_json JSON NULL,
     updated_by INT NULL,
+    field_authors_json JSON NULL,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB`);
   const [sourceColumn] = await connection.query("SHOW COLUMNS FROM site_content_drafts LIKE 'source_snapshot_json'");
   if (!sourceColumn.length) await connection.query('ALTER TABLE site_content_drafts ADD COLUMN source_snapshot_json JSON NULL');
+  const [authorsColumn] = await connection.query("SHOW COLUMNS FROM site_content_drafts LIKE 'field_authors_json'");
+  if (!authorsColumn.length) await connection.query('ALTER TABLE site_content_drafts ADD COLUMN field_authors_json JSON NULL');
   const [previewRevisionColumn] = await connection.query("SHOW COLUMNS FROM site_content_drafts LIKE 'previewed_revision'");
   if (!previewRevisionColumn.length) await connection.query('ALTER TABLE site_content_drafts ADD COLUMN previewed_revision BIGINT NULL');
   const [previewSourceColumn] = await connection.query("SHOW COLUMNS FROM site_content_drafts LIKE 'previewed_sources_json'");
@@ -197,7 +202,7 @@ export async function contentStatus(db) {
   return {
     published: { versionId: Number(published.id), updatedAt: published.created_at,
       content: visibleContent(published.snapshot_json, published) },
-    draft: { content: visibleContent(draft.draft_json, published), revision: Number(draft.revision), baseVersionId: Number(draft.base_version_id), previewedRevision: draft.previewed_revision == null ? null : Number(draft.previewed_revision), updatedAt: draft.updated_at },
+    draft: { content: visibleContent(draft.draft_json, published, draft.field_authors_json), revision: Number(draft.revision), baseVersionId: Number(draft.base_version_id), previewedRevision: draft.previewed_revision == null ? null : Number(draft.previewed_revision), updatedAt: draft.updated_at },
     sources: { current: currentSources, reviewed: reviewedSources, changed: changedSources, needsReview: changedSources.length > 0 },
     history: history.map(row => ({ id: Number(row.id), reason: row.reason, sourceVersionId: row.source_version_id == null ? null : Number(row.source_version_id), createdAt: row.created_at, actor: row.actor || 'System' })),
   };
@@ -216,7 +221,10 @@ export async function safePublicContent(db) {
   const raw = parseObject(version.snapshot_json);
   const reviewed = parseObject(version.review_evidence_json);
   const safe = {};
-  for (const key of contentKeys) safe[key] = reviewed[key] ? raw[key] : publicContentDefaults[key];
+  for (const key of contentKeys) {
+    const unsafeImportedCopy = newlyEditableKeys.has(key) && !mediaFields.has(key) && hasUnsupportedClaim(raw[key]);
+    safe[key] = reviewed[key] && !unsafeImportedCopy ? raw[key] : publicContentDefaults[key];
+  }
   const content = normalizeExtendedContent(safe);
   // A read that began before a publish lands in the discarded map, so it can never be served afterwards.
   cache.set(db, { content, until: Date.now() + publicCacheMs });
@@ -242,20 +250,19 @@ export async function saveContentDraft(db, input, adminId) {
     if (Number(draft.revision) !== revision(input) || Number(draft.base_version_id) !== Number(published.id)) {
       throw new HttpError(409, 'CONTENT_CONFLICT', 'Content changed since you opened it. Reload the editor to review the latest version.');
     }
-    const content = { ...visibleContent(draft.draft_json, published), ...patch };
+    const before = visibleContent(draft.draft_json, published, draft.field_authors_json);
+    const content = { ...before, ...patch };
+    const authors = parseObject(draft.field_authors_json);
+    for (const key of Object.keys(patch)) if (content[key] !== before[key]) authors[key] = Number(adminId);
     validateHomeBridgeCards(content);
-    // A draft with no pending wording starts fresh, so it is written against today's linked facts.
-    const before = visibleContent(draft.draft_json, published);
-    const live = visibleContent(published.snapshot_json, published);
-    const pending = contentKeys.some(key => before[key] !== live[key]);
-    const sourceSnapshot = draft.source_snapshot_json && pending
+    const sourceSnapshot = draft.source_snapshot_json
       ? JSON.stringify(parseObject(draft.source_snapshot_json))
       : JSON.stringify(await contentSourceSnapshot(connection));
     if (Object.hasOwn(patch, 'treatment_hero_image_alt') && patch.treatment_hero_image_alt !== treatmentHeroAltForImage(content.treatment_hero_image)) throw bad('Choose the approved description for the selected treatment image.');
     content.treatment_hero_image_alt = treatmentHeroAltForImage(content.treatment_hero_image);
     await assertUploadedMedia(connection, content);
-    await connection.execute('UPDATE site_content_drafts SET draft_json=?,source_snapshot_json=?,previewed_revision=NULL,previewed_sources_json=NULL,revision=revision+1,updated_by=? WHERE id=1',
-      [JSON.stringify(content), sourceSnapshot, adminId]);
+    await connection.execute('UPDATE site_content_drafts SET draft_json=?,source_snapshot_json=?,previewed_revision=NULL,previewed_sources_json=NULL,revision=revision+1,updated_by=?,field_authors_json=? WHERE id=1',
+      [JSON.stringify(content), sourceSnapshot, adminId, JSON.stringify(authors)]);
     return { content, revision: Number(draft.revision) + 1, baseVersionId: Number(published.id) };
   });
 }
@@ -288,7 +295,7 @@ export async function observeContentPreview(db) {
     }
     await connection.execute('UPDATE site_content_drafts SET previewed_revision=?,previewed_sources_json=? WHERE id=1',
       [Number(draft.revision), JSON.stringify(currentSources)]);
-    return { content: visibleContent(draft.draft_json, published), revision: Number(draft.revision),
+    return { content: visibleContent(draft.draft_json, published, draft.field_authors_json), revision: Number(draft.revision),
       publishedVersionId: Number(published.id), sources: { current: currentSources, reviewed: parseObject(draft.source_snapshot_json) } };
   });
 }
@@ -306,10 +313,14 @@ export async function publishContentDraft(db, input, actor) {
     if (changedSources.length) throw new HttpError(409, 'CONTENT_SOURCES_STALE',
       'Business profile, treatment facts or product catalogue changed since this draft was reviewed. Refresh linked data, reopen the private preview, then publish.',
       { changedSources });
-    const content = validatePatch(visibleContent(draft.draft_json, published), true);
+    const content = validatePatch(visibleContent(draft.draft_json, published, draft.field_authors_json), true);
     const previous = visibleContent(published.snapshot_json, published);
     const changed = contentKeys.filter(key => content[key] !== previous[key]);
     if (!changed.length) throw bad('There are no changed fields to review.');
+    const authors = parseObject(draft.field_authors_json);
+    if (changed.some(key => !Number.isSafeInteger(Number(authors[key])) || Number(authors[key]) <= 0 || Number(authors[key]) === Number(actor.id))) {
+      throw new HttpError(403, 'DISTINCT_REVIEWER_REQUIRED', 'A different Staff member must propose every changed field before you can publish. Revise and save any older draft field whose author is unknown.');
+    }
     if (changed.some(key => homeBridgeField.test(key)) && input?.bridgeContextReviewed !== true) throw bad('Review the complete Home Google cards and pricing frame against current linked facts before publishing.');
     const linkedFrames = changed.some(key => faqQuestion.test(key) || faqNote.test(key) || homeBridgeField.test(key));
     if ((linkedFrames || changed.some(key => newlyEditableKeys.has(key)))
@@ -327,15 +338,15 @@ export async function publishContentDraft(db, input, actor) {
       if (!review || !reviewTypes.has(review.claimType)) throw bad(`Classify ${key} before publishing.`);
       if (review.claimFreeAttested !== true) throw bad(`Confirm ${key} contains no factual, medical, religious, efficacy, service or price claim before publishing.`);
       if ((faqQuestion.test(key) || faqNote.test(key)) && (review.factualReviewed !== true || review.clinicalReviewed !== true || review.rightsReviewed !== true || review.consistencyReviewed !== true)) throw bad(`Complete factual, clinical, consistency and wording-rights review for ${key}.`);
-      if (unsupportedClaimCopy.test(content[key])) throw bad(`“${extendedContentFields.find(field => field.key === key)?.label || key.replaceAll('_', ' ')}” contains a treatment, price or inclusion claim. Reword it, or propose the claim in Treatment details for its own review.`);
+      if (!mediaFields.has(key) && hasUnsupportedClaim(content[key])) throw bad(`“${extendedContentFields.find(field => field.key === key)?.label || key.replaceAll('_', ' ')}” contains a treatment, price or inclusion claim. Reword it, or propose the claim in Treatment details for its own review.`);
       if (review.claimType !== 'EDITORIAL') throw bad(`${key} contains a factual claim. Use the reviewed service-facts claim register instead.`);
       evidence[key] = { claimType: 'EDITORIAL', sourceNote: string(review.sourceNote, `${key} source or owner attestation`, 500),
-        claimFreeAttested: true, ...(faqQuestion.test(key) || faqNote.test(key) ? { factualReviewed: true, clinicalReviewed: true, rightsReviewed: true, consistencyReviewed: true } : {}), reviewerId: actor.id, proposerId: draft.updated_by };
+        claimFreeAttested: true, ...(faqQuestion.test(key) || faqNote.test(key) ? { factualReviewed: true, clinicalReviewed: true, rightsReviewed: true, consistencyReviewed: true } : {}), reviewerId: actor.id, proposerId: Number(authors[key]) };
     }
     await writePublished(connection, content);
     const [created] = await connection.execute(`INSERT INTO site_content_versions (snapshot_json,reason,source_version_id,created_by,review_evidence_json)
       VALUES (?,'PUBLISH',?,?,?)`, [JSON.stringify(content), published.id, actor.id, JSON.stringify(evidence)]);
-    await connection.execute('UPDATE site_content_drafts SET base_version_id=?,revision=revision+1,draft_json=?,source_snapshot_json=?,previewed_revision=NULL,previewed_sources_json=NULL,updated_by=? WHERE id=1',
+    await connection.execute('UPDATE site_content_drafts SET base_version_id=?,revision=revision+1,draft_json=?,source_snapshot_json=?,previewed_revision=NULL,previewed_sources_json=NULL,updated_by=?,field_authors_json=NULL WHERE id=1',
       [created.insertId, JSON.stringify(content), JSON.stringify(currentSources), actor.id]);
     await recordAdminAudit(connection, { actor, action: 'CONTENT_PUBLISHED', subjectType: 'SITE_CONTENT', subjectId: created.insertId });
     return { versionId: Number(created.insertId), revision: Number(draft.revision) + 1 };
@@ -350,7 +361,7 @@ export async function resetContentDraft(db, input, adminId) {
     const draft = await draftRow(connection, true);
     const published = await currentVersion(connection, true);
     if (Number(draft.revision) !== revision(input)) throw new HttpError(409, 'CONTENT_CONFLICT', 'The draft changed. Reload before discarding it.');
-    await connection.execute('UPDATE site_content_drafts SET base_version_id=?,draft_json=?,source_snapshot_json=?,previewed_revision=NULL,previewed_sources_json=NULL,revision=revision+1,updated_by=? WHERE id=1',
+    await connection.execute('UPDATE site_content_drafts SET base_version_id=?,draft_json=?,source_snapshot_json=?,previewed_revision=NULL,previewed_sources_json=NULL,revision=revision+1,updated_by=?,field_authors_json=NULL WHERE id=1',
       [published.id, JSON.stringify(normalizeExtendedContent(parseObject(published.snapshot_json))),
         JSON.stringify(await contentSourceSnapshot(connection)), adminId]);
     return { revision: Number(draft.revision) + 1, baseVersionId: Number(published.id) };
@@ -373,7 +384,7 @@ export async function rollbackContent(db, input, actor) {
     if (!target) throw new HttpError(404, 'VERSION_NOT_FOUND', 'That content version is not available.');
     if (!target.review_evidence_json) throw new HttpError(409,'REVIEW_REQUIRED','Old unreviewed copy cannot be restored. Propose current wording for review.');
     const targetWords = normalizeExtendedContent(parseObject(target.snapshot_json));
-    const claims = extendedContentFields.filter(field => newlyEditableKeys.has(field.key) && unsupportedClaimCopy.test(targetWords[field.key]));
+    const claims = extendedContentFields.filter(field => newlyEditableKeys.has(field.key) && hasUnsupportedClaim(targetWords[field.key]));
     if (claims.length) throw new HttpError(409, 'CLAIM_COPY_REFUSED', `Version ${versionId} contains treatment, price or inclusion wording in: ${claims.map(field => field.label).join(', ')}.`);
     const currentSources = await contentSourceSnapshot(connection);
     if (changedContentSources(draft.source_snapshot_json ? parseObject(draft.source_snapshot_json) : null, currentSources).length) {
@@ -382,13 +393,13 @@ export async function rollbackContent(db, input, actor) {
     const content = validatePatch(visibleContent(target.snapshot_json, target), true);
     for (const field of extendedContentFields.filter(item => homeBridgeField.test(item.key))) {
       if (content[field.key] !== field.fallback && content[field.key] !== normalizeExtendedContent(parseObject(published.snapshot_json))[field.key]) {
-        throw new HttpError(409, 'REVIEW_REQUIRED', 'Older custom Home bridge wording requires current linked-fact review. Save it as a new draft, preview it, then publish.');
+        throw new HttpError(409, 'REVIEW_REQUIRED', 'Older custom Home bridge wording requires current linked-fact review. Propose it as a new draft and preview it for separate publication review.');
       }
     }
     await writePublished(connection, content);
     const [created] = await connection.execute(`INSERT INTO site_content_versions (snapshot_json,reason,source_version_id,created_by,review_evidence_json)
       VALUES (?,'ROLLBACK',?,?,?)`, [JSON.stringify(content), versionId, actor.id, target.review_evidence_json]);
-    await connection.execute('UPDATE site_content_drafts SET base_version_id=?,draft_json=?,source_snapshot_json=?,previewed_revision=NULL,previewed_sources_json=NULL,revision=revision+1,updated_by=? WHERE id=1',
+    await connection.execute('UPDATE site_content_drafts SET base_version_id=?,draft_json=?,source_snapshot_json=?,previewed_revision=NULL,previewed_sources_json=NULL,revision=revision+1,updated_by=?,field_authors_json=NULL WHERE id=1',
       [created.insertId, JSON.stringify(content), JSON.stringify(await contentSourceSnapshot(connection)), actor.id]);
     await recordAdminAudit(connection, { actor, action: 'CONTENT_ROLLED_BACK', subjectType: 'SITE_CONTENT', subjectId: created.insertId, details: { reason: `Restored version ${versionId}: ${reason}` } });
     return { versionId: Number(created.insertId), restoredFromVersionId: versionId };

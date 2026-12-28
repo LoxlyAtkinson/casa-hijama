@@ -1,5 +1,4 @@
 import stageCrops from './shop-crops.json';
-import { firstScene } from './brand-logo.js';
 import { needsFreshPackPhoto, needsProductFactCheck, packPhotoWithheld } from '../shared/product-media-truth.mjs';
 import { spotlightIneligibility, selectSpotlightProduct } from '../shared/product-spotlight.mjs';
 import './shop.css';
@@ -7,6 +6,7 @@ import './shop.css';
 let categories = [{ slug: 'all', label: 'All products', description: '' }];
 let labels = { all: 'All products' };
 let products = [];
+let shoppingIntents = [];
 const image = product => {
   const candidate = String(product.image || '');
   if (candidate.startsWith('/assets/') || /^\/api\/media\/[1-9]\d*\/[a-f0-9]{64}\.webp$/.test(candidate) || /^https:\/\//i.test(candidate)) return candidate;
@@ -24,7 +24,6 @@ const privateStatusLink = (path, reference, secret) => {
 };
 const money = value => `R${Number(value).toFixed(2)}`;
 const bagKey = 'casa-hijama-bag';
-const bagNamesKey = 'casa-hijama-bag-names';
 const pendingOrderKey = 'casa-hijama-pending-order-v1';
 const expiredOrderKey = 'casa-hijama-expired-order-v1';
 const pendingOrderTtlMs = 60 * 60 * 1000; // Same-tab recovery for one hour.
@@ -37,6 +36,17 @@ export function setShopWhatsappPhone(value) {
 }
 let heroProduct = null;
 const unavailable = product => product.stockStatus === 'unavailable' || (product.stockQuantity != null && Number(product.stockQuantity) <= 0);
+const stockLabel = product => {
+  if (unavailable(product)) return 'UNAVAILABLE';
+  if (product.stockStatus === 'low' || (product.stockQuantity != null && Number(product.stockQuantity) <= 3)) return 'LOW STOCK';
+  return product.stockQuantity == null ? 'ASK ABOUT STOCK' : 'IN STOCK';
+};
+const stockNote = product => {
+  if (unavailable(product)) return 'This product is currently unavailable. Ask our team when it may return.';
+  if (stockLabel(product) === 'LOW STOCK') return 'Low stock. The team will confirm availability before an order is placed.';
+  if (product.stockQuantity == null) return 'Stock is not tracked online. Ask the team to confirm availability.';
+  return 'The team will confirm stock and final product details.';
+};
 const maxQuantity = product => product.stockQuantity == null ? 99 : Math.max(0, Math.min(99, Number(product.stockQuantity)));
 // Original catalog art is a mix of photos and vendor flyers. These crop windows
 // show the photographed item instead of embedding each full promotional flyer.
@@ -64,10 +74,6 @@ function productGallery(product) {
   return `<div class="shop-gallery-stage">${photoStage(product, photos[0])}</div><div class="shop-gallery-bar"><button type="button" data-gallery-step="-1" aria-label="Previous photo">←</button><span class="shop-gallery-place" role="status">Photo 1 of ${photos.length}</span><button type="button" data-gallery-step="1" aria-label="Next photo">→</button></div><div class="shop-gallery-thumbs" role="group" aria-label="Product photos">${photos.map((photo, index) => `<button type="button" data-gallery-photo="${index}" aria-label="Show photo ${index + 1}: ${escapeHtml(photo.alt)}" aria-pressed="${index === 0}"><img src="${escapeHtml(image({ ...product, image: photo.url }))}" alt=""></button>`).join('')}</div>`;
 }
 
-function readBagNames() {
-  try { return Object.entries(JSON.parse(localStorage.getItem(bagNamesKey) || '{}')).map(([id, name]) => [Number(id), String(name)]); } catch { return []; }
-}
-
 function readBag() {
   try {
     const saved = JSON.parse(localStorage.getItem(bagKey) || '{}');
@@ -78,10 +84,10 @@ function readBag() {
 
 export function shopPage(header, footer) {
   return `${header('products')}<main class="shop-page">
-    ${firstScene('shop')}
+    <section class="catalog-hero"><div class="wrap"><span class="eyebrow">THE WELLNESS EDIT</span><h1>Wellbeing,<br><em>beyond the studio.</em></h1><p>Sunnah-inspired oils, herbs, ZamZam water and holistic essentials to support your daily ritual. Explore the collection, then ask our team about availability via WhatsApp.</p><div class="catalog-stat" role="status" aria-live="polite"><span>— <small>CURATED PRODUCTS</small></span><span>— <small>COLLECTIONS</small></span></div><a class="shop-hero-link" href="#shop-discover">Discover the collection <span aria-hidden="true">↓</span></a></div><div class="catalog-hero-art"><img src="/assets/catalog-hero.webp" alt="Amber wellness jars and botanicals on pale stone"></div></section>
     <section class="shop-story wrap" aria-label="How to explore and enquire"><div class="shop-story-heading"><span class="eyebrow">YOUR JOURNEY</span><h2>Find what feels<br><em>right for you.</em></h2></div><ol><li><span>01</span><strong>Discover</strong><p>Search and explore the current collection.</p></li><li><span>02</span><strong>Take a closer look</strong><p>View details and add what interests you.</p></li><li><span>03</span><strong>Ask Casa Hijama</strong><p>Review your bag and send an enquiry on WhatsApp.</p></li></ol></section>
     <section class="shop-spotlight" aria-labelledby="shop-spotlight-title" hidden><div class="wrap shop-spotlight-grid"><div class="shop-spotlight-copy"><span class="eyebrow">FROM THE COLLECTION / 01</span><h2 id="shop-spotlight-title">A little more<br><em>room to unwind.</em></h2><p></p><button type="button" class="underline-link shop-open-feature" data-shop-open=""></button></div><button type="button" class="shop-spotlight-visual" data-shop-open="" aria-label="Product details"><span class="shop-spotlight-orbit" aria-hidden="true"></span><span class="shop-spotlight-caption"><small>THE FEATURED EDIT</small><strong></strong><span></span></span></button></div></section>
-    <section class="catalog section-pad" id="shop-discover"><div class="wrap"><div class="catalog-intro"><span class="eyebrow">DISCOVER THE COLLECTION</span><h2>Choose your<br><em>everyday ritual.</em></h2><p>Every product can be added to your enquiry bag. Our team will confirm availability and the final price before an order is placed.</p><p class="shop-health-note">Catalog products are not treatments for aches or pain. Please ask a clinician about persistent symptoms and check suitability before using a supplement.</p><button type="button" class="button shop-product-help" data-product-help>Need help choosing? Ask our team <span aria-hidden="true">↗</span></button></div><div class="shop-controls"><label class="shop-search-label" for="shop-search"><span>Search the collection</span><span class="shop-search-wrap"><span aria-hidden="true">⌕</span><input id="shop-search" type="search" placeholder="Try oils, soap, ZamZam…" autocomplete="off"><span class="shop-search-shortcut" aria-hidden="true">/</span></span></label><label class="sort-label">Sort <select id="sort-products"><option value="default">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="az">Name: A to Z</option></select></label></div><div class="filters" role="group" aria-label="Filter products"><button type="button" data-category="all" class="filter active" aria-pressed="true">All products</button></div><div class="shop-result-row"><p class="result-count" role="status" aria-live="polite"></p><button class="shop-clear" type="button" hidden>Clear filters</button></div><div class="shop-load-error" role="alert" hidden><div><h3>We can’t load the collection right now.</h3><p>Current products and stock are unavailable. Please try again or ask Casa Hijama about a product.</p></div><div class="shop-load-actions"><button class="button button-primary shop-load-retry" type="button">Retry collection <span aria-hidden="true">↻</span></button><button class="button shop-load-contact" type="button">Ask about products <span aria-hidden="true">↗</span></button></div></div><div class="product-grid" id="product-grid"></div><div class="shop-empty" hidden><span aria-hidden="true">○</span><h3>No products found.</h3><p>Try a different search or return to the full collection.</p><button class="button button-primary shop-reset" type="button">Show all products <span aria-hidden="true">↗</span></button><button class="button button-primary shop-empty-contact" type="button" hidden>Ask about products <span aria-hidden="true">↗</span></button></div></div></section>
+    <section class="catalog section-pad" id="shop-discover"><div class="wrap"><div class="catalog-intro"><span class="eyebrow">DISCOVER THE COLLECTION</span><h2>Choose your<br><em>everyday ritual.</em></h2><p>Every product can be added to your enquiry bag. Our team will confirm availability and the final price before an order is placed.</p><p class="shop-health-note">Catalog products are not treatments for aches or pain. Please ask a clinician about persistent symptoms and check suitability before using a supplement.</p><button type="button" class="button shop-product-help" data-product-help>Need help choosing? Ask our team <span aria-hidden="true">↗</span></button></div><div class="shop-need" hidden><p class="shop-need-title">Shop by need <small>Optional Casa choices, not medical advice</small></p><div class="shop-need-options" role="group" aria-label="Shop by need"></div><button type="button" class="shop-clear-need" hidden>Clear need</button></div><div class="shop-controls"><label class="shop-search-label" for="shop-search"><span>Search the collection</span><span class="shop-search-wrap"><span aria-hidden="true">⌕</span><input id="shop-search" type="search" placeholder="Try oils, soap, ZamZam…" autocomplete="off"><span class="shop-search-shortcut" aria-hidden="true">/</span></span></label><label class="sort-label">Sort <select id="sort-products"><option value="default">Featured</option><option value="low">Price: low to high</option><option value="high">Price: high to low</option><option value="az">Name: A to Z</option></select></label></div><div class="filters" role="group" aria-label="Filter products"><button type="button" data-category="all" class="filter active" aria-pressed="true">All products</button></div><div class="shop-result-row"><p class="result-count" role="status" aria-live="polite"></p><button class="shop-clear" type="button" hidden>Clear filters</button></div><div class="shop-load-error" role="alert" hidden><div><h3>We can’t load the collection right now.</h3><p>Current products and stock are unavailable. Please try again or ask Casa Hijama about a product.</p></div><div class="shop-load-actions"><button class="button button-primary shop-load-retry" type="button">Retry collection <span aria-hidden="true">↻</span></button><button class="button shop-load-contact" type="button">Ask about products <span aria-hidden="true">↗</span></button></div></div><div class="product-grid" id="product-grid"></div><div class="shop-empty" hidden><span aria-hidden="true">○</span><h3>No products found.</h3><p>Try a different search or return to the full collection.</p><button class="button button-primary shop-reset" type="button">Show all products <span aria-hidden="true">↗</span></button><button class="button button-primary shop-empty-contact" type="button" hidden>Ask about products <span aria-hidden="true">↗</span></button></div></div></section>
     <button class="shop-bag-trigger" type="button" aria-label="Open enquiry bag, 0 items"><span class="shop-bag-icon" aria-hidden="true">◒</span><span>Enquiry bag</span><strong class="shop-bag-count">0</strong></button><p class="shop-announcement sr-only" role="status" aria-live="polite"></p>
   </main><dialog class="product-dialog shop-product-dialog" aria-label="Product details"><button class="modal-close" type="button" aria-label="Close product details">×</button><div class="modal-content"></div></dialog><dialog class="shop-bag-dialog" aria-label="Enquiry bag"><div class="shop-bag-shell"><header class="shop-bag-header"><div><span class="eyebrow">YOUR WELLNESS EDIT</span><h2>Enquiry bag <span class="shop-bag-title-count">(0)</span></h2></div><button class="shop-bag-close" type="button" aria-label="Close enquiry bag">×</button></header><div class="shop-bag-body"></div><div class="shop-bag-footer"></div></div></dialog>${footer()}`;
 }
@@ -99,6 +105,7 @@ export function initShop() {
   const search = document.querySelector('#shop-search');
   const status = document.querySelector('.shop-announcement');
   let category = 'all';
+  let shoppingNeed = null;
   let sort = 'default';
   let catalogReady = false;
   let catalogError = false;
@@ -125,7 +132,7 @@ export function initShop() {
     } catch { return null; }
   };
   pendingOrder = readPendingOrder();
-  const bagNames = new Map([...readBagNames(), ...(pendingOrder?.displayItems || []).map(item => [Number(item.id), String(item.name)])]);
+  const bagNames = new Map((pendingOrder?.displayItems || []).map(item => [Number(item.id), String(item.name)]));
   if (!pendingOrder) { try { pendingExpired ||= sessionStorage.getItem(expiredOrderKey) === '1'; } catch { /* No storage access. */ } }
   const savePendingOrder = attempt => { pendingOrder = attempt; try { sessionStorage.setItem(pendingOrderKey, JSON.stringify(attempt)); } catch { /* Retry stays available until this tab unloads. */ } };
   const expirePendingOrder = () => {
@@ -149,17 +156,13 @@ export function initShop() {
   const orderForm = () => `<section class="shop-order-section" aria-labelledby="shop-order-title"><span class="eyebrow">NEXT STEP</span><h3 id="shop-order-title">Request this order.</h3><p>We’ll save your request so the team can check stock and confirm the final amount. You can then continue the conversation on WhatsApp.</p><form class="shop-order-form"><div class="shop-order-fields"><label>Full name <input name="name" autocomplete="name" required value="${escapeHtml(orderDraft.name)}"${orderState === 'loading' ? ' disabled' : ''}></label><label>WhatsApp number <input name="phone" type="tel" autocomplete="tel" required value="${escapeHtml(orderDraft.phone)}"${orderState === 'loading' ? ' disabled' : ''}></label><label>Email (optional) <input name="email" type="email" autocomplete="email" value="${escapeHtml(orderDraft.email)}"${orderState === 'loading' ? ' disabled' : ''}></label><label>How would you like your order? <select name="method"${orderState === 'loading' ? ' disabled' : ''}><option value="collection"${orderDraft.method === 'collection' ? ' selected' : ''}>Collect at Casa Hijama</option><option value="delivery"${orderDraft.method === 'delivery' ? ' selected' : ''}>Ask about delivery</option></select></label><label class="shop-delivery-address"${orderDraft.method === 'delivery' ? '' : ' hidden'}>Delivery address or area <textarea name="address" rows="2" placeholder="Your area or address for a delivery quote"${orderState === 'loading' ? ' disabled' : ''}>${escapeHtml(orderDraft.address)}</textarea></label><label class="shop-order-notes">Order notes (optional) <textarea name="notes" rows="2" placeholder="Product choices or collection questions"${orderState === 'loading' ? ' disabled' : ''}>${escapeHtml(orderDraft.notes)}</textarea></label></div><label class="shop-order-consent"><input type="checkbox" name="consent" required${orderDraft.consent ? ' checked' : ''}${orderState === 'loading' ? ' disabled' : ''}><span>I understand this is a request. Stock, delivery and payment will be confirmed by Casa Hijama.</span></label><button class="button button-primary shop-order-submit" type="submit" disabled>${orderState === 'loading' ? 'Saving your request…' : pendingOrder ? 'Check original request first' : 'Send order request'} <span aria-hidden="true">↗</span></button><p class="shop-order-feedback" role="status" aria-live="polite">${!pendingOrder && orderState === 'error' ? escapeHtml(orderError) : ''}</p></form></section>`;
 
   const announce = message => { status.textContent = ''; requestAnimationFrame(() => { status.textContent = message; }); };
-  const saveBag = () => {
-    products.forEach(product => bagNames.set(product.id, product.name));
-    try {
-      localStorage.setItem(bagKey, JSON.stringify(bag));
-      localStorage.setItem(bagNamesKey, JSON.stringify(Object.fromEntries(Object.keys(bag).filter(id => bagNames.has(Number(id))).map(id => [id, bagNames.get(Number(id))]))));
-    } catch { /* Bag still works for this visit. */ }
-  };
+  const saveBag = () => { try { localStorage.setItem(bagKey, JSON.stringify(bag)); } catch { /* Bag still works for this visit. */ } };
   const count = () => Object.values(bag).reduce((total, quantity) => total + quantity, 0);
   const filterProducts = () => {
     const query = search.value.trim().toLocaleLowerCase();
-    const matching = products.filter(product => (category === 'all' || product.cat === category) && `${product.name} ${product.cat} ${product.desc}`.toLocaleLowerCase().includes(query));
+    const matching = products.filter(product => (category === 'all' || product.cat === category) &&
+      (!shoppingNeed || product.shoppingGuidance?.some(match => match.intentId === shoppingNeed)) &&
+      `${product.name} ${product.cat} ${product.desc}`.toLocaleLowerCase().includes(query));
     if (sort === 'low') matching.sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
     if (sort === 'high') matching.sort((a, b) => (b.price ?? -Infinity) - (a.price ?? -Infinity));
     if (sort === 'az') matching.sort((a, b) => a.name.localeCompare(b.name));
@@ -167,7 +170,8 @@ export function initShop() {
   };
   const card = (product, featured = false) => {
     const review = needsProductFactCheck(product);
-    return `<article class="product-card${featured ? ' shop-feature-card' : ''}" style="--shop-index:${Math.min(7, products.indexOf(product))}"><div class="shop-card-stage"><button type="button" class="product-open" data-shop-open="${product.id}" aria-label="View ${escapeHtml(product.name)} details">${productStage(product)}</button><span class="shop-card-pill">${review ? 'PACK CHECK' : needsFreshPackPhoto(product) ? 'PHOTO UPDATE' : unavailable(product) ? 'UNAVAILABLE' : featured ? 'IN FOCUS' : 'CASA EDIT'}</span><button type="button" class="shop-card-add" ${review ? `data-product-help="${product.id}" aria-label="Ask Casa Hijama to confirm ${escapeHtml(product.name)} details"` : `data-shop-add="${product.id}" aria-label="${unavailable(product) ? 'Currently unavailable: ' : 'Add to enquiry bag: '}${escapeHtml(product.name)}"${unavailable(product) ? ' disabled' : ''}`}>${review ? 'Ask Casa Hijama' : unavailable(product) ? 'Currently unavailable' : 'Add to enquiry bag'} <span aria-hidden="true">${review ? '↗' : unavailable(product) ? '×' : '+'}</span></button></div><div class="shop-card-info"><span class="product-category">${labels[product.cat] || 'Wellness'}</span><h3><button type="button" data-shop-open="${product.id}" aria-label="View ${escapeHtml(product.name)} details">${escapeHtml(product.name)}</button></h3><p>${escapeHtml(review ? 'The pack size and current price need confirmation from our team.' : product.desc)}</p><div class="product-footer"><strong>${escapeHtml(review ? 'Ask for current details' : product.priceLabel)}</strong><span aria-hidden="true">↗</span></div></div></article>`;
+    const explanation = shoppingNeed ? product.shoppingGuidance?.find(item => item.intentId === shoppingNeed)?.explanation : '';
+    return `<article class="product-card${featured ? ' shop-feature-card' : ''}" style="--shop-index:${Math.min(7, products.indexOf(product))}"><div class="shop-card-stage"><button type="button" class="product-open" data-shop-open="${product.id}" aria-label="View ${escapeHtml(product.name)} details">${productStage(product)}</button><span class="shop-card-pill">${stockLabel(product)}</span><button type="button" class="shop-card-add" ${review ? `data-product-help="${product.id}" aria-label="Ask Casa Hijama to confirm ${escapeHtml(product.name)} details"` : `data-shop-add="${product.id}" aria-label="${unavailable(product) ? 'Currently unavailable: ' : 'Add to enquiry bag: '}${escapeHtml(product.name)}"${unavailable(product) ? ' disabled' : ''}`}>${review ? 'Ask Casa Hijama' : unavailable(product) ? 'Currently unavailable' : 'Add to enquiry bag'} <span aria-hidden="true">${review ? '↗' : unavailable(product) ? '×' : '+'}</span></button></div><div class="shop-card-info"><span class="product-category">${labels[product.cat] || 'Wellness'}</span><h3><button type="button" data-shop-open="${product.id}" aria-label="View ${escapeHtml(product.name)} details">${escapeHtml(product.name)}</button></h3><p>${escapeHtml(review ? 'The pack size and current price need confirmation from our team.' : product.desc)}</p>${explanation ? `<p class="shop-guidance-reason"><strong>Why Casa shows this:</strong> ${escapeHtml(explanation)}</p>` : ''}<div class="product-footer"><strong>${escapeHtml(review ? 'Ask for current details' : product.priceLabel)}</strong><span aria-hidden="true">↗</span></div></div></article>`;
   };
   const showroom = () => {
     const tones = ['sage', 'ivory', 'stone', 'mint'];
@@ -183,20 +187,22 @@ export function initShop() {
   const renderProducts = () => {
     if (!catalogReady) { document.querySelector('.result-count').textContent = catalogError ? 'Current products could not be loaded.' : 'Loading the current collection…'; document.querySelector('.shop-empty').hidden = true; return; }
     const matching = filterProducts();
-    const curated = category === 'all' && !search.value.trim() && sort === 'default';
+    const curated = !shoppingNeed && category === 'all' && !search.value.trim() && sort === 'default';
     grid.classList.toggle('has-showroom', curated);
+    grid.classList.toggle('has-single-result', !curated && matching.length === 1);
     grid.innerHTML = curated ? showroom() : matching.map(product => card(product)).join('');
-    document.querySelector('.result-count').textContent = `${matching.length} ${matching.length === 1 ? 'product' : 'products'} ${search.value.trim() || category !== 'all' ? 'found' : 'in the collection'}`;
+    document.querySelector('.result-count').textContent = `${matching.length} ${matching.length === 1 ? 'product' : 'products'} ${search.value.trim() || category !== 'all' || shoppingNeed ? 'found' : 'in the collection'}`;
     const empty = document.querySelector('.shop-empty');
     empty.hidden = matching.length !== 0;
     const noCatalogue = products.length === 0;
     empty.querySelector('h3').textContent = noCatalogue ? 'The collection is being updated.' : 'No products found.';
-    empty.querySelector('p').textContent = noCatalogue ? 'Ask Casa Hijama about current products while the collection is refreshed.' : 'Try a different search or return to the full collection.';
+    empty.querySelector('p').textContent = noCatalogue ? 'Ask Casa Hijama about current products while the collection is refreshed.' : shoppingNeed ? 'No currently available products match this need, category and search. Clear the need, clear all filters, or ask Casa Hijama.' : 'Try a different search or return to the full collection.';
     empty.querySelector('.shop-reset').hidden = noCatalogue;
-    empty.querySelector('.shop-empty-contact').hidden = !noCatalogue;
-    document.querySelector('.shop-clear').hidden = !search.value.trim() && category === 'all';
+    empty.querySelector('.shop-empty-contact').hidden = !noCatalogue && !shoppingNeed;
+    document.querySelector('.shop-clear').hidden = !search.value.trim() && category === 'all' && !shoppingNeed;
+    document.querySelector('.shop-clear-need').hidden = !shoppingNeed;
   };
-  const bagEntries = () => Object.entries(bag).map(([id, quantity]) => ({ product: products.find(product => product.id === Number(id)) || { id: Number(id), name: bagNames.get(Number(id)) || (products.length ? `A product no longer in the Shop (#${id})` : `Product #${id}`), desc: 'This item is no longer in the current collection. You can remove it from your bag.', priceLabel: 'Availability to confirm', stockStatus: 'unavailable', stockQuantity: 0, missing: true }, quantity }));
+  const bagEntries = () => Object.entries(bag).map(([id, quantity]) => ({ product: products.find(product => product.id === Number(id)) || { id: Number(id), name: bagNames.get(Number(id)) || `Product #${id}`, desc: 'This item is no longer in the current collection. You can remove it from your bag.', priceLabel: 'Availability to confirm', stockStatus: 'unavailable', stockQuantity: 0, missing: true }, quantity }));
   const renderBag = () => {
     expirePendingOrder();
     const currentQuote = ++quoteVersion;
@@ -229,7 +235,7 @@ export function initShop() {
       footer.querySelector('.shop-bag-total strong').textContent = 'To confirm';
       footer.querySelector('.shop-quote-note').textContent = entries.some(({ product }) => needsProductFactCheck(product))
         ? 'A pack size needs checking. Remove that item before starting a new order request, or ask our team about it.'
-        : `${entries.filter(({ product }) => unavailable(product)).map(({ product }) => product.name).join(', ')}: no longer available. Remove from your bag before sending a request.`;
+        : 'An item is no longer available. Remove it before starting a new request. You can still check an earlier request above.';
       return;
     }
     fetch('/api/orders/quote', {
@@ -275,7 +281,7 @@ export function initShop() {
     if (!product) return;
     focusReturn = trigger;
     const review = needsProductFactCheck(product);
-    productDialog.querySelector('.modal-content').innerHTML = `<div class="modal-image" data-gallery-product="${product.id}">${productGallery(product)}</div><div class="modal-text"><span class="eyebrow">${labels[product.cat] || 'Wellness'} / THE WELLNESS EDIT</span><h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(review ? 'Casa Hijama is checking the pack size of this product. Please ask the team to confirm the current pack and price before ordering.' : product.desc)}</p><div class="shop-detail-bottom"><strong>${escapeHtml(review ? 'Ask for current details' : product.priceLabel)}</strong><p>${review ? 'The team can confirm the exact product with you.' : unavailable(product) ? 'This product is currently unavailable. Ask our team when it may return.' : 'The team will confirm stock and final product details.'}</p>${review ? `<button class="button button-primary" type="button" data-product-help="${product.id}">Ask Casa Hijama about this pack <span aria-hidden="true">↗</span></button>` : `<button class="button button-primary" type="button" data-shop-add="${product.id}"${unavailable(product) ? ' disabled' : ''}>${unavailable(product) ? 'Currently unavailable' : 'Add to enquiry bag'} <span aria-hidden="true">${unavailable(product) ? '×' : '+'}</span></button>`}<button class="shop-detail-bag" type="button">View enquiry bag <span aria-hidden="true">↗</span></button>${review ? '' : `<button class="shop-detail-help" type="button" data-product-help="${product.id}">Ask the team about this product ↗</button>`}</div></div>`;
+    productDialog.querySelector('.modal-content').innerHTML = `<div class="modal-image" data-gallery-product="${product.id}">${productGallery(product)}</div><div class="modal-text"><span class="eyebrow">${labels[product.cat] || 'Wellness'} / THE WELLNESS EDIT</span><h2>${escapeHtml(product.name)}</h2><p>${escapeHtml(review ? 'Casa Hijama is checking the pack size of this product. Please ask the team to confirm the current pack and price before ordering.' : product.desc)}</p>${shoppingNeed && product.shoppingGuidance?.some(item => item.intentId === shoppingNeed) ? `<p class="shop-guidance-reason"><strong>Why Casa shows this:</strong> ${escapeHtml(product.shoppingGuidance.find(item => item.intentId === shoppingNeed).explanation)}</p>` : ''}<div class="shop-detail-bottom"><strong>${escapeHtml(review ? 'Ask for current details' : product.priceLabel)}</strong><p>${stockNote(product)}</p>${review ? `<p>The team can confirm the exact product with you.</p><button class="button button-primary" type="button" data-product-help="${product.id}">Ask Casa Hijama about this pack <span aria-hidden="true">↗</span></button>` : `<button class="button button-primary" type="button" data-shop-add="${product.id}"${unavailable(product) ? ' disabled' : ''}>${unavailable(product) ? 'Currently unavailable' : 'Add to enquiry bag'} <span aria-hidden="true">${unavailable(product) ? '×' : '+'}</span></button>`}<button class="shop-detail-bag" type="button">View enquiry bag <span aria-hidden="true">↗</span></button>${review ? '' : `<button class="shop-detail-help" type="button" data-product-help="${product.id}">Ask the team about this product ↗</button>`}</div></div>`;
     productDialog.showModal();
   };
   const openBag = trigger => {
@@ -285,11 +291,27 @@ export function initShop() {
     if (pendingOrder || pendingExpired) bagDialog.querySelector('.shop-bag-body').scrollTop = 0;
   };
   const reset = () => {
-    category = 'all'; sort = 'default'; search.value = '';
+    category = 'all'; sort = 'default'; shoppingNeed = null; search.value = '';
     document.querySelector('#sort-products').value = 'default';
     document.querySelectorAll('.filter').forEach(button => { const active = button.dataset.category === 'all'; button.classList.toggle('active', active); button.setAttribute('aria-pressed', String(active)); });
-    renderProducts(); search.focus();
+    renderShoppingNeeds(); renderProducts(); search.focus();
   };
+
+  const renderShoppingNeeds = () => {
+    const wrap = document.querySelector('.shop-need');
+    wrap.hidden = shoppingIntents.length === 0;
+    wrap.querySelector('.shop-need-options').innerHTML = shoppingIntents.map(item => `<button type="button" class="shop-need-option" data-shopping-need="${item.id}" aria-pressed="${shoppingNeed === item.id}" title="${escapeHtml(item.intro)}">${escapeHtml(item.label)}</button>`).join('');
+  };
+  document.querySelector('.shop-need-options').addEventListener('click', event => {
+    const button = event.target.closest('[data-shopping-need]');
+    if (!button) return;
+    shoppingNeed = Number(button.dataset.shoppingNeed);
+    renderShoppingNeeds(); renderProducts();
+  });
+  document.querySelector('.shop-clear-need').addEventListener('click', () => {
+    shoppingNeed = null; renderShoppingNeeds(); renderProducts();
+    document.querySelector('.shop-need-title').scrollIntoView({ block: 'nearest' });
+  });
 
   const renderFilters = () => {
     document.querySelector('.filters').innerHTML = categories.map(item => `<button type="button" data-category="${escapeHtml(item.slug)}" class="filter ${category === item.slug ? 'active' : ''}" aria-pressed="${category === item.slug}">${escapeHtml(item.label)}</button>`).join('');
@@ -305,7 +327,7 @@ export function initShop() {
   document.querySelector('#sort-products').addEventListener('change', event => { sort = event.target.value; renderProducts(); });
   document.querySelector('.shop-clear').addEventListener('click', reset);
   document.querySelector('.shop-reset').addEventListener('click', reset);
-  const openProductEnquiry = (productName = '') => document.querySelector('.enquiry-fab')?.dispatchEvent(new CustomEvent('casa:open-product-enquiry', { detail: { productName } }));
+  const openProductEnquiry = (productName = '') => document.querySelector('.enquiry-fab')?.dispatchEvent(new CustomEvent('casa:open-product-enquiry', { detail: { productName, shoppingNeedLabel: shoppingIntents.find(item => item.id === shoppingNeed)?.label || '' } }));
   document.querySelector('.shop-empty-contact').addEventListener('click', () => openProductEnquiry());
   document.addEventListener('keydown', event => { if (event.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) && !productDialog.open && !bagDialog.open) { event.preventDefault(); search.focus(); } });
   document.querySelector('.shop-page').addEventListener('click', event => {
@@ -469,6 +491,7 @@ export function initShop() {
     catalogLoading = true;
     catalogReady = false;
     catalogError = false;
+    document.querySelector('.shop-need').hidden = true;
     grid.innerHTML = '';
     document.querySelector('.shop-spotlight').hidden = true;
     document.querySelector('.shop-load-error').hidden = true;
@@ -480,6 +503,9 @@ export function initShop() {
     const result = await response.json();
     if (!Array.isArray(result.data?.products)) throw new Error('Invalid catalog data');
     products = result.data.products.map(product => ({ ...product, id: Number(product.id), price: product.price == null ? null : Number(product.price) }));
+    shoppingIntents = Array.isArray(result.data.shoppingIntents) ? result.data.shoppingIntents.filter(item => item.active && Number.isInteger(Number(item.id))) : [];
+    if (!shoppingIntents.some(item => item.id === shoppingNeed)) shoppingNeed = null;
+    renderShoppingNeeds();
     const savedCategories = Array.isArray(result.data.categories)
       ? result.data.categories.filter(item => item?.active && typeof item.slug === 'string' && typeof item.label === 'string')
       : [...new Set(products.map(item => item.cat).filter(Boolean))].map(slug => ({ slug, label: slug[0].toUpperCase() + slug.slice(1), description: '' }));
@@ -518,8 +544,7 @@ export function initShop() {
     }
     if (!pendingOrder && !pendingExpired) bag = Object.fromEntries(Object.entries(bag).map(([id, quantity]) => {
       const product = products.find(item => item.id === Number(id));
-      if (!product) return [id, quantity];
-      return !unavailable(product) ? [id, Math.min(quantity, maxQuantity(product))] : [id, 0];
+      return product && !unavailable(product) ? [id, Math.min(quantity, maxQuantity(product))] : [id, 0];
     }).filter(([, quantity]) => quantity > 0));
     saveBag(); renderProducts(); renderBag();
     const requestedProduct = Number(new URLSearchParams(window.location.search).get('product'));

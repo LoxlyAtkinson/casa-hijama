@@ -12,6 +12,7 @@ import { listProductCategories } from './product-categories.mjs';
 import { needsProductFactCheck } from '../shared/product-media-truth.mjs';
 import { runtimeCapacity, assertRoomAvailable, capacityConflicts } from './booking-capacity.mjs';
 import { extraProductImages, productImages } from './media-cms.mjs';
+import { publicGuidance } from './product-guidance.mjs';
 
 const zone = 'Africa/Johannesburg';
 const displayMoney = cents => `R${(cents / 100).toFixed(2)}`;
@@ -102,15 +103,16 @@ function freeFor(occupied, therapistId, indexes) {
 }
 
 export async function catalog(db) {
-  const [rows] = await db.query(`SELECT p.id, p.name, p.category, p.description, p.price_cents, p.price_label, p.image,
-    p.photo_alt, p.stock_status, p.stock_quantity, p.active, p.featured, ${reservedStockSql} AS reserved
+  const [rows] = await db.query(`SELECT p.*, ${reservedStockSql} AS reserved_quantity
     FROM products p WHERE p.active = 1 ORDER BY p.id`);
   const extras = await extraProductImages(db);
-  return { categories: await listProductCategories(db), products: rows.map(row => ({
+  const guidance = await publicGuidance(db, rows);
+  return { categories: await listProductCategories(db), shoppingIntents: guidance.intents, products: rows.map(row => ({
     id: row.id, name: row.name, cat: row.category, desc: row.description,
     price: row.price_cents == null ? null : row.price_cents / 100,
     priceLabel: row.price_label, image: row.image, photoAlt: row.photo_alt || row.name, images: productImages(row, extras), stockStatus: row.stock_status,
-    stockQuantity: availableStock(row, row.reserved), active: Boolean(row.active), featured: Boolean(row.featured),
+    stockQuantity: availableStock(row, row.reserved_quantity), active: Boolean(row.active), featured: Boolean(row.featured),
+    shoppingGuidance: guidance.byProduct.get(Number(row.id)) || [],
   })) };
 }
 
@@ -179,19 +181,12 @@ async function existingBoundOrder(db, request, fingerprint) {
   return matchingOrderId(rows, fingerprint);
 }
 
-// Names the product a customer has to take out of the bag.
-async function goneFromShop(connection, ids) {
-  const [rows] = await connection.query(`SELECT name FROM products WHERE active = 0 AND id IN (${ids.map(() => '?').join(',')}) ORDER BY id`, ids);
-  if (!rows.length) return 'A product in your bag is no longer available. Refresh the shop and try again.';
-  return `${rows.map(row => `“${row.name}”`).join(', ')} ${rows.length === 1 ? 'is' : 'are'} no longer available. Remove ${rows.length === 1 ? 'it' : 'them'} from your bag and try again.`;
-}
-
 export async function quoteOrder(db, input) {
   const itemMap = orderItems(input);
   const ids = [...itemMap.keys()];
   const [products] = await db.query(`SELECT p.id, p.name, p.description, p.image, p.price_cents, p.price_label, p.stock_status, p.stock_quantity,
     ${reservedStockSql} AS reserved FROM products p WHERE p.active = 1 AND p.id IN (${ids.map(() => '?').join(',')})`, ids);
-  if (products.length !== ids.length) throw new HttpError(409, 'PRODUCT_UNAVAILABLE', await goneFromShop(db, ids));
+  if (products.length !== ids.length) throw new HttpError(409, 'PRODUCT_UNAVAILABLE', 'A product in your bag is no longer available. Refresh the shop and try again.');
   let knownCents = 0;
   let hasUnknownPrices = false;
   const byId = new Map(products.map(product => [product.id, product]));
@@ -255,7 +250,7 @@ export async function createOrder(db, input) {
     const placeholders = ids.map(() => '?').join(',');
     const [products] = await connection.query(`SELECT id, name, description, image, price_cents, price_label, stock_status, stock_quantity FROM products WHERE active = 1 AND id IN (${placeholders}) FOR UPDATE`, ids);
     const reserved = await reservedStock(connection, ids);
-    if (products.length !== ids.length) throw bad(await goneFromShop(connection, ids));
+    if (products.length !== ids.length) throw bad('A product in your bag is no longer available.');
     let known = 0;
     let unknown = false;
     for (const product of products) {
@@ -359,7 +354,7 @@ async function bookingResponse(db, id, phoneNumber) {
     whatsappUrl: whatsapp(phoneNumber, message) };
 }
 
-export async function createBooking(db, input) {
+export async function createBooking(db, input, { includeReplayStatus = false } = {}) {
   if (input.consent !== true) throw bad('Please confirm this is an appointment request.');
   const name = string(input.name, 'Name', 160);
   const contact = phone(input.phone);
@@ -374,13 +369,20 @@ export async function createBooking(db, input) {
   const start = minutes(input.time);
   if (integer(input.people, 'Number of people', 1, 8) !== 1) throw bad('Please request group appointments on WhatsApp.');
   const notes = string(input.notes, 'Notes', 500, false) || null;
+  const bodyCheckin = input.bodyCheckin == null ? null : {
+    reference: string(input.bodyCheckin.reference, 'Body check-in reference', 32),
+    requestId: requestId(input.bodyCheckin.requestId),
+  };
+  if (bodyCheckin && (!/^CHC-\d{6,20}$/.test(bodyCheckin.reference) || !bodyCheckin.requestId))
+    throw bad('Use a saved body check-in to continue this booking.');
   const uniqueRequest = requestId(input.requestId);
   const fingerprint = createHash('sha256').update(JSON.stringify([name, contact, contactEmail, serviceId,
-    requestedTherapist, date, start, offerId, offerVersion, notes])).digest('hex');
-  const checkRepeat = row => {
+    requestedTherapist, date, start, offerId, offerVersion, notes, ...(bodyCheckin ? [bodyCheckin] : [])])).digest('hex');
+  const checkRepeat = async row => {
     if (row.request_fingerprint !== fingerprint)
       throw new HttpError(409, 'REQUEST_ID_REUSED', 'This request ID was already used. Start a new booking request.');
-    return bookingResponse(db, row.id, phoneNumber);
+    const result = await bookingResponse(db, row.id, phoneNumber);
+    return includeReplayStatus ? { ...result, replayed: true } : result;
   };
   const config = await settings(db);
   const phoneNumber = config.whatsapp_phone || '27838738292';
@@ -403,6 +405,8 @@ export async function createBooking(db, input) {
         inTransaction = false;
         return checkRepeat(repeat[0]);
       }
+      const [closed] = await connection.execute('SELECT request_id FROM booking_request_fences WHERE request_id=? LIMIT 1', [uniqueRequest]);
+      if (closed.length) throw new HttpError(409, 'BOOKING_REQUEST_CLOSED', 'This booking request was closed after its result was checked. Start a new request.');
     }
     const factsRevision = (await currentRevision(connection)).revision;
     assertRevision(factsRevision, requestedRevision);
@@ -441,6 +445,17 @@ export async function createBooking(db, input) {
       && freeFor(occupied, row.id, indexes));
     if (!therapist) throw new HttpError(409, 'SLOT_TAKEN', 'That time has just been requested. Please choose another.');
     const [[policy]] = await connection.query('SELECT * FROM published_policy WHERE id=1');
+    let bodyCheckinId = null;
+    if (bodyCheckin) {
+      const [[checkin]] = await connection.execute(`SELECT id,first_name,surname,email,phone FROM body_checkins
+        WHERE reference=? AND request_id=? FOR UPDATE`, [bodyCheckin.reference, bodyCheckin.requestId]);
+      if (!checkin) throw new HttpError(409, 'CHECKIN_NOT_FOUND', 'This saved check-in could not be verified. Return to your check-in or contact Casa Hijama with its reference.');
+      if (`${checkin.first_name} ${checkin.surname}`.trim() !== name || checkin.email !== contactEmail || checkin.phone !== contact)
+        throw new HttpError(409, 'CHECKIN_CONTACT_MISMATCH', 'Use the same contact details as your saved check-in, or contact Casa Hijama with its reference.');
+      const [[linked]] = await connection.execute('SELECT reference FROM bookings WHERE body_checkin_id=? FOR UPDATE', [checkin.id]);
+      if (linked) throw new HttpError(409, 'CHECKIN_ALREADY_BOOKED', `This check-in already has appointment request ${linked.reference}. Keep that reference or contact Casa Hijama.`);
+      bodyCheckinId = checkin.id;
+    }
     const snapshot = { legacyUnknown: false, publicFactsRevision: factsRevision,
       serviceId: service.id, servicePublicKey: service.public_key, serviceName: service.name,
       originalDurationMinutes: service.duration_minutes, originalBufferMinutes: service.buffer_minutes,
@@ -453,8 +468,8 @@ export async function createBooking(db, input) {
       policyProposalId: policy?.proposal_id ?? null, cancellationWindowHours: policy?.cancellation_window_hours ?? null,
       cancellationFeeCents: policy?.cancellation_fee_cents ?? null, confirmation: 'request_until_confirmed' };
     const [created] = await connection.execute(`INSERT INTO bookings
-      (request_id, request_fingerprint, customer_name, customer_phone, customer_email, service_id, service_name, therapist_id, therapist_name, booking_date, start_minute, end_minute, people, notes, submitted_fact_snapshot_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`, [uniqueRequest, fingerprint, name, contact, contactEmail, service.id, service.name, therapist.id, therapist.name, date, start, start + serviceLength(service), notes, JSON.stringify(snapshot)]);
+      (request_id, request_fingerprint, body_checkin_id, customer_name, customer_phone, customer_email, service_id, service_name, therapist_id, therapist_name, booking_date, start_minute, end_minute, people, notes, submitted_fact_snapshot_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`, [uniqueRequest, fingerprint, bodyCheckinId, name, contact, contactEmail, service.id, service.name, therapist.id, therapist.name, date, start, start + serviceLength(service), notes, JSON.stringify(snapshot)]);
     const reference = `CHB-${String(created.insertId).padStart(6, '0')}`;
     await connection.execute('UPDATE bookings SET reference = ? WHERE id = ?', [reference, created.insertId]);
     for (const slotIndex of indexes) await connection.execute('INSERT INTO booking_slots (therapist_id, booking_date, slot_index, booking_id) VALUES (?, ?, ?, ?)', [therapist.id, date, slotIndex, created.insertId]);
@@ -463,7 +478,8 @@ export async function createBooking(db, input) {
       submitted_fact_snapshot_json: JSON.stringify(snapshot) });
     await connection.commit();
     inTransaction = false;
-    return bookingResponse(db, created.insertId, phoneNumber);
+    const result = await bookingResponse(db, created.insertId, phoneNumber);
+    return includeReplayStatus ? { ...result, replayed: false } : result;
   } catch (error) {
     if (inTransaction) await connection.rollback();
     if (uniqueRequest && error.code === 'ER_DUP_ENTRY') {

@@ -22,7 +22,7 @@ export async function lockOrderStock(connection, orderId) {
   const [items] = await connection.execute('SELECT product_id, product_name, quantity FROM order_items WHERE order_id = ? ORDER BY product_id FOR UPDATE', [orderId]);
   if (!items.length) throw new HttpError(409, 'ORDER_EMPTY', 'This order has no products to reserve.');
   const ids = items.map(item => item.product_id);
-  const [products] = await connection.query(`SELECT id, name, stock_quantity, stock_status
+  const [products] = await connection.query(`SELECT id, name, stock_quantity, stock_status, active
     FROM products WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY id FOR UPDATE`, ids);
   if (products.length !== ids.length) throw new HttpError(409, 'PRODUCT_UNAVAILABLE', 'An order product no longer exists. Review the order before continuing.');
   return { items, products, reserved: await reservedStock(connection, ids) };
@@ -32,8 +32,7 @@ export function assertStockCanReserve({ items, products, reserved }) {
   const byId = new Map(products.map(product => [product.id, product]));
   for (const item of items) {
     const product = byId.get(item.product_id);
-    // A product removed from the Shop after the order was placed can still be supplied.
-    if (product.stock_status === 'unavailable' ||
+    if (!product.active || product.stock_status === 'unavailable' ||
         (availableStock(product, reserved.get(item.product_id)) ?? Infinity) < item.quantity) {
       throw new HttpError(409, 'PRODUCT_UNAVAILABLE', `${item.product_name} does not have enough available stock to confirm this order.`);
     }

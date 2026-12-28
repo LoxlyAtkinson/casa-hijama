@@ -7,7 +7,6 @@ import { ensureProductCategoriesSchema } from './product-categories.mjs';
 import { ensureContentCmsSchema } from './content-cms.mjs';
 import { ensureOperationsSchema } from './operations.mjs';
 import { ensureMediaSchema } from './media-cms.mjs';
-import { ensureBodyQuestionsSchema } from './body-checkins.mjs';
 import { ensurePaymentSchema } from './payment-schema.mjs';
 import { defaultBusinessProfile } from './business-profile.mjs';
 import { assertNotRestoredCopy } from './recovery-guard.mjs';
@@ -18,6 +17,8 @@ import { ensureOrderFulfilmentSchema } from './order-fulfilment.mjs';
 import { ensureOrderNoticeSchema } from './order-notices.mjs';
 import { ensureBookingCapacitySchema } from './booking-capacity.mjs';
 import { ensureAdminLoginLimitSchema } from './admin-login-limit.mjs';
+import { ensureProductGuidanceSchema } from './product-guidance.mjs';
+import { bodyAreas } from '../shared/body-areas.mjs';
 
 const base = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const required = ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
@@ -76,11 +77,14 @@ async function initialize(db) {
     await migrateInboxReceipts(connection);
     await ensureAdminLoginLimitSchema(connection);
     await migrateOrderStockIndex(connection);
+    await ensureBodyCheckinAreasSchema(connection);
+    await ensureBodyCheckinRegionsSchema(connection);
+    await ensureBodyCheckinBookingSchema(connection);
+    await ensureBookingRequestFenceSchema(connection);
     await ensureOrderRequestBindingSchema(connection);
     await ensureEnquiryRequestBindingSchema(connection);
     await bootstrapAdmin(connection);
     await ensureMediaSchema(connection);
-    await ensureBodyQuestionsSchema(connection);
     await reconcileProductImages(connection);
     await ensureContentCmsSchema(connection);
     await ensureOperationsSchema(connection);
@@ -91,6 +95,7 @@ async function initialize(db) {
     await ensureOrderFulfilmentSchema(connection);
     await ensureOrderNoticeSchema(connection);
     await ensureBookingCapacitySchema(connection);
+    await ensureProductGuidanceSchema(connection);
   } finally {
     try { await connection.query('SELECT RELEASE_LOCK(?)', ['casa_cms_schema']); } catch { /* Connection may have failed. */ }
     connection.release();
@@ -300,6 +305,56 @@ async function migrateOrderStockIndex(connection) {
   const [indexes] = await connection.execute(`SELECT INDEX_NAME FROM information_schema.STATISTICS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'order_items' AND INDEX_NAME = 'idx_order_items_product_order'`);
   if (!indexes.length) await connection.query('CREATE INDEX idx_order_items_product_order ON order_items (product_id, order_id)');
+  await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
+async function ensureBodyCheckinAreasSchema(connection) {
+  const migration = '016-body-checkin-areas';
+  const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'body_checkins' AND COLUMN_NAME = 'selected_regions_json'`);
+  if (!columns.length) await connection.query('ALTER TABLE body_checkins ADD COLUMN selected_regions_json JSON NULL AFTER region');
+  await connection.execute('INSERT IGNORE INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
+// Widen the legacy three-area enum without changing or reclassifying existing check-ins.
+// Recheck the column on every start: DDL can succeed before the migration receipt is written.
+export async function ensureBodyCheckinRegionsSchema(connection) {
+  const migration = '019-body-checkin-regions';
+  const [[column]] = await connection.execute(`SELECT COLUMN_TYPE AS columnType FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'body_checkins' AND COLUMN_NAME = 'region'`);
+  if (!column) throw new Error('Missing body check-in region column');
+  const allowed = `enum(${bodyAreas.map(area => `'${area.id}'`).join(',')})`;
+  if (column.columnType.toLowerCase() !== allowed) {
+    await connection.query(`ALTER TABLE body_checkins MODIFY COLUMN region ${allowed} NOT NULL`);
+  }
+  await connection.execute('INSERT IGNORE INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
+export async function ensureBodyCheckinBookingSchema(connection) {
+  const migration = '017-body-checkin-booking-link';
+  const [applied] = await connection.execute('SELECT version FROM schema_migrations WHERE version = ?', [migration]);
+  if (applied.length) return;
+  const [columns] = await connection.execute(`SELECT COLUMN_NAME FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings' AND COLUMN_NAME = 'body_checkin_id'`);
+  if (!columns.length) await connection.query('ALTER TABLE bookings ADD COLUMN body_checkin_id BIGINT NULL AFTER request_id');
+  const [indexes] = await connection.execute(`SELECT INDEX_NAME FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings' AND INDEX_NAME = 'uq_bookings_body_checkin'`);
+  if (!indexes.length) await connection.query('CREATE UNIQUE INDEX uq_bookings_body_checkin ON bookings (body_checkin_id)');
+  const [keys] = await connection.execute(`SELECT CONSTRAINT_NAME FROM information_schema.REFERENTIAL_CONSTRAINTS
+    WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings' AND CONSTRAINT_NAME = 'fk_bookings_body_checkin'`);
+  if (!keys.length) await connection.query('ALTER TABLE bookings ADD CONSTRAINT fk_bookings_body_checkin FOREIGN KEY (body_checkin_id) REFERENCES body_checkins(id)');
+  await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
+}
+
+export async function ensureBookingRequestFenceSchema(connection) {
+  const migration = '018-booking-request-fences';
+  const [applied] = await connection.execute('SELECT version FROM schema_migrations WHERE version=?', [migration]);
+  if (applied.length) return;
+  await connection.query(`CREATE TABLE IF NOT EXISTS booking_request_fences (
+    request_id CHAR(36) NOT NULL PRIMARY KEY,
+    closed_by_admin_id BIGINT NOT NULL,
+    closed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await connection.execute('INSERT INTO schema_migrations (version) VALUES (?)', [migration]);
 }
 

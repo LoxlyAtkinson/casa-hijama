@@ -98,17 +98,22 @@ function fieldMarkup([key, label, limit, kind, options], value, media = []) {
   return `<label>${label}${control}${bridgeHelp}</label>${preview}`;
 }
 
-const reviewItemMarkup = (key, label, value) => `<li><strong>${escapeHtml(label)}</strong>${homeMediaKeys.has(key) || brandMediaKeys.has(key) ? `<img src="${escapeHtml(value)}" alt="" loading="lazy">` : `<span>${escapeHtml(filmChoices[value] || value || '(left empty)')}</span>`}</li>`;
-
 function reviewFieldMarkup(key, label, value) {
   if (faqField(key)) return `<div class="content-review-faq"><strong>${escapeHtml(label)}</strong><p>${escapeHtml(value || '(no added answer line)')}</p><label>Review category<select data-content-review-type="${key}"><option value="">Choose review type</option><option value="EDITORIAL">Editorial wording linked to live facts</option></select></label><label>Owner approval or source and wording rights<input data-content-review-source="${key}" maxlength="500" placeholder="Record who approved this wording and its source"></label><label class="content-review-attestation"><input type="checkbox" data-content-review-claim-free="${key}">This wording adds no factual, treatment, price, contact or medical claim.</label><label class="content-review-attestation"><input type="checkbox" data-content-review-factual="${key}">I checked the question and answer line against current business and service facts.</label><label class="content-review-attestation"><input type="checkbox" data-content-review-clinical="${key}">I checked clinical wording; this is no diagnosis or medical advice.</label><label class="content-review-attestation"><input type="checkbox" data-content-review-consistency="${key}">This line supports the generated answer and does not contradict it.</label><label class="content-review-attestation"><input type="checkbox" data-content-review-rights="${key}">Casa has approved or has rights to use this wording.</label></div>`;
+  if (homeMediaKeys.has(key) || brandMediaKeys.has(key)) return `<div class="content-review-media ${brandMediaKeys.has(key) ? `content-review-logo ${key.endsWith('_dark') ? 'content-review-logo--dark' : 'content-review-logo--light'}` : ''}"><strong>${escapeHtml(label)}</strong><img src="${escapeHtml(value)}" alt="" loading="lazy" data-brand-fallback="${value === '/assets/logo.png' ? '1' : '0'}"><small>Selected asset: ${escapeHtml(value)}</small><label>Image review type<select data-content-review-type="${escapeHtml(key)}"><option value="">Choose review type</option><option value="EDITORIAL">${brandMediaKeys.has(key) ? 'Brand logo selection' : 'Decorative image selection'}</option></select></label><label>Image source, usage rights and suitability<input data-content-review-source="${escapeHtml(key)}" maxlength="500" placeholder="Record image source, usage rights and why it fits this section"></label><label class="content-review-attestation"><input type="checkbox" data-content-review-claim-free="${escapeHtml(key)}">I checked that this image may be used here and does not imply an unsupported treatment result or service detail.</label></div>`;
+  return `${newlyEditableKeys.has(key) ? `<p><strong>${escapeHtml(label)}:</strong> ${escapeHtml(filmChoices[value] || value)}</p>` : ''}<label>${escapeHtml(label)}<select data-content-review-type="${escapeHtml(key)}"><option value="">Choose claim type</option><option value="EDITORIAL">Ordinary editorial copy</option><option value="MEDICAL">Medical claim</option><option value="HISTORICAL">Historical claim</option><option value="RELIGIOUS">Religious claim</option><option value="EFFICACY">Efficacy claim</option></select><input data-content-review-source="${escapeHtml(key)}" maxlength="500" placeholder="Your source or owner attestation"></label><label class="content-review-attestation"><input type="checkbox" data-content-review-claim-free="${escapeHtml(key)}">I verified this wording contains no factual, medical, religious, efficacy, service inclusion or price claim. Otherwise I will use Treatment details.</label>`;
 }
 
 const sourceLabels = { businessProfile: 'Business profile', serviceFacts: 'Treatment facts', catalogue: 'Product catalogue' };
+const shortVersion = value => String(value ?? 'Unknown').slice(0, 12);
 function sourceSummaryMarkup(status) {
-  const { changed, needsReview: linkedChanged } = status.sources || {};
-  const needsReview = linkedChanged && fields.some(([key]) => String(status.draft.content[key] ?? '') !== String(status.published.content[key] ?? ''));
-  return `<section class="content-source-summary" aria-label="Linked public information"><h3>Details edited elsewhere</h3><p>Contact details, treatments and products have their own pages in the menu.</p>${needsReview ? `<div class="content-source-warning" role="alert"><strong>Linked information changed${changed?.length ? `: ${changed.map(key => sourceLabels[key]).join(', ')}` : ''}.</strong> Your saved words remain intact. Review the current information, then refresh this snapshot and reopen each affected preview before publishing.<button class="admin-outline" type="button" data-content-refresh-sources>Refresh linked information for review</button><p class="content-source-feedback" role="status" aria-live="polite"></p></div>` : '<p class="content-source-ready" role="status">Linked information matches the saved review snapshot.</p>'}</section>`;
+  const { current, reviewed, changed, needsReview } = status.sources || {};
+  const currentRows = Object.entries(sourceLabels).map(([key, label]) => {
+    const item = current?.[key];
+    const saved = reviewed?.[key];
+    return `<li class="${changed?.includes(key) ? 'content-source-changed' : ''}"><strong>${label}</strong><span>Current ${escapeHtml(shortVersion(item?.version))}${item?.updatedAt ? ` · updated ${escapeHtml(dateLabel(item.updatedAt))}` : ''}</span><span>Reviewed ${escapeHtml(shortVersion(saved?.version))}</span></li>`;
+  }).join('');
+  return `<section class="content-source-summary" aria-label="Linked public information"><h3>Linked public information</h3><p>Website copy is versioned here. Contact details, treatment facts and products are managed separately and may change after a draft is saved. Inventory remains live and can change with orders. This preview is not a frozen full-site snapshot.</p><p><strong>Content:</strong> live version ${Number(status.published.versionId)} · draft revision ${Number(status.draft.revision)} · saved ${escapeHtml(dateLabel(status.draft.updatedAt))}</p><p><strong>Linked sources:</strong> reviewed ${escapeHtml(dateLabel(reviewed?.observedAt))} · checked ${escapeHtml(dateLabel(current?.observedAt))}</p><ul>${currentRows}</ul>${needsReview ? `<div class="content-source-warning" role="alert"><strong>Linked information changed${changed?.length ? `: ${changed.map(key => sourceLabels[key]).join(', ')}` : ''}.</strong> Your saved words remain intact. Review the current information, then refresh this snapshot and reopen each affected preview before publishing.<button class="admin-outline" type="button" data-content-refresh-sources>Refresh linked information for review</button><p class="content-source-feedback" role="status" aria-live="polite"></p></div>` : '<p class="content-source-ready" role="status">Linked information matches the saved review snapshot.</p>'}</section>`;
 }
 
 const pageGroups = [
@@ -123,15 +128,14 @@ function markup(status, media, superPortal = false) {
   const { published, draft, history } = status;
   const changed = fields.filter(([key]) => String(draft.content[key] ?? '') !== String(published.content[key] ?? '')).length;
   const changedFields = fields.filter(([key]) => String(draft.content[key] ?? '') !== String(published.content[key] ?? ''));
-  const ordinaryFields = changedFields.filter(([key]) => !faqField(key));
   const stale = draft.baseVersionId !== published.versionId;
-  return `<section class="admin-page-heading"><div><span class="admin-kicker">WEBSITE EDITOR</span><h1>Website content.</h1><p>Edit your public words, review a private draft, then publish when you are ready. Published content stays visible until you choose Publish.</p></div><span class="admin-status ${changed ? 'admin-status--pending' : 'admin-status--confirmed'}">${changed} UNPUBLISHED CHANGE${changed === 1 ? '' : 'S'}</span></section>
+  return `<section class="admin-page-heading"><div><span class="admin-kicker">WEBSITE EDITOR</span><h1>Content studio.</h1><p>Edit your public words, review a private draft, then publish when you are ready. Published content stays visible until you choose Publish.</p></div><span class="admin-status ${changed ? 'admin-status--pending' : 'admin-status--confirmed'}">${changed} UNPUBLISHED CHANGE${changed === 1 ? '' : 'S'}</span></section>
     <div class="content-editor-layout"><section class="admin-panel content-editor-main"><div class="admin-panel-heading"><span class="admin-kicker">CURRENT DRAFT · REVISION ${draft.revision}</span><h2>Words visitors will see</h2><p>Save your draft first. Preview opens the real website using your saved draft in a signed-in tab.</p></div>
     ${stale ? '<p class="content-editor-warning" role="alert">Published content changed after this draft began. Review the live version and discard the old draft before publishing.</p>' : ''}
     ${sourceSummaryMarkup(status)}
     <form class="content-editor-form" data-content-action="save"><div class="content-editor-fields"><fieldset><legend>Home and shop</legend>${originalFields.slice(0, 3).map(field => fieldMarkup(field, draft.content[field[0]])).join('')}${extendedContentFields.filter(field => field.group === 'Home').map(field => fieldMarkup([field.key, field.label, field.limit, field.kind, field.options ?? field.choices], draft.content[field.key], media)).join('')}</fieldset><fieldset><legend>Treatments</legend>${extendedContentFields.filter(field => field.group === 'Treatments' && !editorExcludedKeys.has(field.key)).map(field => fieldMarkup([field.key, field.label, field.limit, field.kind, field.options ?? field.choices], draft.content[field.key], media)).join('')}</fieldset><fieldset><legend>More information</legend>${extendedContentFields.filter(field => field.group === 'More information' && !editorExcludedKeys.has(field.key)).map(field => fieldMarkup([field.key, field.label, field.limit, field.kind, field.options ?? field.choices], draft.content[field.key])).join('')}</fieldset><fieldset><legend>Footer</legend>${extendedContentFields.filter(field => field.group === 'Footer' && !editorExcludedKeys.has(field.key)).map(field => fieldMarkup([field.key, field.label, field.limit, field.kind, field.options ?? field.choices], draft.content[field.key])).join('')}</fieldset>${pageGroupMarkup(draft.content)}<fieldset><legend>The people you talk to</legend>${originalFields.slice(3).map(field => fieldMarkup(field, draft.content[field[0]])).join('')}</fieldset></div>
-    <div class="content-editor-actions"><button class="admin-primary" type="submit">Save draft <span aria-hidden="true">↗</span></button><p class="content-editor-save-feedback" role="alert" data-content-save-feedback hidden></p><a class="admin-outline" href="/?cms-preview=1" target="_blank" rel="noopener">Preview Home ↗</a><a class="admin-outline" href="/cupping-therapy?cms-preview=1" target="_blank" rel="noopener" aria-label="Preview Treatments">Treatments ↗</a><a class="admin-outline" href="/more-information?cms-preview=1" target="_blank" rel="noopener" aria-label="Preview Information">Information ↗</a><a class="admin-outline" href="/products?cms-preview=1" target="_blank" rel="noopener" aria-label="Preview Shop">Shop ↗</a></div>
-    <p class="content-editor-unsaved" role="status" hidden>Unsaved edits are on this page. Save draft before previewing or publishing.</p></form>${superPortal ? `<div class="content-review"><h3>Publish</h3>${changedFields.length ? `<p>These ${changedFields.length === 1 ? 'words are' : `${changedFields.length} changes are`} saved but not public yet. Open a preview above, then publish.</p>` : '<p>Nothing to publish. Change some words above and save a draft first.</p>'}${ordinaryFields.length ? `<ul class="content-review-list">${ordinaryFields.map(([key, label]) => reviewItemMarkup(key, label, draft.content[key])).join('')}</ul><label class="content-review-attestation"><input type="checkbox" data-content-reviewed>I checked these changes. They promise no treatment result, name no price, and Casa may use the wording and images.</label>` : ''}${changedFields.filter(([key]) => faqField(key)).map(([key, label]) => reviewFieldMarkup(key, label, draft.content[key])).join('')}${changedFields.some(([key]) => /^home_(quote|reviews|pricing)_/.test(key)) ? '<label class="content-review-attestation"><input type="checkbox" data-content-bridge-reviewed>I opened the saved Home preview and checked both complete Google cards and the pricing introduction against their real destinations, current treatment offers, notes and booking terms. These frames add no rating, testimonial, quote attribution, price, inclusion or availability claim.</label>' : ''}<button class="admin-primary" type="button" data-content-publish ${stale || !changed || status.sources?.needsReview ? 'disabled' : ''}>Publish to the website</button><p class="content-review-feedback" role="status" aria-live="polite"></p></div>` : '<p class="content-review-waiting" role="status">An admin publishes saved drafts from the admin sign-in.</p>'}</section>
+    <div class="content-editor-actions"><button class="admin-primary" type="submit">Save draft <span aria-hidden="true">↗</span></button><p class="content-editor-save-feedback" role="alert" data-content-save-feedback hidden></p><a class="admin-outline" href="/?cms-preview=1" target="_blank" rel="noopener">Preview Home ↗</a><a class="admin-outline" href="/cupping-therapy?cms-preview=1" target="_blank" rel="noopener">Preview Treatments ↗</a><a class="admin-outline" href="/more-information?cms-preview=1" target="_blank" rel="noopener">Preview Information ↗</a><a class="admin-outline" href="/products?cms-preview=1" target="_blank" rel="noopener">Preview Shop ↗</a></div>
+    <p class="content-editor-unsaved" role="status" hidden>Unsaved edits are on this page. Save draft before previewing or publishing.</p></form>${superPortal ? `<div class="content-review"><h3>Independent publication review</h3><p>Review the saved draft and preview each affected page. Confirm ordinary editorial copy below. Factual, clinical, historical, religious and efficacy statements belong in Treatment details. Review decorative images for usage rights and misleading implications.</p>${changedFields.map(([key,label]) => reviewFieldMarkup(key, label, draft.content[key])).join('')}${changedFields.some(([key]) => /^home_(quote|reviews|pricing)_/.test(key)) ? '<label class="content-review-attestation"><input type="checkbox" data-content-bridge-reviewed>I opened the saved Home preview and checked both complete Google cards and the pricing introduction against their real destinations, current treatment offers, notes and booking terms. These frames add no rating, testimonial, quote attribution, price, inclusion or availability claim.</label>' : ''}<button class="admin-outline" type="button" data-content-publish ${stale || !changed || status.sources?.needsReview ? 'disabled' : ''}>Review and publish saved draft</button><p class="content-review-feedback" role="status" aria-live="polite"></p></div>` : '<p class="content-review-waiting" role="status">Draft changes wait for a separate Super Admin to review and publish them.</p>'}</section>
     <aside class="content-editor-side"><section class="admin-panel content-media-panel"><div class="admin-panel-heading"><span class="admin-kicker">IMAGE LIBRARY</span><h2>Images for your pages</h2><p>Upload a JPG, PNG or WebP. Casa converts it to a still WebP and removes camera metadata before saving it. Add a useful image description.</p></div><form class="content-media-upload"><label>Choose image<input type="file" name="image" accept="image/jpeg,image/png,image/webp" required></label><label>Image description<input name="alt" maxlength="160" required placeholder="What the image shows"></label><button class="admin-outline" type="submit">Upload image</button><p class="content-media-feedback" role="status" aria-live="polite"></p></form><label class="content-media-search">Find saved image<input type="search" placeholder="Search name or description" aria-label="Search saved images"></label><div class="content-media-list" aria-label="Uploaded images">${media.map(image => `<article class="content-media-item"><img src="${escapeHtml(image.url)}" alt=""><span><strong>${escapeHtml(image.name)}</strong><small>${escapeHtml(image.alt)}</small></span></article>`).join('') || '<p>No uploaded images yet. The built-in choices remain available.</p>'}</div><p class="content-media-empty" role="status" hidden>No saved images match this search. Clear it to see the library.</p><p class="content-editor-meta">${media.length} saved image${media.length === 1 ? '' : 's'}. Uploaded images remain available for earlier content versions.</p></section><section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">LIVE VERSION ${published.versionId}</span><h2>What is published</h2></div><p>The live site uses version ${published.versionId}. Your draft does not change it until you publish.</p><p class="content-editor-meta">Draft updated ${escapeHtml(dateLabel(draft.updatedAt))}</p><button class="admin-outline" type="button" data-content-reset>Discard draft and reload live words</button></section>
     <section class="admin-panel"><div class="admin-panel-heading"><span class="admin-kicker">VERSION HISTORY</span><h2>Restore an earlier version</h2></div><p>Restoring publishes a new version and replaces the current draft. Review before confirming.</p><ul class="content-version-list">${history.map(item => `<li><div><strong>Version ${item.id}</strong><small>${escapeHtml(item.reason.replaceAll('_', ' ').toLowerCase())} · ${escapeHtml(dateLabel(item.createdAt))} · ${escapeHtml(item.actor)}</small></div>${item.id !== published.versionId && superPortal ? `<button class="admin-outline" type="button" data-content-rollback="${item.id}">Restore</button>` : '<span class="content-live-chip">LIVE</span>'}</li>`).join('')}</ul></section></aside></div>`;
 }
@@ -203,39 +207,24 @@ export async function mountContentEditor(root, api, shell, notice, superPortal =
       section.querySelector('legend').insertAdjacentElement('afterend', note);
     }
     const homeGroups = [
-      ['Top banner', ['home_hero_title', 'home_hero_body', ...extendedContentFields.filter(field => field.key.startsWith('home_hero_') && !field.key.startsWith('home_hero_second_')).map(field => field.key)]],
-      ['Second banner', extendedContentFields.filter(field => field.key.startsWith('home_hero_second_')).map(field => field.key)],
+      ['First hero', ['home_hero_title', 'home_hero_body', ...extendedContentFields.filter(field => field.key.startsWith('home_hero_') && !field.key.startsWith('home_hero_second_')).map(field => field.key)]],
+      ['Second hero', extendedContentFields.filter(field => field.key.startsWith('home_hero_second_')).map(field => field.key)],
       ['Welcome', extendedContentFields.filter(field => field.key.startsWith('home_welcome_') || field.key.startsWith('home_intro_')).map(field => field.key)],
-      ['Treatments introduction', extendedContentFields.filter(field => field.key.startsWith('home_treatments_')).map(field => field.key)],
-      ['Text over the film', extendedContentFields.filter(field => field.key.startsWith('home_film_')).map(field => field.key)],
-      ['Quote section', extendedContentFields.filter(field => field.key.startsWith('home_quote_')).map(field => field.key)],
+      ['Treatments bridge', extendedContentFields.filter(field => field.key.startsWith('home_treatments_')).map(field => field.key)],
+      ['Film overlay', extendedContentFields.filter(field => field.key.startsWith('home_film_')).map(field => field.key)],
+      ['Tradition quote framing', extendedContentFields.filter(field => field.key.startsWith('home_quote_')).map(field => field.key)],
       ['Reviews and Google actions', extendedContentFields.filter(field => field.key.startsWith('home_reviews_')).map(field => field.key)],
       ['Pricing introduction', extendedContentFields.filter(field => field.key.startsWith('home_pricing_')).map(field => field.key)],
-      ['Shop preview', extendedContentFields.filter(field => field.key.startsWith('home_teaser_')).map(field => field.key)],
+      ['Product teaser', extendedContentFields.filter(field => field.key.startsWith('home_teaser_')).map(field => field.key)],
       ['People and visit', extendedContentFields.filter(field => field.key.startsWith('home_team_') || field.key.startsWith('home_visit_')).map(field => field.key)],
     ];
     const boundary = document.createElement('p');
     boundary.className = 'content-editor-boundary';
     boundary.textContent = 'These fields change narrative prose and action labels. The quote eyebrow, review framing and pricing introduction are ordinary editorial copy only. Religious quotation and citation, visitor identities, Google destinations, service names, prices, contact details, booking policy, clinical guidance and testimonials are managed separately.';
     homeFields.append(boundary);
-    const sectionJump = document.createElement('label');
-    sectionJump.className = 'content-section-jump';
-    sectionJump.append('Jump to a Home section');
-    const sectionSelect = document.createElement('select');
-    sectionSelect.add(new Option('Choose a section', ''));
-    sectionJump.append(sectionSelect);
-    sectionSelect.addEventListener('change', () => {
-      const group = document.getElementById(sectionSelect.value);
-      sectionSelect.value = '';
-      group?.scrollIntoView({ behavior: 'instant' });
-      group?.querySelector('input,textarea,select')?.focus({ preventScroll: true });
-    });
-    homeFields.before(sectionJump);
-    for (const [index, [title, keys]] of homeGroups.entries()) {
+    for (const [title, keys] of homeGroups) {
       const group = document.createElement('div');
       group.className = 'content-editor-group';
-      group.id = `content-home-${index}`;
-      sectionSelect.add(new Option(title, group.id));
       const heading = document.createElement('h3');
       heading.textContent = title;
       group.append(heading);
@@ -438,12 +427,6 @@ export async function mountContentEditor(root, api, shell, notice, superPortal =
       try {
         await api('/api/admin/content/draft', { method: 'POST', body: JSON.stringify({ revision: status.draft.revision, content }) });
         status = await api('/api/admin/content'); render(); notice('Draft saved. Preview it before publishing.');
-        const review = root.querySelector('.content-review');
-        if (review) {
-          review.querySelector('h3').tabIndex = -1;
-          review.querySelector('h3').focus({ preventScroll: true });
-          review.scrollIntoView({ block: 'end', behavior: 'instant' });
-        }
       } catch (error) {
         saveFeedback.textContent = error.status ? error.message || 'The draft could not be saved. Try again.'
           : 'The connection was lost, so Casa cannot tell whether the draft was saved. Your words are still on this page. Check the connection, then save again.';
@@ -457,16 +440,7 @@ export async function mountContentEditor(root, api, shell, notice, superPortal =
       const changedKeys = fields.map(([key]) => key).filter(key => String(status.draft.content[key] ?? '') !== String(status.published.content[key] ?? ''));
       const fieldReviews = {};
       const labelOf = key => fields.find(([item]) => item === key)[1];
-      const reviewed = root.querySelector('[data-content-reviewed]');
-      if (reviewed && !reviewed.checked) {
-        const feedback = root.querySelector('.content-review-feedback');
-        feedback.dataset.type = 'error';
-        feedback.textContent = 'Tick the box above to confirm you checked these changes.';
-        reviewed.focus();
-        return;
-      }
       for (const key of changedKeys) {
-        if (!faqField(key)) { fieldReviews[key] = { claimType: 'EDITORIAL', sourceNote: 'Checked and confirmed by the publishing admin.', claimFreeAttested: true }; continue; }
         const claimType = root.querySelector(`[data-content-review-type="${key}"]`)?.value;
         const sourceNote = root.querySelector(`[data-content-review-source="${key}"]`)?.value.trim();
         if (!claimType || !sourceNote) { notice(`Choose a claim type and add a source or owner attestation for “${labelOf(key)}”.`, 'error'); root.querySelector(`[data-content-review-type="${key}"]`)?.focus(); return; }
@@ -476,17 +450,17 @@ export async function mountContentEditor(root, api, shell, notice, superPortal =
         fieldReviews[key] = { claimType, sourceNote, claimFreeAttested };
         if (faqField(key)) {
           for (const part of ['factual', 'clinical', 'consistency', 'rights']) {
-            if (root.querySelector(`[data-content-review-${part}="${key}"]`)?.checked !== true) { notice(`Complete ${part} review for ${key}.`, 'error'); root.querySelector(`[data-content-review-${part}="${key}"]`)?.focus(); return; }
+            if (root.querySelector(`[data-content-review-${part}="${key}"]`)?.checked !== true) { notice(`Complete ${part} review for “${labelOf(key)}”.`, 'error'); root.querySelector(`[data-content-review-${part}="${key}"]`)?.focus(); return; }
           }
           Object.assign(fieldReviews[key], { factualReviewed: true, clinicalReviewed: true, consistencyReviewed: true, rightsReviewed: true });
         }
       }
       const bridgeContextReviewed = !changedKeys.some(key => /^home_(quote|reviews|pricing)_/.test(key)) || root.querySelector('[data-content-bridge-reviewed]')?.checked === true;
       if (!bridgeContextReviewed) { notice('Check the complete Home reviews and pricing frames against current linked facts before publishing.', 'error'); root.querySelector('[data-content-bridge-reviewed]')?.focus(); return; }
-      if (!window.confirm('Publish these changes to the public website now?')) return;
+      if (!window.confirm('Publish these reviewed ordinary editorial changes to the public website now?')) return;
       try {
         await api('/api/admin/content/publish', { method: 'POST', body: JSON.stringify({ revision: status.draft.revision, fieldReviews, bridgeContextReviewed }) });
-        status = await api('/api/admin/content'); render(); notice(`Content version ${status.published.versionId} is live.`);
+        status = await api('/api/admin/content'); render(); notice(`Content version ${status.published.versionId} published. Open the public Home to check the reviewed wording.`);
         const feedback = root.querySelector('.content-review-feedback');
         if (feedback) { feedback.innerHTML = `Version ${status.published.versionId} is live. <a href="/" target="_blank" rel="noopener">View public Home ↗</a>`; feedback.scrollIntoView({ block: 'center', behavior: 'instant' }); }
       } catch (error) {

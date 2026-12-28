@@ -1,11 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
-import { bad, checkOrigin, cookie, denied, email, hashToken, HttpError, integer, json, passwordHash, phone, randomToken, rateLimit, string, verifyPassword } from './api-utils.mjs';
-import { bodyQuestions, checkinRegions, checkinResponses, saveBodyQuestions } from './body-checkins.mjs';
-import { listTreatments, removeTreatment, saveTreatment } from './treatments.mjs';
+import { bad, checkOrigin, cookie, denied, email, hashToken, HttpError, integer, json, passwordHash, phone, randomToken, rateLimit, requestId, string, verifyPassword } from './api-utils.mjs';
 import { settings } from './db.mjs';
-import { rescheduleBooking, updateServiceSchedule } from './booking-admin.mjs';
+import { previewRescheduleStarts, rescheduleBooking, updateServiceSchedule } from './booking-admin.mjs';
 import { acquireScheduleLock, releaseScheduleLock } from './schedule-lock.mjs';
-import { clock, isClosedDate, localToday, validateDate, windowsFor } from './public-api.mjs';
+import { clock, createBooking, isClosedDate, localToday, validateDate, windowsFor } from './public-api.mjs';
 import { calendarReady, hasBookableWindow, listTherapistCalendars, saveTherapistCalendar, therapistWindowsFor, wholeHeldSpanFits } from './therapist-calendar.mjs';
 import { enqueueConfirmationNotices, enqueueStatusChangedNotices, invalidateStateBoundNotices, markNotificationHandled, notificationIssueSql, notificationReadiness, notificationStatus, reissueNotification, sendControlledTestEmail, verifyInboxReceipt } from './notifications.mjs';
 import { handleContentCms, recordImmediateContentSettings } from './content-cms.mjs';
@@ -29,6 +27,8 @@ import { lockContentSourceReview } from './content-sources.mjs';
 import { capacityState, capacitySnapshot, assertCapacityIntegrity, assertExistingBookingHold, assertRoomAvailable, runtimeCapacity, saveCapacity } from './booking-capacity.mjs';
 import { countAdminLoginAttempt } from './admin-login-limit.mjs';
 import { spotlightIneligibility } from '../shared/product-spotlight.mjs';
+import { therapistReadiness } from './therapist-readiness.mjs';
+import { getProductGuidance, intentInput, listGuidanceIntents, productFactsHash, saveProductGuidance } from './product-guidance.mjs';
 
 const cookieName = 'casa_admin_session';
 const oneDay = 24 * 60 * 60;
@@ -125,28 +125,6 @@ function productPayload(data, previous = {}, stored = []) {
 
 const productModel = (row, extras) => ({ id: row.id, name: row.name, cat: row.category, desc: row.description, price: row.price_cents == null ? null : row.price_cents / 100, priceLabel: row.price_label, image: row.image, photoAlt: row.photo_alt || row.name, images: productImages(row, extras), stockStatus: row.stock_status, stockQuantity: row.stock_quantity, reservedQuantity: Number(row.reserved_quantity || 0), availableQuantity: availableStock(row, row.reserved_quantity), active: Boolean(row.active), featured: Boolean(row.featured) });
 
-async function adminCatalogue(db) {
-  const [rows] = await db.query(`SELECT p.*, ${reservedStockSql} AS reserved_quantity FROM products p ORDER BY p.id`);
-  const extras = await extraProductImages(db);
-  return { products: rows.map(row => productModel(row, extras)), categories: await listProductCategories(db, true) };
-}
-
-// A removed product (active = 0) keeps its row, because orders refer to it. Bringing it back changes nothing else.
-async function setProductRemoved(db, auth, id, removed) {
-  const change = await auditedWrite(db, auth, removed ? 'PRODUCT_REMOVED' : 'PRODUCT_BROUGHT_BACK', 'PRODUCT', async connection => {
-    const [[row]] = await connection.execute('SELECT name, category, active, featured FROM products WHERE id = ? FOR UPDATE', [id]);
-    if (!row) throw new HttpError(404, 'NOT_FOUND', 'Product not found.');
-    if (Boolean(row.active) !== removed) throw new HttpError(409, 'PRODUCT_ALREADY_CHANGED', removed ? `“${row.name}” was already removed.` : `“${row.name}” is already in the Shop.`);
-    if (!removed) {
-      const [[category]] = await connection.execute('SELECT label, active FROM product_categories WHERE slug = ? FOR UPDATE', [row.category]);
-      if (!category?.active) throw new HttpError(409, 'CATEGORY_HIDDEN', `Its category, “${category?.label ?? row.category}”, is hidden. Show that category under Organise categories, or edit the product and choose another category. Then bring it back.`);
-    }
-    await connection.execute('UPDATE products SET active = ?, featured = 0 WHERE id = ?', [removed ? 0 : 1, id]);
-    return { subjectId: id, details: { active: !removed }, data: { id, spotlightCleared: Boolean(row.featured) } };
-  });
-  return { ...change, ...await adminCatalogue(db) };
-}
-
 export function validHours(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw bad('Opening hours are invalid.');
   const normalized = {};
@@ -194,9 +172,9 @@ async function protectFutureBookings(connection, next) {
 
 const adminListOffset = (request, key = 'offset') => integer(new URL(request.url, 'http://localhost').searchParams.get(key) ?? 0, 'List page', 0, 1000000000);
 
-async function orders(db, offset = 0, orderId = null) {
+async function orders(db, offset = 0, orderId = null, requestedOnly = false) {
   const [fetched] = orderId == null
-    ? await db.execute('SELECT * FROM orders ORDER BY created_at DESC, id DESC LIMIT 201 OFFSET ?', [offset])
+    ? await db.execute(`SELECT * FROM orders ${requestedOnly ? "WHERE status = 'REQUESTED' " : ''}ORDER BY created_at DESC, id DESC LIMIT 201 OFFSET ?`, [offset])
     : await db.execute('SELECT * FROM orders WHERE id = ? LIMIT 1', [orderId]);
   const rows = fetched.slice(0, 200);
   const nextOffset = orderId == null && fetched.length > 200 ? offset + 200 : null;
@@ -509,15 +487,15 @@ export async function handleAdmin(db, request, response, path, input) {
       return json(response, 200, { data: { users: users.map(accountData) } });
     }
     if (path === '/api/admin/users' && method === 'POST') {
-      if (!['STAFF', 'SUPER_ADMIN'].includes(input.role) || input.active !== true) throw bad('Choose Staff or Admin for the new account.');
+      if (input.role !== 'STAFF' || input.active !== true) throw bad('New client accounts must be active staff accounts.');
       const loginEmail = email(input.email, true);
       const displayName = string(input.displayName, 'Display name', 140);
       const password = newPassword(input.password);
       const connection = await db.getConnection();
       try {
         await connection.beginTransaction();
-        const [created] = await connection.execute("INSERT INTO admin_users (email, password_hash, display_name, role, active, must_change_password) VALUES (?, ?, ?, ?, 1, 1)", [loginEmail, passwordHash(password), displayName, input.role]);
-        await recordAdminAudit(connection, { actor: { id: auth.id, email: auth.email }, action: 'STAFF_CREATED', subjectType: 'ADMIN_USER', subjectId: created.insertId, details: { role: input.role } });
+        const [created] = await connection.execute("INSERT INTO admin_users (email, password_hash, display_name, role, active, must_change_password) VALUES (?, ?, ?, 'STAFF', 1, 1)", [loginEmail, passwordHash(password), displayName]);
+        await recordAdminAudit(connection, { actor: { id: auth.id, email: auth.email }, action: 'STAFF_CREATED', subjectType: 'ADMIN_USER', subjectId: created.insertId });
         await connection.commit();
         return json(response, 201, { data: { id: created.insertId, created: true } });
       } catch (error) {
@@ -561,25 +539,23 @@ export async function handleAdmin(db, request, response, path, input) {
       } finally { connection.release(); }
     }
   }
-  if (path === '/api/admin/body-questions') {
-    if (auth.role !== 'SUPER_ADMIN') throw denied();
-    if (method === 'GET') return json(response, 200, { data: await bodyQuestions(db) });
-    if (method === 'PATCH') return json(response, 200, { data: await auditedWrite(db, auth, 'BODY_QUESTIONS_UPDATED', 'SITE_SETTINGS', async connection => {
-      const data = await saveBodyQuestions(connection, input);
-      return { subjectId: null, details: { revision: data.revision, questions: data.questions.length }, data };
-    }) });
-  }
   if (path === '/api/admin/body-checkins' && method === 'GET') {
+    const newOnly = new URL(request.url, 'http://localhost').searchParams.get('status') === 'NEW';
     const offset = adminListOffset(request);
-    const [fetched] = await db.execute(`SELECT id, reference, status, region, regions_json, duration, symptoms, goal, safety, responses_json,
-      first_name, surname, email, phone, consent_health_at, created_at, updated_at
-      FROM body_checkins ORDER BY created_at DESC, id DESC LIMIT 201 OFFSET ?`, [offset]);
+    const [fetched] = await db.execute(`SELECT c.id, c.reference, c.status, c.region, c.selected_regions_json, c.duration, c.symptoms, c.goal, c.safety,
+      c.first_name, c.surname, c.email, c.phone, c.consent_health_at, c.created_at, c.updated_at,
+      b.id AS linked_booking_id, b.reference AS linked_booking_reference, b.status AS linked_booking_status
+      FROM body_checkins c LEFT JOIN bookings b ON b.body_checkin_id = c.id
+      ${newOnly ? "WHERE c.status = 'NEW' " : ''}ORDER BY c.created_at DESC, c.id DESC LIMIT 201 OFFSET ?`, [offset]);
     const rows = fetched.slice(0, 200);
     return json(response, 200, { data: { checkins: rows.map(row => ({
-      id: row.id, reference: row.reference, status: row.status, regions: checkinRegions(row),
-      answers: { duration: row.duration, symptoms: row.symptoms, goal: row.goal, safety: row.safety }, responses: checkinResponses(row),
+      id: row.id, reference: row.reference, status: row.status, region: row.region,
+      selectedRegions: row.selected_regions_json == null ? [row.region] : typeof row.selected_regions_json === 'string' ? JSON.parse(row.selected_regions_json) : row.selected_regions_json,
+      answers: { duration: row.duration, symptoms: row.symptoms, goal: row.goal, safety: row.safety },
       firstName: row.first_name, surname: row.surname, email: row.email, phone: row.phone,
       consentHealthAt: row.consent_health_at, createdAt: row.created_at, updatedAt: row.updated_at,
+      linkedBooking: row.linked_booking_id == null ? null : { id: row.linked_booking_id,
+        reference: row.linked_booking_reference, status: row.linked_booking_status },
     })), nextOffset: fetched.length > 200 ? offset + 200 : null } });
   }
   const checkinMatch = /^\/api\/admin\/body-checkins\/(\d+)$/.exec(path);
@@ -597,11 +573,12 @@ export async function handleAdmin(db, request, response, path, input) {
   }
   if (path === '/api/admin/enquiries' && method === 'GET') {
     const query = new URL(request.url, 'http://localhost').searchParams;
+    const newOnly = query.get('status') === 'NEW';
     const enquiryId = query.has('enquiryId') ? integer(query.get('enquiryId'), 'Enquiry', 1, Number.MAX_SAFE_INTEGER) : null;
     const offset = enquiryId ? 0 : adminListOffset(request);
     const [fetched] = enquiryId
       ? await db.execute('SELECT id, reference, customer_name, customer_email, customer_phone, category, message, status, created_at, updated_at FROM enquiries WHERE id=?', [enquiryId])
-      : await db.execute('SELECT id, reference, customer_name, customer_email, customer_phone, category, message, status, created_at, updated_at FROM enquiries ORDER BY created_at DESC, id DESC LIMIT 201 OFFSET ?', [offset]);
+      : await db.execute(`SELECT id, reference, customer_name, customer_email, customer_phone, category, message, status, created_at, updated_at FROM enquiries ${newOnly ? "WHERE status = 'NEW' " : ''}ORDER BY created_at DESC, id DESC LIMIT 201 OFFSET ?`, [offset]);
     if (enquiryId && !fetched.length) throw new HttpError(404, 'NOT_FOUND', 'Linked enquiry not found.');
     return json(response, 200, { data: { enquiries: fetched.slice(0, 200).map(row => ({ id: row.id, reference: row.reference, name: row.customer_name, email: row.customer_email, phone: row.customer_phone, category: row.category, message: row.message, status: row.status, createdAt: row.created_at, updatedAt: row.updated_at })), nextOffset: !enquiryId && fetched.length > 200 ? offset + 200 : null } });
   }
@@ -630,7 +607,62 @@ export async function handleAdmin(db, request, response, path, input) {
     return json(response, 200, { data: { pendingOrders: o.n, pendingBookings: b.n, lowStock: p.n,
       newEnquiries: e.n, newCheckins: c.n, notificationIssues: Number(bookingNotices.n) + Number(orderNotices.n) } });
   }
-  if (path === '/api/admin/products' && method === 'GET') return json(response, 200, { data: await adminCatalogue(db) });
+  if (path === '/api/admin/products' && method === 'GET') {
+    const [rows] = await db.query(`SELECT p.*, ${reservedStockSql} AS reserved_quantity FROM products p ORDER BY p.id`);
+    const extras = await extraProductImages(db);
+    return json(response, 200, { data: { products: rows.map(row => productModel(row, extras)), categories: await listProductCategories(db, true) } });
+  }
+  if (path === '/api/admin/shopping-intents' && method === 'GET') return json(response, 200, { data: { intents: await listGuidanceIntents(db) } });
+  if (path === '/api/admin/shopping-intents' && method === 'POST') {
+    const value = intentInput(input);
+    try {
+      const data = await auditedWrite(db, auth, 'SHOPPING_INTENT_CREATED', 'PRODUCT_CATEGORY', async connection => {
+        const [created] = await connection.execute('INSERT INTO shopping_intents (slug,label,intro,sort_order,active) VALUES (?,?,?,?,?)',
+          [value.slug, value.label, value.intro, value.sortOrder, value.active ? 1 : 0]);
+        return { subjectId: created.insertId, data: { id: created.insertId, revision: 1 } };
+      });
+      return json(response, 201, { data });
+    } catch (error) {
+      if (error.code === 'ER_DUP_ENTRY') throw new HttpError(409, 'INTENT_EXISTS', 'That shopping need identifier already exists.');
+      throw error;
+    }
+  }
+  const intentMatch = /^\/api\/admin\/shopping-intents\/(\d+)$/.exec(path);
+  if (intentMatch && method === 'PATCH') {
+    const id = integer(intentMatch[1], 'Shopping need', 1, 1000000);
+    const expected = integer(input.expectedRevision, 'Saved shopping need revision', 1, 1000000000);
+    const value = intentInput(input);
+    let data;
+    try { data = await auditedWrite(db, auth, 'SHOPPING_INTENT_UPDATED', 'PRODUCT_CATEGORY', async connection => {
+      const [[row]] = await connection.execute('SELECT * FROM shopping_intents WHERE id=? FOR UPDATE', [id]);
+      if (!row) throw new HttpError(404, 'NOT_FOUND', 'Shopping need not found.');
+      if (Number(row.revision) !== expected) throw new HttpError(409, 'INTENT_STALE', 'This shopping need changed. Check the saved version before updating it.', { revision: Number(row.revision) });
+      if (row.slug !== value.slug) throw bad('The shopping need identifier cannot be changed.');
+      const wordingChanged = row.label !== value.label || row.intro !== value.intro;
+      await connection.execute(`UPDATE shopping_intents SET label=?,intro=?,sort_order=?,active=?,revision=revision+1,wording_revision=wording_revision+${wordingChanged ? 1 : 0} WHERE id=?`,
+        [value.label, value.intro, value.sortOrder, value.active ? 1 : 0, id]);
+      return { subjectId: id, details: { revision: expected + 1 }, data: { id, revision: expected + 1 } };
+    }); } catch (error) {
+      if (error.code === 'INTENT_STALE') await recordAdminAudit(db, { actor: { id: auth.id, email: auth.email }, action: 'SHOPPING_INTENT_CONFLICT', subjectType: 'PRODUCT_CATEGORY', subjectId: id, details: { revision: error.details?.revision } });
+      throw error;
+    }
+    return json(response, 200, { data });
+  }
+  const guidanceMatch = /^\/api\/admin\/products\/(\d+)\/guidance$/.exec(path);
+  if (guidanceMatch && method === 'GET') return json(response, 200, { data: await getProductGuidance(db, integer(guidanceMatch[1], 'Product', 1, 1000000)) });
+  if (guidanceMatch && method === 'PUT') {
+    const id = integer(guidanceMatch[1], 'Product', 1, 1000000);
+    let data;
+    try { data = await auditedWrite(db, auth, 'PRODUCT_GUIDANCE_SAVED', 'PRODUCT', async connection => ({
+        subjectId: id, data: await saveProductGuidance(connection, id, input, auth.id),
+        details: { revision: Number(input.expectedRevision) + 1 },
+      }));
+    } catch (error) {
+      if (error.code === 'GUIDANCE_STALE') await recordAdminAudit(db, { actor: { id: auth.id, email: auth.email }, action: 'PRODUCT_GUIDANCE_CONFLICT', subjectType: 'PRODUCT', subjectId: id, details: { revision: error.details?.revision } });
+      throw error;
+    }
+    return json(response, 200, { data });
+  }
   if (path === '/api/admin/product-categories' && method === 'POST') {
     const slug = categorySlug(input.slug);
     const details = categoryDetails(input);
@@ -674,22 +706,20 @@ export async function handleAdmin(db, request, response, path, input) {
       const [result] = await connection.execute(`INSERT INTO products (name, category, description, price_cents, price_label, image, photo_alt, stock_status, stock_quantity, active, featured)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [p.name, p.cat, p.desc, p.priceCents, p.priceLabel, p.image, p.photoAlt, p.stockStatus, p.stockQuantity, p.active ? 1 : 0, p.featured ? 1 : 0]);
       await saveProductImages(connection, result.insertId, p.photos);
-      return { subjectId: result.insertId, details: { spotlightSelected: p.featured }, data: { id: result.insertId, active: p.active, spotlightSelected: p.featured } };
+      return { subjectId: result.insertId, details: { spotlightSelected: p.featured }, data: { id: result.insertId, spotlightSelected: p.featured } };
     });
     return json(response, 201, { data });
   }
   const productMatch = /^\/api\/admin\/products\/(\d+)$/.exec(path);
-  const bringBackMatch = /^\/api\/admin\/products\/(\d+)\/bring-back$/.exec(path);
-  if (productMatch && method === 'DELETE') return json(response, 200, { data: await setProductRemoved(db, auth, integer(productMatch[1], 'Product', 1, 1000000), true) });
-  if (bringBackMatch && method === 'POST') return json(response, 200, { data: await setProductRemoved(db, auth, integer(bringBackMatch[1], 'Product', 1, 1000000), false) });
   if (productMatch && method === 'PATCH') {
     const id = integer(productMatch[1], 'Product', 1, 1000000);
     const data = await auditedWrite(db, auth, 'PRODUCT_UPDATED', 'PRODUCT', async connection => {
       const [rows] = await connection.execute('SELECT * FROM products WHERE id = ? FOR UPDATE', [id]);
       if (!rows.length) throw new HttpError(404, 'NOT_FOUND', 'Product not found.');
-      const p = productPayload(input, rows[0], productImages(rows[0], await extraProductImages(connection)));
-      // A removed product may stay in a hidden category, but it cannot return to the Shop there.
-      await assertProductCategory(connection, p.cat, rows[0].active || !p.active ? rows[0].category : '');
+      const previousPhotos = productImages(rows[0], await extraProductImages(connection));
+      const beforeHash = productFactsHash(rows[0], previousPhotos);
+      const p = productPayload(input, rows[0], previousPhotos);
+      await assertProductCategory(connection, p.cat, rows[0].category);
       await assertProductPhotos(connection, p.photos);
       const held = (await reservedStock(connection, [id])).get(id) || 0;
       if (held && (p.stockQuantity == null || p.stockQuantity < held)) throw new HttpError(409, 'STOCK_RESERVED', `${held} units are held for confirmed orders. Set on-hand stock to at least that amount or resolve those orders first.`);
@@ -704,14 +734,20 @@ export async function handleAdmin(db, request, response, path, input) {
       await connection.execute(`UPDATE products SET name=?, category=?, description=?, price_cents=?, price_label=?, image=?, photo_alt=?, stock_status=?, stock_quantity=?, active=?, featured=? WHERE id=?`,
         [p.name, p.cat, p.desc, p.priceCents, p.priceLabel, p.image, p.photoAlt, p.stockStatus, p.stockQuantity, p.active ? 1 : 0, p.featured ? 1 : 0, id]);
       await saveProductImages(connection, id, p.photos);
-      return { subjectId: id, details: { changedFields: Object.keys(input), spotlightSelected: p.featured, spotlightCleared }, data: { id, saved: true, active: p.active, spotlightSelected: p.featured, spotlightCleared } };
+      const [[updated]] = await connection.execute('SELECT * FROM products WHERE id=?', [id]);
+      if (beforeHash !== productFactsHash(updated, productImages(updated, await extraProductImages(connection)))) {
+        await connection.execute('INSERT IGNORE INTO product_guidance_revisions (product_id,revision,facts_revision) VALUES (?,0,0)', [id]);
+        await connection.execute('UPDATE product_guidance_revisions SET facts_revision=facts_revision+1 WHERE product_id=?', [id]);
+      }
+      return { subjectId: id, details: { changedFields: Object.keys(input), spotlightSelected: p.featured, spotlightCleared }, data: { id, saved: true, spotlightSelected: p.featured, spotlightCleared } };
     });
     return json(response, 200, { data });
   }
   if (path === '/api/admin/orders' && method === 'GET') {
+    const requestedOnly = new URL(request.url, 'http://localhost').searchParams.get('status') === 'REQUESTED';
     const query = new URL(request.url, 'http://localhost').searchParams;
     const orderId = query.has('orderId') ? integer(query.get('orderId'), 'Order', 1, Number.MAX_SAFE_INTEGER) : null;
-    const result = await orders(db, adminListOffset(request), orderId);
+    const result = await orders(db, adminListOffset(request), orderId, requestedOnly);
     if (orderId && !result.orders.length) throw new HttpError(404, 'NOT_FOUND', 'Linked order not found.');
     return json(response, 200, { data: result });
   }
@@ -804,6 +840,33 @@ export async function handleAdmin(db, request, response, path, input) {
     }, { readCommitted: true });
     return json(response, 200, { data });
   }
+  if (path === '/api/admin/bookings/resolve-request' && method === 'POST') {
+    rateLimit(request, 'admin-booking-request-resolve', 30, 60 * 1000);
+    const key = requestId(input.requestId);
+    if (!key) throw bad('Request ID is required.');
+    const connection = await db.getConnection();
+    let locked = false, inTransaction = false;
+    try {
+      await acquireScheduleLock(connection); locked = true;
+      await connection.beginTransaction(); inTransaction = true;
+      const [booked] = await connection.execute('SELECT * FROM bookings WHERE request_id=? LIMIT 1', [key]);
+      if (booked.length) {
+        await connection.commit(); inTransaction = false;
+        response.setHeader('Cache-Control', 'no-store');
+        return json(response, 200, { data: { state: 'booked', booking: bookingModel(booked[0]) } });
+      }
+      const [existingFence] = await connection.execute('SELECT request_id FROM booking_request_fences WHERE request_id=? LIMIT 1', [key]);
+      if (!existingFence.length) {
+        await connection.execute('INSERT INTO booking_request_fences (request_id,closed_by_admin_id) VALUES (?,?)', [key, auth.id]);
+        await recordAdminAudit(connection, { actor: { id: auth.id, email: auth.email }, action: 'STAFF_BOOKING_REQUEST_CLOSED', subjectType: 'BOOKING_REQUEST', subjectId: key,
+          details: { reason: 'Staff resolved an uncertain booking result before starting a new request.' } });
+      }
+      await connection.commit(); inTransaction = false;
+      response.setHeader('Cache-Control', 'no-store');
+      return json(response, 200, { data: { state: 'closed', booking: null } });
+    } catch (error) { if (inTransaction) await connection.rollback(); throw error; }
+    finally { if (locked) await releaseScheduleLock(connection); connection.release(); }
+  }
   if (path === '/api/admin/bookings' && method === 'GET') {
     const query = new URL(request.url, 'http://localhost').searchParams;
     if (query.has('upcoming')) return json(response, 200, { data: { bookings: await upcomingBookings(db) } });
@@ -815,6 +878,16 @@ export async function handleAdmin(db, request, response, path, input) {
     }
     return json(response, 200, { data: query.has('from') || query.has('to')
       ? await calendarBookingsPage(db, request) : { bookings: await bookings(db) } });
+  }
+  if (path === '/api/admin/bookings' && method === 'POST') {
+    if (input.staffAcknowledgement !== true) throw bad('Confirm that you have explained this pending appointment request to the client.');
+    const { replayed, ...result } = await createBooking(db, input, { includeReplayStatus: true });
+    const [rows] = await db.execute('SELECT id FROM bookings WHERE request_id = ?', [input.requestId]);
+    const id = Number(rows[0]?.id);
+    if (!id) throw new HttpError(503, 'BOOKING_LOOKUP_FAILED', 'The request may have saved. Check the calendar before trying again.');
+    if (!replayed) await recordAdminAudit(db, { actor: { id: auth.id, email: auth.email }, action: 'STAFF_BOOKING_REQUESTED', subjectType: 'BOOKING', subjectId: id,
+      details: { reason: 'Staff acknowledged this pending request with the client.' } });
+    return json(response, 201, { data: { ...result, id } });
   }
   if (path === '/api/admin/notifications' && method === 'GET') {
     const issuesOnly = new URL(request.url, 'http://localhost').searchParams.get('issues') === '1';
@@ -859,6 +932,11 @@ export async function handleAdmin(db, request, response, path, input) {
     return json(response, 200, { data: { booking: bookingModel(rows[0]) } });
   }
   const scheduleMatch = /^\/api\/admin\/bookings\/(\d+)\/schedule$/.exec(path);
+  if (scheduleMatch && method === 'GET') {
+    const id = integer(scheduleMatch[1], 'Booking', 1, Number.MAX_SAFE_INTEGER);
+    const query = new URL(request.url, 'http://localhost').searchParams;
+    return json(response, 200, { data: await previewRescheduleStarts(db, id, Object.fromEntries(query)) });
+  }
   if (scheduleMatch && method === 'PATCH') {
     const id = integer(scheduleMatch[1], 'Booking', 1, Number.MAX_SAFE_INTEGER);
     return json(response, 200, { data: await rescheduleBooking(db, id, input, { id: auth.id, email: auth.email }) });
@@ -936,15 +1014,6 @@ export async function handleAdmin(db, request, response, path, input) {
     return json(response, 200, { data: { id, status,
       communication: { queued: noticeQueued, customer: noticeQueued && customerHasEmail, staff: noticeQueued, delivered: false } } });
   }
-  if (path === '/api/admin/treatments' || /^\/api\/admin\/treatments\/\d+$/.test(path)) {
-    if (auth.role !== 'SUPER_ADMIN') throw denied();
-    const actor = { id: auth.id, email: auth.email, role: auth.role };
-    const id = path.endsWith('/treatments') ? null : integer(path.split('/').pop(), 'Treatment', 1, 1000000);
-    if (method === 'GET' && !id) return json(response, 200, { data: await listTreatments(db) });
-    if (method === 'POST' && !id) return json(response, 201, { data: await saveTreatment(db, null, input, actor) });
-    if (method === 'PATCH' && id) return json(response, 200, { data: await saveTreatment(db, id, input, actor) });
-    if (method === 'DELETE' && id) return json(response, 200, { data: await removeTreatment(db, id, actor) });
-  }
   if (path === '/api/admin/services' && method === 'GET') {
     const [rows] = await db.query('SELECT * FROM services ORDER BY sort_order, id');
     return json(response, 200, { data: { services: rows.map(row => ({ id: row.id, name: row.name, durationMinutes: row.duration_minutes, bufferMinutes: row.buffer_minutes, active: Boolean(row.active) })) } });
@@ -975,10 +1044,47 @@ export async function handleAdmin(db, request, response, path, input) {
     return json(response, 200, { data: await updateServiceSchedule(db, id, input, { id: auth.id, email: auth.email }) });
   }
   if (path === '/api/admin/therapists' && method === 'GET') {
-    const [rows] = await db.query('SELECT * FROM therapists ORDER BY sort_order, id');
+    // Use the same database collation and trim rule as create/duplicate detection.
+    // A filtered read is the canonical recovery path if a committed POST loses its response.
+    const query = new URL(request.url, 'http://localhost').searchParams;
+    const lookup = query.get('name');
+    const name = lookup == null ? null : string(lookup, 'Therapist name', 140);
+    const [rows] = name == null
+      ? await db.query('SELECT * FROM therapists ORDER BY sort_order, id')
+      : await db.execute('SELECT * FROM therapists WHERE LOWER(TRIM(name)) = LOWER(?) ORDER BY sort_order, id', [name]);
     const calendarFor = await listTherapistCalendars(db);
+    const readiness = query.get('readiness') === '1' ? await therapistReadiness(db, rows, calendarFor) : null;
     return json(response, 200, { data: { calendarReconciled: await calendarReady(db),
-      therapists: rows.map(row => ({ id: row.id, name: row.name, active: Boolean(row.active), calendar: calendarFor(row.id) })) } });
+      therapists: rows.map(row => ({ id: row.id, name: row.name, active: Boolean(row.active), calendar: calendarFor(row.id),
+        ...(readiness ? { readiness: readiness.get(Number(row.id)) } : {}) })) } });
+  }
+  if (path === '/api/admin/therapists' && method === 'POST') {
+    const name = string(input.name, 'Therapist name', 140);
+    const connection = await db.getConnection();
+    let locked = false;
+    let inTransaction = false;
+    try {
+      await acquireScheduleLock(connection);
+      locked = true;
+      await connection.beginTransaction();
+      inTransaction = true;
+      const [[existing]] = await connection.execute('SELECT id FROM therapists WHERE LOWER(TRIM(name)) = LOWER(?) LIMIT 1', [name]);
+      if (existing) throw new HttpError(409, 'THERAPIST_EXISTS', 'A therapist with this name is already saved. Review that team member instead.');
+      const [[order]] = await connection.execute('SELECT COALESCE(MAX(sort_order), 0) + 1 AS next_order FROM therapists');
+      const [created] = await connection.execute('INSERT INTO therapists (name,active,sort_order) VALUES (?,0,?)', [name, Number(order.next_order)]);
+      await recordAdminAudit(connection, { actor: { id: auth.id, email: auth.email }, action: 'THERAPIST_CREATED',
+        subjectType: 'THERAPIST', subjectId: created.insertId, details: { name, active: false } });
+      await connection.commit();
+      inTransaction = false;
+      return json(response, 201, { data: { id: created.insertId, name, active: false,
+        nextAction: 'Set working hours and reviewed treatment eligibility before expecting public times.' } });
+    } catch (error) {
+      if (inTransaction) await connection.rollback();
+      throw error;
+    } finally {
+      if (locked) await releaseScheduleLock(connection);
+      connection.release();
+    }
   }
   const calendarMatch = /^\/api\/admin\/therapists\/(\d+)\/calendar$/.exec(path);
   if (calendarMatch && method === 'PATCH') {
@@ -1060,6 +1166,19 @@ export async function handleAdmin(db, request, response, path, input) {
         else if (key === 'closed_dates') next[key] = validClosedDates(value);
         else next[key] = string(value, key, 500);
       }
+      // A prior owner sign-off applies to the saved facts, not to future staff edits.
+      // Compare normalized values so saving unchanged facts does not revoke it.
+      let factsChanged = false;
+      try {
+        if (Object.hasOwn(input, 'business_profile')) factsChanged = factsChanged
+          || JSON.stringify(validateBusinessProfile(current.business_profile)) !== JSON.stringify(next.business_profile);
+        if (Object.hasOwn(input, 'opening_hours')) factsChanged = factsChanged
+          || JSON.stringify(validHours(current.opening_hours)) !== JSON.stringify(next.opening_hours);
+      } catch { factsChanged = true; } // Invalid or missing old facts cannot retain confirmation.
+      if (factsChanged && input.business_facts_confirmed === true) {
+        throw new HttpError(409, 'FACTS_REVIEW_REQUIRED', 'Save the changed business facts, then review and confirm them in a separate action.');
+      }
+      if (factsChanged) next.business_facts_confirmed = false;
       if (entries.some(([key]) => key === 'booking_enabled')) {
         const room = await capacityState(connection, true);
         if (next.booking_enabled && !current.booking_enabled) {
@@ -1100,7 +1219,8 @@ export async function handleAdmin(db, request, response, path, input) {
         }
       }
       if (entries.some(([key]) => key === 'opening_hours' || key === 'closed_dates')) await protectFutureBookings(connection, next);
-      for (const [key] of entries) await connection.execute(`INSERT INTO site_settings (setting_key, setting_value)
+      const savedKeys = [...new Set([...entries.map(([key]) => key), ...(factsChanged ? ['business_facts_confirmed'] : [])])];
+      for (const key of savedKeys) await connection.execute(`INSERT INTO site_settings (setting_key, setting_value)
         VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`, [key, JSON.stringify(next[key])]);
       if (entries.length === 1 && entries[0][0] === 'booking_enabled' && !current.booking_enabled && next.booking_enabled)
         await connection.execute('UPDATE booking_capacity SET activation_latch=1 WHERE id=1');
@@ -1109,7 +1229,7 @@ export async function handleAdmin(db, request, response, path, input) {
         actor: { id: auth.id, email: auth.email }, action: 'BUSINESS_PROFILE_UPDATED', subjectType: 'SITE_SETTINGS',
         details: { businessProfileBefore: businessProfileFromSettings(current), businessProfileAfter: next.business_profile },
       });
-      await recordAdminAudit(connection, { actor: { id: auth.id, email: auth.email }, action: 'SETTINGS_UPDATED', subjectType: 'SITE_SETTINGS', details: { changedFields: entries.map(([key]) => key) } });
+      await recordAdminAudit(connection, { actor: { id: auth.id, email: auth.email }, action: 'SETTINGS_UPDATED', subjectType: 'SITE_SETTINGS', details: { changedFields: savedKeys } });
       if (entries.some(([key]) => key === 'opening_hours' || key === 'closed_dates' || key === 'booking_enabled')) await bumpRevision(connection);
       await connection.commit();
       inTransaction = false;

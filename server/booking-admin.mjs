@@ -7,7 +7,7 @@ import { recordAdminAudit } from './operations.mjs';
 import { bumpRevision, currentRevision, eligibleTherapists, appointmentOfferSupported, southAfricaDate, submittedFacts } from './service-facts.mjs';
 import { therapistWindowsFor, wholeHeldSpanFits } from './therapist-calendar.mjs';
 import { lockContentSourceReview } from './content-sources.mjs';
-import { capacityState, capacitySnapshot, assertCapacityIntegrity, assertExistingBookingHold, assertRoomAvailable } from './booking-capacity.mjs';
+import { capacityState, capacitySnapshot, capacityConflicts, assertCapacityIntegrity, assertExistingBookingHold, assertRoomAvailable } from './booking-capacity.mjs';
 
 const activeStatuses = ['REQUESTED', 'CONFIRMED'];
 
@@ -239,4 +239,43 @@ export async function rescheduleBooking(db, id, input, actor) {
     return { id, changed: true, reference: previous.reference, status: 'REQUESTED', serviceId, serviceName: service.name, therapistId, therapistName: selectedTherapist.name, date, time: clock(start),
       communication: { queued: true, customer: Boolean(current.customer_email), staff: true, delivered: false } };
   });
+}
+
+export async function previewRescheduleStarts(db, id, input) {
+  const serviceId = integer(input.serviceId, 'Treatment', 1, 1000000);
+  const therapistId = integer(input.therapistId, 'Therapist', 1, 1000000);
+  const date = validateDate(input.date);
+  const [[booking]] = await db.execute('SELECT * FROM bookings WHERE id=?', [id]);
+  if (!booking) throw new HttpError(404, 'NOT_FOUND', 'Appointment not found.');
+  if (!activeStatuses.includes(booking.status)) throw new HttpError(409, 'INVALID_STATE', 'This appointment is closed and cannot be rescheduled.');
+  const service = await activeService(db, serviceId);
+  await activeTherapist(db, therapistId, serviceId);
+  const config = await settings(db);
+  const length = serviceLength(service);
+  const empty = message => ({ date, serviceId, therapistId, durationMinutes: Number(service.duration_minutes), bufferMinutes: Number(service.buffer_minutes), slots: [], message });
+  if (isClosedDate(config, date) || !windowsFor(config.opening_hours, date).length)
+    return empty('Casa Hijama is closed on this day. Choose another day.');
+  const businessDate = southAfricaDate();
+  const [[offer]] = await db.execute(`SELECT id FROM service_offers WHERE service_id=? AND active=1
+    AND (effective_from IS NULL OR effective_from<=?) AND (effective_to IS NULL OR effective_to>=?)
+    ORDER BY version DESC LIMIT 1`, [serviceId, businessDate, businessDate]);
+  if (!offer && !(Number(booking.service_id) === serviceId && await appointmentOfferSupported(db, booking, serviceId)))
+    return empty('This treatment has no current reviewed offer. Review its details before moving the appointment.');
+  const room = await capacityState(db);
+  if (!room.capacityRooms) return empty('Set treatment-space capacity before rescheduling.');
+  const snapshot = await capacitySnapshot(db);
+  assertCapacityIntegrity(snapshot);
+  const working = await therapistWindowsFor(db, date, [therapistId]);
+  const [held] = await db.execute('SELECT slot_index FROM booking_slots WHERE booking_date=? AND therapist_id=? AND booking_id<>?', [date, therapistId, id]);
+  const occupied = new Set(held.map(row => Number(row.slot_index)));
+  const excluded = new Set([Number(id)]);
+  const slots = candidateTimes(config.opening_hours, date, service).map(start => {
+    const indexes = slotIndexes(start, length);
+    const available = wholeHeldSpanFits(working.get(therapistId), start, start + length)
+      && indexes.every(index => !occupied.has(index))
+      && !capacityConflicts(snapshot, date, indexes, room.capacityRooms, excluded).length;
+    return { time: clock(start), treatmentEnd: clock(start + Number(service.duration_minutes)), available };
+  });
+  return { date, serviceId, therapistId, durationMinutes: Number(service.duration_minutes), bufferMinutes: Number(service.buffer_minutes), slots,
+    message: slots.some(slot => slot.available) ? 'Choose an available session start. The studio gap follows the treatment.' : 'No complete session is available on this day. Choose another day.' };
 }

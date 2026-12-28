@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream';
@@ -10,6 +10,8 @@ import { businessProfileFromSettings } from './server/business-profile.mjs';
 import { publicContentDefaults, safePublicContent } from './server/content-cms.mjs';
 import { databaseConfigured, readyDb, settings } from './server/db.mjs';
 import { mediaPathParts } from './server/media-cms.mjs';
+import { createPublicPageReader } from './server/public-page-content.mjs';
+import { localBusinessScript } from './server/structured-data.mjs';
 import { extendedContentFields, navPages, seoKeys } from './shared/content-fields.mjs';
 import { startOutboxWorker } from './server/notifications.mjs';
 import { startQuoteDeliveryWorker } from './server/order-quote-delivery.mjs';
@@ -19,35 +21,19 @@ import { startAdminLoginLimitCleanup } from './server/admin-login-limit.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), 'dist');
 const recoveryInspection = process.env.CASA_RECOVERY_INSPECTION === '1';
 const pageRoutes = new Set(['/', '/products', '/cupping-therapy', '/more-information', '/admin', '/super-admin', '/order-payment', '/order-status']);
-const firstPictures = ['home_hero_image_desktop', 'home_hero_image_mobile', 'home_intro_image', 'treatment_hero_image', 'shop_hero_image', 'brand_logo_light', 'brand_logo_dark'];
-const homeMediaFields = extendedContentFields.filter(field => firstPictures.includes(field.key));
+const homeMediaFields = extendedContentFields.filter(field => ['home_hero_image_desktop', 'home_hero_image_mobile', 'home_film_poster_image'].includes(field.key));
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 
-/** Published words for the first HTML response. Pages never wait long for the database: built-in words are used instead. */
-async function publicPage() {
-  const read = async () => {
-    const db = await readyDb();
-    if (!db) return null;
-    const [content, values] = await Promise.all([safePublicContent(db), settings(db)]);
-    return { content, values };
-  };
-  let timer;
-  const tooLate = new Promise(done => { timer = setTimeout(done, 2000, null); });
-  let page = null;
-  try { page = await Promise.race([read(), tooLate]); } catch { /* The built-in words below are shown. */ }
-  finally { clearTimeout(timer); }
-  return page || { content: publicContentDefaults, values: {} };
-}
+/** Published words for the first HTML response, even when unrelated settings stall. */
+const publicPage = createPublicPageReader({ readyDb, readContent: safePublicContent, readSettings: settings, defaults: publicContentDefaults });
 
-function firstMedia(content) {
-  return Object.fromEntries(homeMediaFields.map(field => {
-    const value = content[field.key];
-    return [field.key, field.options.some(([path]) => path === value) || mediaPathParts(value) ? value : field.fallback];
-  }));
-}
 /** What the browser needs before its first paint. main.js and the inline Home script only read it. */
 function firstPaintConfig(content) {
-  const config = { ...firstMedia(content), ...Object.fromEntries(['film_choice', ...Object.keys(navPages)].map(key => [key, content[key]])) };
+  const media = homeMediaFields.map(field => {
+    const value = content[field.key];
+    return [field.key, field.options.some(([path]) => path === value) || mediaPathParts(value) ? value : field.fallback];
+  });
+  const config = Object.fromEntries([...media, ...['film_choice', ...Object.keys(navPages)].map(key => [key, content[key]])]);
   return JSON.stringify(config).replaceAll('<', '\\u003c');
 }
 
@@ -69,52 +55,21 @@ function noscriptPage(route, { content, values }) {
   return `<main class="nojs"><div class="nojs-header"><strong>${escapeHtml(`CASA HIJAMA · ${profile.suburb}, ${profile.city}`.toUpperCase())}</strong><nav aria-label="Pages"><p>${links}</p></nav><h1>${escapeHtml(heading.map(key => content[key]).join(' '))}</h1><p>${escapeHtml(content[intro])}</p><div class="nojs-contact"><a href="https://wa.me/${whatsapp}?text=Assalamu%20alaikum%20Casa%20Hijama%2C%20I%20would%20like%20to%20enquire%20about%20a%20product.">Enquire on WhatsApp ↗</a><a href="tel:+${profile.callPhone}">${phone.slice(0, 3)} ${phone.slice(3, 6)} ${phone.slice(6)}</a><a href="mailto:${escapeHtml(email)}">Email Casa Hijama</a></div></div><section>${products}<p>${escapeHtml(`${profile.street}, ${profile.suburb}, ${profile.city} ${profile.postalCode}`)}</p></section></main>`;
 }
 
-/** The published words of each page's first scene, which index.html holds in a template. Home has its own rule below. */
-const firstSceneWords = Object.fromEntries([['/cupping-therapy', 'treatment'], ['/products', 'shop'], ['/more-information', 'information']].map(([route, key]) => [route, {
-  key, pattern: new RegExp(`(<template id="${key}-first-scene">[\\s\\S]*?<span class="eyebrow">)[^<]*(</span><h1>)[^<]*(<br><em>)[^<]*(</em></h1><p>)[^<]*`),
-}]));
-
 /** Every inserted value goes through a function, because "$&" in staff text is special to a plain replacement string. */
-function renderPublicPage(source, route, page, fromThisSite) {
+function renderPublicPage(source, route, page) {
   const { content } = page;
   const seo = seoKeys[route];
-  const media = firstMedia(content);
-  const preload = route === '/products' ? `  <link rel="preload" as="image" href="${escapeHtml(media.shop_hero_image)}" fetchpriority="high" />\n${fromThisSite ? shopChunksFirst : shopChunks}`
-    : route === '/cupping-therapy' ? `  <link rel="preload" as="image" href="${escapeHtml(media.treatment_hero_image)}" fetchpriority="high" />\n` : '';
+  const preload = route === '/products' ? '  <link rel="preload" as="image" type="image/webp" href="/assets/catalog-hero.webp" fetchpriority="high" />\n' : '';
   const labels = Object.fromEntries(Object.entries(navPages).map(([key, path]) => [path, content[key]]));
-  // A visitor moving between pages already has the files. The old page stays up until the new one is complete, so no blank frame
-  // is shown, and the published logo is in the first paint. A first visit starts with the built-in mark, which is quicker.
-  // On a first visit to Home or Treatments the main picture and the styles are fetched before the bundle, so the script does not hold the picture up.
-  const html = !fromThisSite ? (['/', '/cupping-therapy'].includes(route) ? source.replace('<script type="module"', '<script type="module" fetchpriority="low"') : source) : source
-    .replace('<script type="module"', '<script type="module" blocking="render"')
-    .replace(/(data-logo-theme="(light|dark)"><img class="brand-logo" src=")[^"]*("[^>]*data-brand-fallback=")1/g, (_, start, theme, rest) => {
-      const logo = media[`brand_logo_${theme}`];
-      return `${start}${logo}${rest}${logo === '/assets/logo.png' ? 1 : 0}`;
-    });
-  return html
+  return source
     .replace('<script id="home-media-config" type="application/json">{}</script>', () => `<script id="home-media-config" type="application/json">${firstPaintConfig(content)}</script>`)
     .replace(/<title>[^<]*<\/title>/i, () => `<title>${escapeHtml(content[seo.title])}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/>/i, () => `<meta name="description" content="${escapeHtml(content[seo.description])}" />`)
-    .replace('</head>', () => `${preload}  <link rel="canonical" href="https://www.casahijema.com${route}" />\n  </head>`)
+    .replace('</head>', () => `${preload}  <link rel="canonical" href="https://www.casahijema.com${route}" />\n  ${localBusinessScript(page.values)}\n  </head>`)
     .replace(/(<nav class="(?:desktop|mobile)-nav"[^>]*>)([\s\S]*?)<\/nav>/g, (_, open, links) => `${open}${links.replace(/(<a\b[^>]*\bhref="([^"]*)"[^>]*>)[^<]*<\/a>/g,
       (link, start, path) => Object.hasOwn(labels, path) ? `${start}${escapeHtml(labels[path])}</a>` : link)}</nav>`)
-    .replace(/(<div class="hero-copy"[\s\S]*?)<h1>[^<]*<\/h1><p>[^<]*<\/p>/, (scene, start) => content.home_hero_title && content.home_hero_body
-      ? `${start}<h1${content.home_hero_title.length > 14 ? ' class="is-long"' : ''}>${escapeHtml(content.home_hero_title)}</h1><p>${escapeHtml(content.home_hero_body)}</p>` : scene)
-    .replace(firstSceneWords[route]?.pattern ?? /$^/, (_, start, afterEyebrow, afterLead, afterEmphasis) => {
-      const words = part => escapeHtml(content[`${firstSceneWords[route].key}_hero_${part}`]);
-      return `${start}${words('eyebrow')}${afterEyebrow}${words('lead')}${afterLead}${words('emphasis')}${afterEmphasis}${words('body')}`;
-    })
     .replace(/<!--casa-noscript-->[\s\S]*?<!--\/casa-noscript-->/, () => noscriptPage(route, page));
 }
-// Vite adds an eight-character content hash to these names, so a changed file always has a new name.
-const hashedAsset = /^\/assets\/[\w.-]+-[\w-]{8}\.(?:css|js)$/;
-const pictureTypes = new Set(['.jpeg', '.jpg', '.png', '.webp']);
-// The Shop page needs these as well as the main bundle. Naming them in its HTML saves one round trip on a first visit.
-// A visitor who comes from another page waits a moment for both, so the shop appears complete.
-const shopFiles = (await readdir(resolve(root, 'assets')).catch(() => [])).filter(name => /^shop-[\w-]{8}\.(?:css|js)$/.test(name));
-const shopLinks = (css, js) => shopFiles.map(name => `  ${name.endsWith('.js') ? js(name) : css(name)}\n`).join('');
-const shopChunks = shopLinks(name => `<link rel="stylesheet" crossorigin href="/assets/${name}" />`, name => `<link rel="modulepreload" crossorigin href="/assets/${name}" />`);
-const shopChunksFirst = shopLinks(name => `<link rel="stylesheet" crossorigin href="/assets/${name}" />`, name => `<script type="module" blocking="render" crossorigin src="/assets/${name}"></script>`);
 const mimeTypes = {
   '.css': 'text/css; charset=utf-8',
   '.glb': 'model/gltf-binary',
@@ -128,7 +83,6 @@ const mimeTypes = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8',
-  '.wasm': 'application/wasm',
   '.webm': 'video/webm',
   '.webp': 'image/webp',
   '.woff': 'font/woff',
@@ -200,32 +154,23 @@ const server = createServer(async (request, response) => {
 
   const routePath = pathname.replace(/\/$/, '') || '/';
   const privatePage = ['/admin', '/super-admin', '/order-payment', '/order-status'].includes(routePath);
-  let file = fileFor(pathname);
+  const file = fileFor(pathname);
   if (!file) {
     response.writeHead(403).end();
     return;
   }
 
   let metadata;
-  // Published content can still name an original PNG or JPG. Browsers that read WebP get the small copy beside it.
-  const originalPicture = pathname.startsWith('/assets/') && /\.(?:png|jpe?g)$/i.test(pathname);
   try {
     metadata = await stat(file);
     if (!metadata.isFile()) throw new Error('Not a file');
-    if (originalPicture && String(request.headers.accept || '').includes('image/webp')) {
-      const copy = file.replace(/\.\w+$/, '.webp');
-      const copyMetadata = await stat(copy).catch(() => null);
-      if (copyMetadata?.isFile()) [file, metadata] = [copy, copyMetadata];
-    }
   } catch {
     response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Not found');
     return;
   }
 
   if (Object.hasOwn(seoKeys, routePath)) {
-    // A page prepared by the speculation rules in index.html is requested by the browser itself, so it names its purpose instead.
-    const fromThisSite = request.headers['sec-fetch-site'] === 'same-origin' || /\bprerender\b/.test(request.headers['sec-purpose'] || '');
-    const html = renderPublicPage(await readFile(file, 'utf8'), routePath, await publicPage(), fromThisSite);
+    const html = renderPublicPage(await readFile(file, 'utf8'), routePath, await publicPage());
     const body = Buffer.from(html, 'utf8');
     const range = byteRange(request.headers.range, body.length);
     if (range === false) {
@@ -239,7 +184,7 @@ const server = createServer(async (request, response) => {
       'Content-Length': String(payload.length),
       'Cache-Control': 'no-cache',
       'Accept-Ranges': 'bytes',
-      Vary: 'Accept-Encoding, Sec-Fetch-Site, Sec-Purpose',
+      Vary: 'Accept-Encoding',
       ...(compressed ? { 'Content-Encoding': 'gzip' } : {}),
       ...(range ? { 'Content-Range': `bytes ${range.start}-${range.end}/${body.length}` } : {}),
       ...(url.searchParams.has('service-facts-preview') ? { 'X-Robots-Tag': 'noindex, nofollow, noarchive' } : {}),
@@ -260,12 +205,10 @@ const server = createServer(async (request, response) => {
     && acceptsGzip(request.headers['accept-encoding']);
   const headers = {
     'Accept-Ranges': 'bytes',
-    ...(compressible.has(extname(file).toLowerCase()) ? { Vary: 'Accept-Encoding' } : originalPicture ? { Vary: 'Accept' } : {}),
+    ...(compressible.has(extname(file).toLowerCase()) ? { Vary: 'Accept-Encoding' } : {}),
     ...(compressed ? { 'Content-Encoding': 'gzip' } : { 'Content-Length': String(end - start + 1) }),
     'Content-Type': mimeTypes[extname(file).toLowerCase()] ?? 'application/octet-stream',
-    'Cache-Control': extname(file).toLowerCase() === '.html' ? 'no-cache'
-      : hashedAsset.test(pathname) ? 'public, max-age=31536000, immutable'
-        : pictureTypes.has(extname(file).toLowerCase()) ? 'public, max-age=86400, stale-while-revalidate=604800' : 'public, max-age=3600',
+    'Cache-Control': extname(file).toLowerCase() === '.html' ? 'no-cache' : 'public, max-age=3600',
     ...(['/order-payment', '/order-status'].includes(routePath) ? { 'Referrer-Policy': 'no-referrer' } : {}),
     ...(privatePage ? { 'X-Robots-Tag': 'noindex, nofollow, noarchive' } : {}),
   };

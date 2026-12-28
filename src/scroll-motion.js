@@ -3,14 +3,7 @@ export function initScrollMotion() {
   const root = document.querySelector('main');
   if (!root) return;
   if (window.ScrollCraft?.mount) {
-    const motion = window.ScrollCraft.mount(root, { lerp: 0.24 });
-    // The engine measures its scenes once. Measure again when late content or a far section changes the page length.
-    let height = root.offsetHeight;
-    if ('ResizeObserver' in window) new ResizeObserver(() => {
-      if (root.offsetHeight === height) return;
-      motion.layout();
-      height = root.offsetHeight;
-    }).observe(root);
+    window.ScrollCraft.mount(root, { lerp: 0.24 });
   } else {
     // The content remains readable if the optional motion runtime cannot load.
     root.classList.add('home-motion-static');

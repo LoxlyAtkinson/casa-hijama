@@ -43,9 +43,44 @@
 @media(max-width:800px){.admin-upcoming-queue{grid-template-columns:1fr}.admin-upcoming-queue li{width:155px}}
 @media(max-width:560px){.admin-calendar-panel{padding:15px}.admin-calendar-view,.admin-calendar-navigation{justify-content:center}.admin-calendar-view{flex:1}.admin-calendar-navigation{flex:1}.admin-calendar-view button,.admin-calendar-navigation button{padding:0 9px}.admin-calendar-filters select{width:100%;min-width:0}}
 :root[data-theme=dark] .admin-calendar-key .is-requested{color:#f4c780}:root[data-theme=dark] .admin-calendar-key .is-confirmed{color:#a7e5ca}
+.admin-calendar-month .admin-calendar-more{justify-self:stretch;min-height:30px;border:1px solid var(--line);border-radius:4px;padding:5px 7px;background:var(--surface-alt);color:var(--ink);font:inherit;font-size:.6rem;font-weight:700;text-align:left;cursor:pointer}
+.admin-calendar-month .admin-calendar-more:hover,.admin-calendar-month .admin-calendar-more:focus-visible{border-color:var(--teal-dark);background:var(--sage)}
+#admin-calendar-title{scroll-margin-top:96px}
+.admin-calendar-empty--month{margin-bottom:14px;padding:15px 18px;text-align:left}
+.admin-calendar-empty--week{padding:22px;text-align:left}
+.admin-calendar-week-dates{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-top:18px}
+.admin-calendar-week-dates button{display:flex;min-height:70px;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}
+.admin-calendar-week-dates button span{font-size:.7rem;color:var(--muted)}
+.admin-calendar-week-dates button strong{font-size:1.15rem}
+.admin-calendar-week-dates button:hover,.admin-calendar-day-link:hover{border-color:var(--teal-dark);color:var(--teal-dark)}
+.admin-calendar-week-dates button:focus-visible,.admin-calendar-day-link:focus-visible{outline:3px solid var(--teal-dark);outline-offset:2px}
+.admin-calendar-day-link{padding:5px 7px;border:1px solid transparent;border-radius:5px;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+@media(max-width:600px){.admin-calendar-week-dates{grid-template-columns:repeat(4,minmax(0,1fr))}.admin-calendar-empty--week{padding:16px}}
 .admin-calendar-booking--requested .admin-calendar-session,.admin-calendar-month-event--requested{background:color-mix(in srgb,#e7c79d 50%,var(--surface))}
 .admin-calendar-month-count{display:none}
 @media(max-width:560px){.admin-calendar-month-weekdays,.admin-calendar-month-cells{min-width:0;grid-template-columns:repeat(7,minmax(0,1fr))}.admin-calendar-month-weekdays span{padding:8px 0;font-size:.59rem}.admin-calendar-month-empty,.admin-calendar-month-day{min-width:0;min-height:82px;padding:3px;gap:3px}.admin-calendar-month-date{min-width:27px;min-height:27px;padding:0;font-size:.72rem}.admin-calendar-month-count{display:inline-block;justify-self:start;border-radius:99px;background:var(--surface-alt);padding:1px 5px;color:var(--ink);font-size:.59rem;font-weight:800}.admin-calendar-month-event{height:7px;min-height:7px;padding:0;font-size:0}.admin-calendar-month-event strong,.admin-calendar-more{display:none}}
-.admin-booking-records .admin-record{scroll-margin-top:96px}
-@media(max-width:800px){.admin-booking-records .admin-record{scroll-margin-top:150px}}
-.admin-requested-queue li button strong{overflow-wrap:anywhere}
+.admin-calendar-key span{border:1px solid var(--line);color:var(--ink)}
+.admin-calendar-key .is-requested{border-color:#946429;color:var(--ink)}
+.admin-calendar-key .is-confirmed{border-color:#287258;color:var(--ink)}
+.admin-calendar-key .is-cancelled{border-style:dashed}
+.admin-calendar-key .is-rejected{border-style:dotted;text-decoration:line-through;text-decoration-thickness:1px}
+:root[data-theme=dark] .admin-calendar-key .is-requested{border-color:#f4c780;color:var(--ink)}
+:root[data-theme=dark] .admin-calendar-key .is-confirmed{border-color:#a7e5ca;color:var(--ink)}
+.admin-calendar-booking.is-released{opacity:1}
+.admin-calendar-booking--rejected.is-released{border-style:dotted}
+.admin-calendar-booking--rejected.is-released .admin-calendar-session{text-decoration:line-through}
+.admin-calendar-month-event--cancelled{opacity:1;border:1px dashed var(--ink);background:var(--surface-alt);text-decoration:none}
+.admin-calendar-month-event--rejected{opacity:1;border:1px dotted var(--ink);background:var(--surface-alt);text-decoration:line-through}
+.admin-calendar-week-list{margin-top:16px;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--surface-alt)}
+.admin-calendar-week-list h3{margin:0 0 4px;color:var(--ink);font-size:.9rem}
+.admin-calendar-week-list p{margin:0 0 14px;color:var(--muted);font-size:.7rem}
+.admin-calendar-week-list ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;list-style:none;margin:0;padding:0}
+.admin-calendar-week-list li{min-width:0}
+.admin-calendar-week-list button{display:grid;gap:4px;width:100%;min-height:78px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.admin-calendar-week-list button span{font-size:.67rem;font-weight:800}
+.admin-calendar-week-list button strong{font-size:.74rem;line-height:1.35}
+.admin-calendar-week-list button small{font-size:.68rem;line-height:1.35}
+.admin-calendar-week-list button:hover{border-color:var(--teal-dark)}
+.admin-calendar-week-list button:focus-visible{outline:3px solid var(--teal-dark);outline-offset:2px}
+.admin-calendar-week-content{display:flex;flex-direction:column}
+.admin-calendar-week-list{margin-top:0;margin-bottom:14px}

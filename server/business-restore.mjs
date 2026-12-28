@@ -1,14 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { passwordHash } from './api-utils.mjs';
-import { clearPublicContentCache } from './content-cms.mjs';
 import { validateMediaUpload } from './media-cms.mjs';
 
 // The export is portable business data, not a complete database or filesystem backup.
 const tables = [
-  'product_categories', 'products', 'product_images', 'services', 'therapists', 'therapist_calendars', 'therapist_date_overrides',
+  'product_categories', 'products', 'shopping_intents', 'product_guidance_revisions', 'product_intent_matches', 'product_images', 'services', 'therapists', 'therapist_calendars', 'therapist_date_overrides',
   'orders', 'order_items', 'order_fulfillment_records', 'order_fulfillment_corrections', 'order_quote_policy_versions', 'order_status_capabilities', 'order_quote_drafts',
   'order_quote_versions', 'order_quote_decisions', 'order_quote_actions', 'order_quote_access_reissues', 'order_quote_delivery_tasks', 'order_quote_delivery_handoffs', 'order_quote_correction_tasks', 'order_quote_correction_target_reviews',
-  'payment_attempts', 'payment_events', 'bookings',
+  'payment_attempts', 'payment_events', 'bookings', 'booking_request_fences',
   'public_fact_revision', 'service_fact_proposals', 'service_offers', 'therapist_service_eligibility', 'published_fact_text', 'published_policy', 'booking_impact_actions',
   'booking_slots', 'enquiries', 'body_checkins', 'site_settings',
   'site_content_versions', 'site_content_drafts', 'notification_outbox',
@@ -16,11 +15,11 @@ const tables = [
   'admin_users', 'admin_audit_events', 'site_media',
 ];
 const insertOrder = [
-  'site_media', 'product_categories', 'products', 'product_images', 'services', 'therapists', 'therapist_calendars', 'therapist_date_overrides',
+  'site_media', 'product_categories', 'products', 'shopping_intents', 'product_guidance_revisions', 'product_intent_matches', 'product_images', 'services', 'therapists', 'therapist_calendars', 'therapist_date_overrides',
   'orders', 'order_items', 'order_quote_policy_versions', 'order_status_capabilities', 'order_quote_drafts',
   'order_quote_versions', 'order_quote_decisions', 'order_quote_actions', 'order_quote_access_reissues', 'order_quote_delivery_tasks', 'order_quote_delivery_handoffs', 'order_quote_correction_tasks', 'order_quote_correction_target_reviews',
-  'payment_attempts', 'payment_events', 'bookings',
-  'booking_slots', 'enquiries', 'body_checkins', 'site_settings',
+  'payment_attempts', 'payment_events', 'body_checkins', 'bookings', 'booking_request_fences',
+  'booking_slots', 'enquiries', 'site_settings',
   'site_content_versions', 'site_content_drafts', 'admin_users', 'order_fulfillment_records', 'order_fulfillment_corrections',
   'public_fact_revision', 'service_fact_proposals', 'service_offers', 'therapist_service_eligibility', 'published_fact_text', 'published_policy', 'booking_impact_actions',
   'notification_outbox', 'notification_reissues', 'notification_test_sends', 'order_notice_outbox', 'order_notice_reissues',
@@ -28,13 +27,13 @@ const insertOrder = [
 ];
 const deleteOrder = [
   'notification_reissues', 'notification_test_sends', 'notification_worker_state', 'order_notice_reissues',
-  'order_notice_outbox', 'notification_outbox', 'booking_slots', 'bookings', 'payment_events', 'payment_attempts',
+  'order_notice_outbox', 'notification_outbox', 'booking_slots', 'booking_request_fences', 'bookings', 'payment_events', 'payment_attempts',
   'order_buyer_sessions', 'order_quote_correction_target_reviews', 'order_quote_correction_tasks', 'order_quote_delivery_handoffs', 'order_quote_delivery_tasks', 'order_quote_access_reissues', 'order_quote_actions', 'order_quote_decisions', 'order_quote_versions', 'order_quote_drafts',
   'order_fulfillment_corrections', 'order_fulfillment_records', 'order_status_capabilities', 'order_quote_policy_versions', 'order_items', 'orders',
   'enquiries', 'body_checkins', 'site_content_drafts', 'site_content_versions',
   'booking_impact_actions', 'published_policy', 'published_fact_text', 'therapist_service_eligibility', 'service_offers', 'service_fact_proposals', 'public_fact_revision',
   'site_settings', 'admin_sessions', 'admin_audit_events', 'admin_users',
-  'site_media', 'product_images', 'products', 'product_categories', 'services', 'therapist_date_overrides', 'therapist_calendars', 'therapists',
+  'site_media', 'product_images', 'product_intent_matches', 'product_guidance_revisions', 'shopping_intents', 'products', 'product_categories', 'services', 'therapist_date_overrides', 'therapist_calendars', 'therapists',
 ];
 
 export function validateBusinessExport(document) {
@@ -45,12 +44,13 @@ export function validateBusinessExport(document) {
   if (!supplied || typeof supplied !== 'object' || Array.isArray(supplied)) throw new Error('Export tables are missing.');
   const names = Object.keys(supplied);
   // Older exports predate the media library and hosted test-payment journal.
-  const optional = new Set(['product_categories', 'product_images', 'site_media', 'payment_attempts', 'payment_events',
+  const optional = new Set(['booking_request_fences', 'shopping_intents', 'product_guidance_revisions', 'product_intent_matches', 'product_categories', 'product_images', 'site_media', 'payment_attempts', 'payment_events',
     'public_fact_revision', 'service_fact_proposals', 'service_offers', 'therapist_service_eligibility', 'published_fact_text', 'published_policy', 'booking_impact_actions',
     'therapist_calendars', 'therapist_date_overrides',
     'order_fulfillment_records', 'order_fulfillment_corrections', 'order_notice_outbox', 'order_notice_reissues', 'order_quote_policy_versions', 'order_status_capabilities', 'order_quote_drafts',
     'order_quote_versions', 'order_quote_decisions', 'order_quote_actions', 'order_quote_access_reissues', 'order_quote_delivery_tasks', 'order_quote_delivery_handoffs', 'order_quote_correction_tasks', 'order_quote_correction_target_reviews']);
   if (tables.some(name => !optional.has(name) && !Object.hasOwn(supplied, name)) || names.some(name => !tables.includes(name))
+    || ['shopping_intents', 'product_guidance_revisions', 'product_intent_matches'].filter(name => Object.hasOwn(supplied, name)).length % 3 !== 0
     || Object.hasOwn(supplied, 'payment_attempts') !== Object.hasOwn(supplied, 'payment_events')
     || (Object.hasOwn(supplied, 'order_fulfillment_corrections') && !Object.hasOwn(supplied, 'order_fulfillment_records'))) {
     throw new Error('Export table set does not match the Casa business export v1 schema.');
@@ -220,7 +220,6 @@ export async function restoreBusinessData(connection, document, { recoveryEmail,
     await connection.execute(`INSERT INTO site_settings (setting_key,setting_value) VALUES ('recovery_inspection_only','true')
       ON DUPLICATE KEY UPDATE setting_value='true'`);
     await connection.commit();
-    clearPublicContentCache();
     return { counts, recoveryEmail: email, recoveredAdmin: existingAdmin,
       disabledOtherAdmins: document.tables.admin_users.length - Number(existingAdmin),
       mailJobsHeld: document.tables.notification_outbox.filter(row => ['PENDING', 'CLAIMED', 'FAILED'].includes(row.status)).length +

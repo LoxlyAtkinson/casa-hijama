@@ -1,62 +1,18 @@
-import { checkBodyAreas } from '../shared/body-areas.mjs';
-import { bodyQuestionsFrom, checkBodyQuestions, defaultBodyQuestions } from '../shared/body-questions.mjs';
-import { HttpError, bad, email, integer, phone, requestId, string } from './api-utils.mjs';
+import { HttpError, bad, email, phone, requestId, string } from './api-utils.mjs';
+import { bodyAreas, checkBodyAreas } from '../shared/body-areas.mjs';
 
-const settingKey = 'body_questions';
-const originalIds = defaultBodyQuestions.questions.map(question => question.id);
-
-export async function ensureBodyQuestionsSchema(connection) {
-  const [columns] = await connection.query("SHOW COLUMNS FROM body_checkins LIKE 'responses_json'");
-  if (!columns.length) await connection.query('ALTER TABLE body_checkins ADD COLUMN responses_json TEXT NULL');
-  const [areas] = await connection.query("SHOW COLUMNS FROM body_checkins LIKE 'regions_json'");
-  if (!areas.length) await connection.query('ALTER TABLE body_checkins MODIFY region VARCHAR(32) NOT NULL, ADD COLUMN regions_json TEXT NULL');
-}
-
-export async function bodyQuestions(db) {
-  const [[row]] = await db.execute('SELECT setting_value FROM site_settings WHERE setting_key=?', [settingKey]);
-  try { return bodyQuestionsFrom(JSON.parse(row?.setting_value ?? 'null')); } catch { return defaultBodyQuestions; }
-}
-
-/** Runs inside the caller's transaction so the change and its audit entry are saved together. */
-export async function saveBodyQuestions(connection, input) {
-  const expected = integer(input.expectedRevision, 'Questions revision', 0, Number.MAX_SAFE_INTEGER);
-  const checked = checkBodyQuestions(input.questions);
-  if (checked.error) throw new HttpError(400, 'BODY_QUESTIONS_INVALID', checked.error, { question: checked.question ?? null, answer: checked.answer ?? null });
-  // The row must exist before it can be locked, or two first saves could both succeed.
-  await connection.execute('INSERT IGNORE INTO site_settings (setting_key,setting_value) VALUES (?,?)', [settingKey, JSON.stringify(defaultBodyQuestions)]);
-  const [[row]] = await connection.execute('SELECT setting_value FROM site_settings WHERE setting_key=? FOR UPDATE', [settingKey]);
-  let current = defaultBodyQuestions;
-  try { current = bodyQuestionsFrom(JSON.parse(row.setting_value)); } catch { /* A damaged value is replaced below. */ }
-  if (current.revision !== expected) throw new HttpError(409, 'BODY_QUESTIONS_CONFLICT', 'Someone else changed these questions. Reload this page to see their version before saving yours.');
-  const next = { revision: expected + 1, questions: checked.questions };
-  await connection.execute('UPDATE site_settings SET setting_value=? WHERE setting_key=?', [JSON.stringify(next), settingKey]);
-  return next;
-}
-
-/** Every chosen area. Older rows hold one area only. */
-export function checkinRegions(row) {
-  try {
-    const saved = JSON.parse(row.regions_json ?? 'null');
-    if (Array.isArray(saved) && saved.length) return saved;
-  } catch { /* Fall back to the single area. */ }
-  return [row.region];
-}
-
-/** Each answer with the wording the visitor saw. Older rows used the original four questions. */
-export function checkinResponses(row) {
-  try {
-    const saved = JSON.parse(row.responses_json ?? 'null');
-    if (Array.isArray(saved)) return saved;
-  } catch { /* Fall back to the original columns. */ }
-  return defaultBodyQuestions.questions.map(({ id, text }) => ({ id, question: text, answer: row[id] }));
-}
-
-const submittedResponses = answers => Object.entries(answers).map(([id, answer]) => ({ id, answer }));
+const regions = new Set(bodyAreas.map(area => area.id));
+const answerOptions = {
+  duration: new Set(['Under a week', '1–4 weeks', 'Longer than a month', 'Prefer not to say']),
+  symptoms: new Set(['Aches or stiffness', 'A sense of tension', 'Something else / unsure']),
+  goal: new Set(['Understand my options', 'Ask about a restorative session', 'Speak with a therapist first']),
+  safety: new Set(['Recent injury, skin concern, numbness or weakness', 'None of these', 'Unsure / prefer not to say']),
+};
 
 function checkinResult(row, submitted) {
-  const answered = responses => JSON.stringify(responses.map(({ id, answer }) => [id, answer]).sort(([a], [b]) => a.localeCompare(b)));
-  const changesNotSaved = checkinRegions(row).join() !== submitted.regions.join()
-    || answered(checkinResponses(row)) !== answered(submitted.responses)
+  const changesNotSaved = row.region !== submitted.region
+    || JSON.stringify(typeof row.selected_regions_json === 'string' ? JSON.parse(row.selected_regions_json) : row.selected_regions_json || [row.region]) !== JSON.stringify(submitted.regions)
+    || Object.entries(submitted.answers).some(([key, value]) => row[key] !== value)
     || row.first_name !== submitted.firstName || row.surname !== submitted.surname
     || row.email !== submitted.email || row.phone !== submitted.phone;
   return { id: row.id, reference: row.reference, status: row.status, repeated: true, changesNotSaved };
@@ -64,38 +20,38 @@ function checkinResult(row, submitted) {
 
 export async function createBodyCheckin(db, input) {
   if (input.consentHealth !== true) throw bad('Please agree to Casa Hijama storing these health-related answers to discuss your enquiry.');
-  // A page opened before this change still sends one area as "region".
-  const regions = checkBodyAreas(input.regions ?? [input.region]);
-  if (!regions) throw bad('Choose at least one valid body area.');
+  const region = string(input.region, 'Body area', 32);
+  if (!regions.has(region)) throw bad('Choose a valid body area.');
+  const selectedRegions = input.regions == null ? [region] : input.regions;
+  if (!Array.isArray(selectedRegions) || selectedRegions.length < 1 || selectedRegions.length > bodyAreas.length
+    || new Set(selectedRegions).size !== selectedRegions.length || !selectedRegions.every(area => regions.has(area))
+    || !selectedRegions.includes(region)) throw bad('Choose valid body areas.');
+  const selectedRegionsOrdered = checkBodyAreas(selectedRegions);
+  if (!input.answers || typeof input.answers !== 'object' || Array.isArray(input.answers)) throw bad('Answer all four questions.');
+  const answers = {};
+  for (const [key, options] of Object.entries(answerOptions)) {
+    const answer = string(input.answers[key], key, 100);
+    if (!options.has(answer)) throw bad(`Choose a valid ${key} answer.`);
+    answers[key] = answer;
+  }
   const firstName = string(input.firstName, 'First name', 100);
   const surname = string(input.surname, 'Surname', 100);
   const contactEmail = email(input.email, true);
   const contactPhone = phone(input.phone);
   const uniqueRequest = requestId(input.requestId);
-  if (!input.answers || typeof input.answers !== 'object' || Array.isArray(input.answers)) throw bad('Answer every question.');
   if (uniqueRequest) {
-    const [existing] = await db.execute('SELECT id, reference, status, region, regions_json, duration, symptoms, goal, safety, responses_json, first_name, surname, email, phone FROM body_checkins WHERE request_id = ?', [uniqueRequest]);
-    if (existing.length) return checkinResult(existing[0], { regions, responses: submittedResponses(input.answers), firstName, surname, email: contactEmail, phone: contactPhone });
+    const [existing] = await db.execute('SELECT id, reference, status, region, selected_regions_json, duration, symptoms, goal, safety, first_name, surname, email, phone FROM body_checkins WHERE request_id = ?', [uniqueRequest]);
+    if (existing.length) return checkinResult(existing[0], { region, regions: selectedRegionsOrdered, answers, firstName, surname, email: contactEmail, phone: contactPhone });
   }
-  const live = await bodyQuestions(db);
-  if (input.questionsRevision !== undefined && input.questionsRevision !== live.revision) {
-    throw new HttpError(409, 'BODY_QUESTIONS_CHANGED', 'Casa Hijama has just updated these questions. Please answer them again.');
-  }
-  const responses = live.questions.map(({ id, text, answers }) => {
-    const answer = string(input.answers[id], 'Answer', 100);
-    if (!answers.includes(answer)) throw bad(`Choose one of the listed answers for “${text}”`);
-    return { id, question: text, answer };
-  });
-  const original = Object.fromEntries(responses.map(({ id, answer }) => [id, answer]));
   const connection = await db.getConnection();
   let inTransaction = false;
   try {
     await connection.beginTransaction();
     inTransaction = true;
     const [created] = await connection.execute(`INSERT INTO body_checkins
-      (request_id,region,regions_json,duration,symptoms,goal,safety,first_name,surname,email,phone,responses_json)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-    [uniqueRequest, regions[0], JSON.stringify(regions), ...originalIds.map((id, i) => (original[id] ?? '').slice(0, [40, 60, 60, 100][i])), firstName, surname, contactEmail, contactPhone, JSON.stringify(responses)]);
+      (request_id,region,selected_regions_json,duration,symptoms,goal,safety,first_name,surname,email,phone)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+    [uniqueRequest, region, JSON.stringify(selectedRegionsOrdered), answers.duration, answers.symptoms, answers.goal, answers.safety, firstName, surname, contactEmail, contactPhone]);
     const reference = `CHC-${String(created.insertId).padStart(6, '0')}`;
     await connection.execute('UPDATE body_checkins SET reference = ? WHERE id = ?', [reference, created.insertId]);
     await connection.commit();
@@ -104,9 +60,24 @@ export async function createBodyCheckin(db, input) {
   } catch (error) {
     if (inTransaction) await connection.rollback();
     if (uniqueRequest && error.code === 'ER_DUP_ENTRY') {
-      const [existing] = await db.execute('SELECT id, reference, status, region, regions_json, duration, symptoms, goal, safety, responses_json, first_name, surname, email, phone FROM body_checkins WHERE request_id = ?', [uniqueRequest]);
-      if (existing.length) return checkinResult(existing[0], { regions, responses: submittedResponses(input.answers), firstName, surname, email: contactEmail, phone: contactPhone });
+      const [existing] = await db.execute('SELECT id, reference, status, region, selected_regions_json, duration, symptoms, goal, safety, first_name, surname, email, phone FROM body_checkins WHERE request_id = ?', [uniqueRequest]);
+      if (existing.length) return checkinResult(existing[0], { region, regions: selectedRegionsOrdered, answers, firstName, surname, email: contactEmail, phone: contactPhone });
     }
     throw error;
   } finally { connection.release(); }
+}
+
+export async function resumeBodyCheckin(db, input) {
+  const token = requestId(input.requestId);
+  if (!token) throw bad('A saved check-in token is required.');
+  const [[row]] = await db.execute(`SELECT c.reference, c.status, c.region, c.selected_regions_json,
+    c.duration, c.symptoms, c.goal, c.safety, c.first_name, c.surname, c.email, c.phone,
+    b.reference AS booking_reference, b.status AS booking_status
+    FROM body_checkins c LEFT JOIN bookings b ON b.body_checkin_id=c.id WHERE c.request_id=?`, [token]);
+  if (!row) throw new HttpError(404, 'CHECKIN_NOT_FOUND', 'This saved check-in is unavailable. Start a new check-in or contact Casa Hijama.');
+  return { reference: row.reference, status: row.status,
+    selectedRegions: row.selected_regions_json == null ? [row.region] : typeof row.selected_regions_json === 'string' ? JSON.parse(row.selected_regions_json) : row.selected_regions_json,
+    answers: { duration: row.duration, symptoms: row.symptoms, goal: row.goal, safety: row.safety },
+    firstName: row.first_name, surname: row.surname, email: row.email, phone: row.phone,
+    booking: row.booking_reference ? { reference: row.booking_reference, status: row.booking_status } : null };
 }

@@ -19,14 +19,9 @@ function explainUnavailableLogo(slot) {
   slot.closest('.site-header, .admin-topbar')?.insertAdjacentElement('afterend', note);
 }
 
-/** The first scene of a page is written once, in index.html, so it can be on screen before the scripts arrive.
- *  When it already is, this only keeps its place: main.js moves the scene on screen into it. */
-export const firstScene = name => document.querySelector('#app main') ? '<section></section>'
-  : document.querySelector(`#${name}-first-scene`).content.querySelector('section').outerHTML;
-
 export function brandLogoMarkup(kind = 'header') {
   const imageClass = kind === 'footer' ? 'footer-logo' : kind === 'admin' ? 'admin-brand-logo' : 'brand-logo';
-  const slot = theme => `<span class="brand-slot brand-slot--${theme}" data-logo-theme="${theme}"><img class="${imageClass}" src="${FALLBACK}" alt="" width="271" height="61" decoding="sync" data-brand-fallback="1"><span class="brand-text-fallback" hidden>Casa Hijama</span></span>`;
+  const slot = theme => `<span class="brand-slot brand-slot--${theme}" data-logo-theme="${theme}"><img class="${imageClass}" src="${FALLBACK}" alt="" width="271" height="61" data-brand-fallback="1"><span class="brand-text-fallback" hidden>Casa Hijama</span></span>`;
   return kind === 'footer' ? slot('dark') : `${slot('light')}${slot('dark')}`;
 }
 
@@ -51,18 +46,10 @@ export function applyBrandLogos(content, root = document) {
         label.hidden = false;
       }
     };
-    image.dataset.logoWanted = selected;
-    if (image.getAttribute('src') === selected) {
-      if (image.complete && !image.naturalWidth) image.onerror();
-      continue;
-    }
-    // Keep the mark that is on screen until the new one is ready to paint.
-    const next = new Image();
-    next.src = selected;
-    next.decode().then(() => {
-      if (image.dataset.logoWanted !== selected) return;
-      image.dataset.brandFallback = selected === FALLBACK ? '1' : '0';
-      image.src = selected;
-    }, () => { if (image.dataset.logoWanted === selected) image.onerror(); });
+    image.hidden = false;
+    label.hidden = true;
+    image.dataset.brandFallback = selected === FALLBACK ? '1' : '0';
+    if (image.getAttribute('src') !== selected) image.src = selected;
+    else if (image.complete && !image.naturalWidth) image.onerror();
   }
 }

@@ -2,7 +2,7 @@ import { body, checkOrigin, cookie, HttpError, json, rateLimit, unavailable } fr
 import { readyDb, databaseConfigured, settings } from './db.mjs';
 import { handleAdmin } from './admin-api.mjs';
 import { availability, bookingOptions, catalog, createBooking, createEnquiry, createOrder, quoteOrder } from './public-api.mjs';
-import { bodyQuestions, createBodyCheckin } from './body-checkins.mjs';
+import { createBodyCheckin, resumeBodyCheckin } from './body-checkins.mjs';
 import { extendedContentKeys } from '../shared/content-fields.mjs';
 import { serveMedia } from './media-cms.mjs';
 import { handleTestWebhook, paymentStatus, startTestCheckout } from './payment-checkout.mjs';
@@ -109,11 +109,15 @@ export async function handleApi(request, response, url) {
       rateLimit(request, 'enquiry-request', 8, 60 * 60 * 1000);
       return json(response, 201, { data: await createEnquiry(db, input) });
     }
-    if (request.method === 'GET' && path === '/api/body-questions') return json(response, 200, { data: await bodyQuestions(db) });
     if (request.method === 'POST' && path === '/api/body-checkins') {
       checkOrigin(request);
       rateLimit(request, 'body-checkin', 5, 60 * 60 * 1000);
       return json(response, 201, { data: await createBodyCheckin(db, input) });
+    }
+    if (request.method === 'POST' && path === '/api/body-checkins/resume') {
+      checkOrigin(request);
+      rateLimit(request, 'body-checkin-resume', 30, 60 * 60 * 1000);
+      return json(response, 200, { data: await resumeBodyCheckin(db, input) });
     }
     if (request.method === 'GET' && path === '/api/booking/options') return json(response, 200, { data: await bookingOptions(db) });
     if (request.method === 'GET' && path === '/api/booking/availability') return json(response, 200, { data: await availability(db, url.searchParams) });

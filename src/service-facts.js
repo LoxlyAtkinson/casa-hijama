@@ -1,5 +1,3 @@
-import { showWhenNear } from './media-fallback.js';
-
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 
 let current = null;
@@ -75,10 +73,7 @@ export function applyServiceFacts(facts, root = document) {
   if (cards) {
     const combined = serviceByKey(facts, 'combined');
     cards.querySelector('[data-service-key="combined"]')?.remove();
-    if (combined) {
-      cards.insertAdjacentHTML('beforeend', `<a href="/cupping-therapy#hijama" class="treatment-card" data-service-key="combined" data-service-id="${Number(combined.id)}"><div class="treatment-number">04 / TREATMENT</div><div class="treatment-art art-combined"></div><div class="treatment-bottom"><h3>${escapeHtml(combined.name)}</h3><span class="round-arrow">↗</span></div></a>`);
-      showWhenNear(cards.querySelector('.art-combined'));
-    }
+    if (combined) cards.insertAdjacentHTML('beforeend', `<a href="/cupping-therapy#hijama" class="treatment-card" data-service-key="combined" data-service-id="${Number(combined.id)}"><div class="treatment-number">04 / TREATMENT</div><div class="treatment-art art-wet"><div class="cup-illustration"><i></i><i></i></div></div><div class="treatment-bottom"><h3>${escapeHtml(combined.name)}</h3><span class="round-arrow">↗</span></div></a>`);
     cards.querySelectorAll('[data-service-key]').forEach(card => { card.hidden = !card.dataset.serviceId; });
     cards.dataset.serviceCount = String(cards.querySelectorAll('.treatment-card:not([hidden])').length);
     let empty = root.querySelector('.treatments-empty');
@@ -91,15 +86,6 @@ export function applyServiceFacts(facts, root = document) {
     combinedDetail.hidden = !combined;
     combinedDetail.querySelector('[data-service-name]').textContent = combined?.name || 'Treatment details to confirm';
     combinedDetail.querySelector('[data-service-details]').textContent = combined ? `${combined.durationMinutes} minute session. ${priceText(combined.offer)}.` : 'Please contact Casa Hijama for current details.';
-  }
-  // Treatments staff add later have no written section of their own, so list them after the originals.
-  if (combinedDetail) {
-    root.querySelector('.treatment-more')?.remove();
-    const added = facts.services.filter(service => service.publicKey === `service-${service.id}`);
-    if (added.length) {
-      const last = [...root.querySelectorAll('.treatment-detail')].pop();
-      last.insertAdjacentHTML('afterend', `<section class="treatment-more wrap" aria-labelledby="treatment-more-title"><h2 id="treatment-more-title">More treatments</h2><ul>${added.map(service => `<li data-service-id="${Number(service.id)}"><h3>${escapeHtml(service.name)}</h3><p>${escapeHtml(`${service.durationMinutes} minute session. ${priceText(service.offer)}.`)}</p><a class="button button-primary" href="/?booking=open">Request a visit</a></li>`).join('')}</ul></section>`);
-    }
   }
   const prices = root.querySelector('.price-grid');
   if (prices) {
