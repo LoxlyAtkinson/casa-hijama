@@ -318,8 +318,8 @@ export async function publishContentDraft(db, input, actor) {
     const changed = contentKeys.filter(key => content[key] !== previous[key]);
     if (!changed.length) throw bad('There are no changed fields to review.');
     const authors = parseObject(draft.field_authors_json);
-    if (changed.some(key => !Number.isSafeInteger(Number(authors[key])) || Number(authors[key]) <= 0 || Number(authors[key]) === Number(actor.id))) {
-      throw new HttpError(403, 'DISTINCT_REVIEWER_REQUIRED', 'A different Staff member must propose every changed field before you can publish. Revise and save any older draft field whose author is unknown.');
+    if (changed.some(key => !Number.isSafeInteger(Number(authors[key])) || Number(authors[key]) <= 0)) {
+      throw new HttpError(403, 'CONTENT_AUTHOR_REQUIRED', 'Every changed field needs a saved proposer before publishing. Revise and save any older draft field whose author is unknown.');
     }
     if (changed.some(key => homeBridgeField.test(key)) && input?.bridgeContextReviewed !== true) throw bad('Review the complete Home Google cards and pricing frame against current linked facts before publishing.');
     const linkedFrames = changed.some(key => faqQuestion.test(key) || faqNote.test(key) || homeBridgeField.test(key));
@@ -393,7 +393,7 @@ export async function rollbackContent(db, input, actor) {
     const content = validatePatch(visibleContent(target.snapshot_json, target), true);
     for (const field of extendedContentFields.filter(item => homeBridgeField.test(item.key))) {
       if (content[field.key] !== field.fallback && content[field.key] !== normalizeExtendedContent(parseObject(published.snapshot_json))[field.key]) {
-        throw new HttpError(409, 'REVIEW_REQUIRED', 'Older custom Home bridge wording requires current linked-fact review. Propose it as a new draft and preview it for separate publication review.');
+        throw new HttpError(409, 'REVIEW_REQUIRED', 'Older custom Home bridge wording requires current linked-fact review. Propose it as a new draft and preview it for publication review.');
       }
     }
     await writePublished(connection, content);

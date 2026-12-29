@@ -374,7 +374,6 @@ export async function reviewServiceFact(db, id, input, actor, decision) {
     const proposal = rows[0];
     if (!proposal) throw new HttpError(404, 'NOT_FOUND', 'Proposal not found.');
     if (proposal.status !== 'PENDING_REVIEW') throw new HttpError(409, 'ALREADY_REVIEWED', 'This proposal has already been reviewed.');
-    if (Number(proposal.proposer_id) === Number(actor.id)) throw denied();
     if (decision === 'APPROVED') {
       const current=(await currentRevision(connection)).revision;
       if (!Number.isSafeInteger(Number(input?.expectedRevision)) || Number(input.expectedRevision)!==current)
