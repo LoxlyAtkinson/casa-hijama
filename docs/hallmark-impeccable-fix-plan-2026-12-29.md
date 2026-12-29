@@ -23,6 +23,7 @@ Raw audit inputs: `.experience/casa-hallmark-impeccable/reviews/hallmark-audit-r
 2. Remove selected ornamental eyebrows from Home/Shop markup without changing semantic headings or numbered catalogue labels. Verify full page rhythm, section-to-section transition, dark mode, reduced motion and Shop navigation at 390/1440.
 3. At phone width, visually place the existing sign-in card before the long brand narrative for both roles; retain card labels, validation and desktop placement. Verify 320 × 700, 390 × 844 and 1280 with keyboard and error recovery.
 4. Build, run focused tests, inspect exact rendered screenshots, run the Impeccable detector once after edits, and obtain a fresh independent source/visual review. Report unresolved coverage as unverified, not passed.
+5. Live mobile Home revealed a 2.1 MB PNG selected by the legacy CMS field after the 86 KB authored WebP had loaded. Reuse the existing WebP assets as field options/defaults, map old saved PNG choices to their WebP equivalents during normalization, and verify API hydration requests no legacy PNG. Preserve the same photographs and Staff editability.
 
 ## Layout and interface direction
 

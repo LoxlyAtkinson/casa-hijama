@@ -117,9 +117,9 @@ export const extendedContentFields = [
   { key: 'home_intro_body', label: 'Home studio introduction', group: 'Home', limit: 600, kind: 'textarea', fallback: 'Casa Hijama is a Cape Town studio where you can ask about cupping, massage and a visit that suits you.' },
   { key: 'home_intro_closing', label: 'Home welcome closing paragraph', group: 'Home', limit: 600, kind: 'textarea', fallback: 'We will talk you through the current treatments before you choose a session.' },
   { key: 'home_treatments_intro', label: 'Home treatments introduction', group: 'Home', limit: 300, kind: 'textarea', fallback: 'A considered mix of traditional therapy and restorative touch.' },
-  { key: 'home_intro_image', label: 'Home welcome image', group: 'Home', limit: 100, kind: 'select', fallback: '/assets/treatment-wet.png', options: [
-    ['/assets/treatment-wet.png', 'Therapist preparing cupping cups in a treatment room'],
-    ['/assets/private-room.png', 'Private treatment room'],
+  { key: 'home_intro_image', label: 'Home welcome image', group: 'Home', limit: 100, kind: 'select', fallback: '/assets/treatment-wet.webp', options: [
+    ['/assets/treatment-wet.webp', 'Therapist preparing cupping cups in a treatment room'],
+    ['/assets/private-room.webp', 'Private treatment room'],
     ['/assets/studio-film-frame.jpg', 'Casa studio film still'],
   ] },
   { key: 'home_intro_image_alt', label: 'Home image description', group: 'Home', limit: 160, kind: 'input', fallback: 'Therapist preparing cupping cups in a treatment room' },
@@ -238,7 +238,7 @@ const safeEditorialCopy = {
 export function normalizeExtendedContent(content) {
   const normalized = { ...extendedContentDefaults, ...content };
   if (normalized.home_intro_image === '/assets/studio.jpg') {
-    normalized.home_intro_image = '/assets/treatment-wet.png';
+    normalized.home_intro_image = '/assets/treatment-wet.webp';
     normalized.home_intro_image_alt = 'Therapist preparing cupping cups in a treatment room';
   }
   const optimizedShopImages = {
@@ -248,6 +248,11 @@ export function normalizeExtendedContent(content) {
     '/assets/private-room.png': '/assets/private-room.webp',
   };
   normalized.shop_hero_image = optimizedShopImages[normalized.shop_hero_image] || normalized.shop_hero_image;
+  const optimizedIntroImages = {
+    '/assets/treatment-wet.png': '/assets/treatment-wet.webp',
+    '/assets/private-room.png': '/assets/private-room.webp',
+  };
+  normalized.home_intro_image = optimizedIntroImages[normalized.home_intro_image] || normalized.home_intro_image;
   for (const key of protectedEditorialKeys) normalized[key] = safeEditorialCopy[key];
   for (const field of extendedContentFields) {
     if (field.kind === 'choice' && !field.choices.includes(normalized[field.key])) normalized[field.key] = field.fallback;
