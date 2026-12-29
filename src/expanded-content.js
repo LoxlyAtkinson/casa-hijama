@@ -46,8 +46,8 @@ const operationalFields = new Set([...protectedEditorialKeys, 'footer_contact_bl
 const selectors = {
   home_hero_caption_left: '.hero-caption span:first-child',
   home_hero_caption_right: '.hero-caption span:last-child',
-  home_hero_second_eyebrow: '.hero-second > .eyebrow',
-  home_hero_second_body: '.hero-second > p',
+  home_hero_second_eyebrow: '.hero-second-context',
+  home_hero_second_body: '.hero-second-body',
   home_welcome_eyebrow: '.intro-copy > .eyebrow',
   home_welcome_caption: '.intro-visual .visual-label',
   home_treatments_eyebrow: '.treatments .section-heading > .eyebrow',
@@ -104,8 +104,8 @@ const selectors = {
   faq_booking_question: '#questions details:nth-of-type(3) summary',
   faq_therapist_question: '#questions details:nth-of-type(4) summary',
   faq_prices_question: '#questions details:nth-of-type(5) summary',
-  shop_hero_eyebrow: '.catalog-hero .wrap > .eyebrow',
-  shop_hero_body: '.catalog-hero .wrap > p',
+  shop_hero_eyebrow: '.catalog-hero-context',
+  shop_hero_body: '.catalog-hero-body',
   shop_story_step_1_title: '.shop-story ol li:nth-child(1) strong',
   shop_story_step_1_body: '.shop-story ol li:nth-child(1) p',
   shop_story_step_2_title: '.shop-story ol li:nth-child(2) strong',
@@ -266,6 +266,7 @@ export function applyExtendedContent(content, route, root = document) {
       continue;
     }
     const element = root.querySelector(selectors[field.key]);
-    if (element) element.textContent = value;
+    if (element) element.textContent = field.key === 'home_hero_second_eyebrow' && value === 'CARE, IN YOUR OWN SPACE' ? 'Care, in your own space.'
+      : field.key === 'shop_hero_eyebrow' && value === 'THE WELLNESS EDIT' ? 'The wellness edit.' : value;
   }
 }

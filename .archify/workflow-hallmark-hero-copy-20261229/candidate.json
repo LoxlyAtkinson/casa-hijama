@@ -1,0 +1,28 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {"title": "Editable hero sentences without decorative labels", "animation": "trace", "visual_preset": "signal-flow", "quality_profile": "showcase", "output": ".archify/workflow-hallmark-hero-copy-20261229/rendered.html"},
+  "lanes": [
+    {"id":"staff","label":"Staff content editor"},
+    {"id":"content","label":"Published content"},
+    {"id":"visitor","label":"Visitor on phone"}
+  ],
+  "mainPath": ["edit", "publish", "hydrate", "home", "shop"],
+  "nodes": [
+    {"id":"edit","lane":"staff","col":0,"type":"frontend","label":"Edit hero sentences","sublabel":"two existing CMS fields","width":152},
+    {"id":"publish","lane":"content","col":1,"type":"database","label":"Publish reviewed copy","sublabel":"legacy phrases normalize","width":162},
+    {"id":"hydrate","lane":"content","col":2,"type":"backend","label":"Hydrate separate spans","sublabel":"sentence and body stay editable","width":166},
+    {"id":"home","lane":"visitor","col":3,"type":"frontend","label":"Read second Home beat","sublabel":"heading then supporting prose","width":162},
+    {"id":"shop","lane":"visitor","col":4,"type":"frontend","label":"Explore Shop","sublabel":"heading then collection context","width":148}
+  ],
+  "edges": [
+    {"id":"edit-publish","from":"edit","to":"publish"},
+    {"id":"publish-hydrate","from":"publish","to":"hydrate"},
+    {"id":"hydrate-home","from":"hydrate","to":"home"},
+    {"id":"home-shop","from":"home","to":"shop"}
+  ],
+  "cards": [
+    {"dot":"cyan","title":"Public result","items":["No decorative prefix above hero headings", "No extra mobile row or hidden action"]},
+    {"dot":"rose","title":"CMS continuity","items":["Both fields visibly affect page copy", "Draft preview and reviewed copy still win"]}
+  ]
+}

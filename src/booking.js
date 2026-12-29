@@ -117,6 +117,36 @@ export function initBooking({ whatsapp }) {
   const heading = form.querySelector('.form-heading');
   heading.insertAdjacentHTML('afterend', `<div class="booking-flow-note" role="status">Choose your preferred care and time. Casa Hijama confirms every appointment.</div><div class="booking-availability" hidden><div class="booking-picker-head"><span class="eyebrow">CHOOSE A DAY</span><span>South Africa time · SAST</span></div><div class="booking-month-card"><div class="booking-date-nav"><button type="button" class="booking-date-prev" aria-label="Previous month">←</button><strong class="booking-date-range"></strong><button type="button" class="booking-date-next" aria-label="Next month">→</button></div><div class="booking-day-grid" role="group" aria-label="Choose a date"></div></div><div class="booking-time-heading"><span class="eyebrow">AVAILABLE TIMES</span><p class="booking-availability-status" role="status" aria-live="polite">Choose a treatment and date to see available times.</p></div><div class="booking-time-grid" role="group" aria-label="Choose a time"></div></div>`);
   const flowNote = form.querySelector('.booking-flow-note');
+  const unavailablePanel = document.createElement('section');
+  unavailablePanel.className = 'booking-unavailable-panel';
+  unavailablePanel.hidden = true;
+  unavailablePanel.setAttribute('aria-live', 'polite');
+  unavailablePanel.innerHTML = '<h3>Online booking is paused.</h3><p class="booking-unavailable-message"></p><a class="button button-primary booking-unavailable-contact" target="_blank" rel="noopener">Ask on WhatsApp <span aria-hidden="true">↗</span></a><button type="button" class="booking-refresh-options booking-unavailable-retry" hidden>Try loading booking again ↗</button>';
+  form.after(unavailablePanel);
+  const introCopy = form.closest('.booking-dialog')?.querySelector('.booking-dialog-intro > p:not(.booking-dialog-contact)');
+  const originalIntro = introCopy?.textContent;
+  const showUnavailable = (message, retry = false) => {
+    form.closest('.booking-dialog')?.classList.add('is-unavailable');
+    form.hidden = true;
+    unavailablePanel.hidden = false;
+    unavailablePanel.querySelector('.booking-unavailable-message').textContent = message;
+    unavailablePanel.querySelector('.booking-unavailable-contact').href = whatsapp('Assalamu alaikum Casa Hijama, I would like to ask about appointment availability.');
+    unavailablePanel.querySelector('.booking-unavailable-retry').hidden = !retry;
+    if (introCopy) introCopy.textContent = 'Our team can help you plan your next visit.';
+  };
+  const showBookingForm = () => {
+    form.closest('.booking-dialog')?.classList.remove('is-unavailable');
+    unavailablePanel.hidden = true;
+    form.hidden = false;
+    if (introCopy) introCopy.textContent = originalIntro;
+  };
+  unavailablePanel.querySelector('.booking-unavailable-retry').addEventListener('click', () => {
+    form.closest('.booking-dialog')?.querySelector('#booking-dialog-title')?.focus();
+    void refreshBookingOptions().finally(() => {
+      const target = unavailablePanel.hidden ? treatment : unavailablePanel.querySelector('.booking-unavailable-contact');
+      target?.focus();
+    });
+  });
   const livePanel = form.querySelector('.booking-availability');
   const slotStatus = form.querySelector('.booking-availability-status');
   const dayGrid = form.querySelector('.booking-day-grid');
@@ -180,6 +210,7 @@ export function initBooking({ whatsapp }) {
     time.disabled = true;
     flowNote.textContent = 'Current treatment details are unavailable. Please use the WhatsApp enquiry button to ask Casa Hijama.';
     slotStatus.textContent = 'Live booking is unavailable until current treatment details can be checked.';
+    showUnavailable('Current treatment details cannot be checked. Please ask Casa Hijama about an appointment.', true);
   });
 
   const closedReason = day => {
@@ -509,6 +540,7 @@ export function initBooking({ whatsapp }) {
   manualTimeOptions();
   slotStatus.textContent = 'Choose a treatment first, then a day to see times.';
   async function refreshBookingOptions({ preserveSelection = false } = {}) {
+    showBookingForm();
     const previous = preserveSelection ? { serviceId: treatment.value, therapistId: therapist.value, date: date.value } : null;
     enabled = false;
     canReserve = false;
@@ -546,7 +578,10 @@ export function initBooking({ whatsapp }) {
       emailHelp.textContent = enabled ? 'Casa will use this address for your request receipt, then confirmation and reminders if the team confirms your appointment.' : 'Casa will use this address to reply to your preferred-time enquiry.';
       updateDayGate();
       renderDays();
-      if (!services.length) flowNote.innerHTML = `Treatment booking is currently unavailable. You can ${directContact()}`;
+      if (!services.length) {
+        flowNote.textContent = 'Treatment booking is currently unavailable.';
+        showUnavailable('Treatments are not ready for online booking yet. Ask our team about current options and availability.');
+      }
       else if (!enabled) flowNote.textContent = 'Live booking is currently closed. Choose a treatment and day, then a preferred arrival window. No slot is held.';
       else flowNote.textContent = 'Choose a treatment, date and time. Times shown are in South Africa time; the team confirms every request.';
       await loadSlots();
@@ -564,6 +599,7 @@ export function initBooking({ whatsapp }) {
       manualTimeOptions();
       slotStatus.textContent = 'Current treatment or calendar details could not be checked. No online slot can be held.';
       flowNote.innerHTML = `We cannot verify current treatments. <button type="button" class="booking-refresh-options" data-booking-refresh>Try loading current choices again ↗</button> You can also ${directContact()}`;
+      showUnavailable('We cannot load current treatment choices. Your booking has not been sent.', true);
     }
   }
   refreshBookingOptions();

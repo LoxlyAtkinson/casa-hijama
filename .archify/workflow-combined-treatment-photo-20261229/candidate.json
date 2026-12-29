@@ -1,0 +1,26 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {"title": "Combined treatment photo in service journey", "animation": "trace", "visual_preset": "signal-flow", "quality_profile": "showcase", "output": ".archify/workflow-combined-treatment-photo-20261229/rendered.html"},
+  "lanes": [
+    {"id":"cms","label":"Reviewed treatments"},
+    {"id":"home","label":"Home"},
+    {"id":"detail","label":"Treatment details"}
+  ],
+  "mainPath": ["publish", "card", "photo", "detail"],
+  "nodes": [
+    {"id":"publish","lane":"cms","col":0,"type":"database","label":"Publish combined service","sublabel":"only eligible service appears","width":170},
+    {"id":"card","lane":"home","col":1,"type":"backend","label":"Show treatment card","sublabel":"actual service name and link","width":164},
+    {"id":"photo","lane":"home","col":2,"type":"frontend","label":"See cupping and massage","sublabel":"light 107 KB image; mobile crop","width":172},
+    {"id":"detail","lane":"detail","col":3,"type":"frontend","label":"Read treatment details","sublabel":"booking uses reviewed service","width":166}
+  ],
+  "edges": [
+    {"id":"publish-card","from":"publish","to":"card"},
+    {"id":"card-photo","from":"card","to":"photo"},
+    {"id":"photo-detail","from":"photo","to":"detail"}
+  ],
+  "cards": [
+    {"dot":"cyan","title":"Visitor result","items":["Photo shows both treatment modalities", "Card remains readable and navigable"]},
+    {"dot":"rose","title":"Data boundary","items":["No new service is invented", "Absent combined service keeps card hidden"]}
+  ]
+}
