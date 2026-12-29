@@ -22,7 +22,7 @@ const faqContradictionCopy = /\b(?:no|not|never|cannot|can't|won't|without|only|
 const unsupportedClaimCopy = /\b(?:cure(?:s|d)?|heal(?:s|ed|ing)?|prevent(?:s|ed|ing)?|guarantee(?:s|d)?|detox\w*|treat(?:s|ed|ing)?|eliminat\w*\s+toxins?|remov\w*\s+toxins?|toxins?|male and female therapists|sunnah healing|inflammation|anti[- ]inflammatory|chronic pain|pain relief|medical(?:ly)? proven|clinically proven|immunity|immune (?:system|response)|headaches?|migraines?|lower back|discomfort|blood flow|blood pressure|circulation|fatigue|symptoms?|boosts?|soothes?|alleviates?|good for (?:back )?pain|includes?\s+(?:a\s+)?(?:free\s+)?massage)\b|\b(?:reliev\w*|reduc\w*|alleviat\w*|eas\w*|improv\w*|helps? with|supports?)\s+(?:(?:\w+\s+){0,3})(?:pain|symptoms?|inflammation|stress|anxiety|illness|disease|injur\w*|immun\w*|headache\w*|discomfort|circulation|recovery)\b|\b(?:R|ZAR)\s*\d[\d, .]*\b|\b\d[\d, .]*\s*(?:rands?|cups?|minutes? of massage)\b/i;
 const hasUnsupportedClaim = value => unsupportedClaimCopy.test(String(value || '').normalize('NFKC').replace(/\s+/gu, ' '));
 const safeRootDefaults = {
-  home_hero_title: 'Casa Hijama', home_hero_body: 'Ask the Casa Hijama team about current treatments and visits.',
+  home_hero_title: 'Feel at home.', home_hero_body: 'Thoughtful cupping and massage therapy. A space to pause, reconnect, and begin again.',
   shop_intro: 'Explore the current collection and ask the team about availability.',
   team_title: 'The people you talk to', team_body: 'Get in touch with the Casa Hijama team about your visit.',
   team_caption_1: 'A first question', team_caption_2: 'Finding your fit',

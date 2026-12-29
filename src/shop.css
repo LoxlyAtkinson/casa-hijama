@@ -167,7 +167,7 @@ body:has(.shop-page) .shop-contact-actions .enquiry-fab:hover{transform:translat
 .shop-card-info .product-footer{display:flex;margin:0;padding:14px 0 0;border:0;font-size:.8rem;align-items:center}
 .shop-card-info .product-footer strong{font:700 .98rem Manrope}
 .shop-card-info .product-footer>span{color:var(--teal-dark);font-size:1.15rem}
-.shop-page .catalog-intro .shop-health-note{margin:23px 0 0;padding:14px 18px;border-left:2px solid var(--sage);background:var(--surface-alt);font-size:.78rem;line-height:1.5;max-width:620px}
+.shop-page .catalog-intro .shop-health-note{margin:23px 0 0;padding:14px 18px;border:1px solid var(--sage);background:var(--surface-alt);font-size:.78rem;line-height:1.5;max-width:620px}
 .shop-spotlight .shop-spotlight-stage{width:min(68%,380px);height:410px;position:relative;z-index:1;border-radius:18px;box-shadow:26px 36px 45px #173a3529;transform:rotate(4deg);transition:transform .5s cubic-bezier(.2,.75,.2,1),box-shadow .5s}
 .shop-spotlight-visual:hover .shop-spotlight-stage,.shop-spotlight-visual:focus-visible .shop-spotlight-stage{transform:rotate(1deg) translateY(-10px);box-shadow:28px 46px 55px #173a3534}
 .shop-spotlight .shop-spotlight-stage img{mix-blend-mode:normal}
@@ -361,7 +361,7 @@ body:has(.shop-page) .shop-contact-actions .enquiry-fab:hover{transform:translat
 .shop-order-complete .shop-payment-link{display:inline-block;margin:0 0 12px;text-decoration:underline;text-underline-offset:4px;font-weight:700}
 .shop-view-current-bag{display:block;width:100%;margin:20px 0 8px;padding:13px;border:1px solid var(--teal-dark);border-radius:7px;color:var(--teal-dark);font-weight:800;text-align:center}
 .shop-view-current-bag:focus-visible{outline:3px solid var(--teal-dark);outline-offset:3px}
-.shop-catalog-fallback{padding:12px 16px;border-left:3px solid var(--teal-dark);background:var(--surface-alt);color:var(--ink);font-size:.8rem;line-height:1.5}
+.shop-catalog-fallback{padding:12px 16px;border:1px solid var(--teal-dark);background:var(--surface-alt);color:var(--ink);font-size:.8rem;line-height:1.5}
 .shop-spotlight[hidden]{display:none}
 :root[data-theme=dark] .shop-bag-dialog{background:var(--surface);color:var(--ink)}
 :root[data-theme=dark] .shop-bag-item p,:root[data-theme=dark] .shop-bag-header h2 span{color:var(--muted)}

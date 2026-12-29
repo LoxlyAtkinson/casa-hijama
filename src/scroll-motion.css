@@ -1,5 +1,5 @@
 /* The runtime supplies timing; these rules define Casa Hijama's individual scenes. */
-:root {
+:root[data-theme=light] {
   --sc-canvas: #f8f7f3;
   --sc-surface: #fffefa;
   --sc-ink: #1d3331;

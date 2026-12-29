@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {"title": "Casa audit repair journeys", "animation": "trace", "visual_preset": "signal-flow", "quality_profile": "showcase", "output": ".archify/workflow-audit-fixes-20261229/rendered.html"},
+  "lanes": [
+    {"id": "public", "label": "Visitor"},
+    {"id": "content", "label": "Published content"},
+    {"id": "staff", "label": "Staff on phone"}
+  ],
+  "mainPath": ["home", "content", "hero", "shop"],
+  "nodes": [
+    {"id":"home","lane":"public","col":0,"type":"frontend","label":"Open Home","sublabel":"320–1440 px","width":134},
+    {"id":"content","lane":"content","col":1,"type":"database","label":"Published copy","sublabel":"reviewed or safe default","width":148},
+    {"id":"hero","lane":"public","col":2,"type":"frontend","label":"Read first story","sublabel":"authored headline","width":140},
+    {"id":"shop","lane":"public","col":3,"type":"frontend","label":"Explore Shop","sublabel":"clear section rhythm","width":140},
+    {"id":"signin","lane":"staff","col":0,"type":"external","label":"Open sign-in","sublabel":"Staff or owner","width":140},
+    {"id":"fields","lane":"staff","col":1,"type":"frontend","label":"See sign-in card","sublabel":"fields and action visible","width":154},
+    {"id":"workspace","lane":"staff","col":2,"type":"backend","label":"Enter workspace","sublabel":"existing auth flow","width":144}
+  ],
+  "edges": [
+    {"id":"public-content","from":"home","to":"content"},
+    {"id":"content-hero","from":"content","to":"hero"},
+    {"id":"hero-shop","from":"hero","to":"shop"},
+    {"id":"staff-card","from":"signin","to":"fields"},
+    {"id":"card-workspace","from":"fields","to":"workspace"}
+  ],
+  "cards": [
+    {"dot":"cyan","title":"Public acceptance","items":["Reviewed Staff copy wins", "Safe default matches authored hero", "Location and numbered labels remain"]},
+    {"dot":"rose","title":"Staff acceptance","items":["Email and action in first phone screen", "Keyboard and error recovery stay usable"]}
+  ]
+}
