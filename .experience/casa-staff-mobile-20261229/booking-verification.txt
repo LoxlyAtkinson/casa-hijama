@@ -1,0 +1,111 @@
+open 320 {
+  documentWidth: 320,
+  viewport: 320,
+  calendarTop: 1130,
+  requestedCount: 1
+}
+detail 320 {
+  detailsOpen: true,
+  recordTop: 100,
+  focus: 'Test client',
+  documentWidth: 320
+}
+confirm 320 {
+  status: 'CONFIRMED',
+  recordTop: 100,
+  focus: 'Test client',
+  notice: 'Appointment status saved. No client status email was queued. Contact the client directly and record the outcome.',
+  detailsOpen: true,
+  documentWidth: 320
+}
+reschedule-controls 320 { slotCount: 1, formWidth: 244, documentWidth: 320 }
+reschedule 320 {
+  status: 'REQUESTED',
+  time: '0712345678 · 2026-12-30 at 10:00',
+  detailsOpen: true,
+  recordTop: 100,
+  focus: 'Test client',
+  documentWidth: 320
+}
+cancel 320 {
+  status: 'CANCELLED',
+  detailsOpen: true,
+  recordTop: 144,
+  focus: 'Test client',
+  documentWidth: 320
+}
+errors 320 []
+open 390 {
+  documentWidth: 390,
+  viewport: 390,
+  calendarTop: 1090,
+  requestedCount: 1
+}
+detail 390 {
+  detailsOpen: true,
+  recordTop: 100,
+  focus: 'Test client',
+  documentWidth: 390
+}
+confirm 390 {
+  status: 'CONFIRMED',
+  recordTop: 100,
+  focus: 'Test client',
+  notice: 'Appointment status saved. No client status email was queued. Contact the client directly and record the outcome.',
+  detailsOpen: true,
+  documentWidth: 390
+}
+reschedule-controls 390 { slotCount: 1, formWidth: 314, documentWidth: 390 }
+reschedule 390 {
+  status: 'REQUESTED',
+  time: '0712345678 · 2026-12-30 at 10:00',
+  detailsOpen: true,
+  recordTop: 100,
+  focus: 'Test client',
+  documentWidth: 390
+}
+cancel 390 {
+  status: 'CANCELLED',
+  detailsOpen: true,
+  recordTop: 163,
+  focus: 'Test client',
+  documentWidth: 390
+}
+errors 390 []
+open 1280 {
+  documentWidth: 1280,
+  viewport: 1280,
+  calendarTop: 733,
+  requestedCount: 1
+}
+detail 1280 {
+  detailsOpen: true,
+  recordTop: 206,
+  focus: 'Test client',
+  documentWidth: 1280
+}
+confirm 1280 {
+  status: 'CONFIRMED',
+  recordTop: 143,
+  focus: 'Test client',
+  notice: 'Appointment status saved. No client status email was queued. Contact the client directly and record the outcome.',
+  detailsOpen: true,
+  documentWidth: 1280
+}
+reschedule-controls 1280 { slotCount: 1, formWidth: 864, documentWidth: 1280 }
+reschedule 1280 {
+  status: 'REQUESTED',
+  time: '0712345678 · 2026-12-30 at 10:00',
+  detailsOpen: true,
+  recordTop: 100,
+  focus: 'Test client',
+  documentWidth: 1280
+}
+cancel 1280 {
+  status: 'CANCELLED',
+  detailsOpen: true,
+  recordTop: 257,
+  focus: 'Test client',
+  documentWidth: 1280
+}
+errors 1280 []

@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {"title":"Casa mobile appointment action","animation":"trace","visual_preset":"signal-flow","quality_profile":"standard","output":".experience/casa-staff-mobile-20261229/booking-action.workflow.html"},
+  "lanes": [{"id":"staff","label":"Staff on phone"},{"id":"cms","label":"Calendar and details"},{"id":"server","label":"Booking API"}],
+  "mainPath": ["open","detail","action","save","result"],
+  "nodes": [
+    {"id":"open","lane":"staff","col":0,"type":"frontend","label":"Open Appointments","sublabel":"Calendar or request queue","width":145},
+    {"id":"detail","lane":"cms","col":1,"type":"frontend","label":"Review record","sublabel":"Client, treatment, slot","width":135},
+    {"id":"action","lane":"staff","col":2,"type":"frontend","label":"Change booking","sublabel":"Confirm, cancel, reschedule","width":145},
+    {"id":"save","lane":"server","col":3,"type":"backend","label":"Save and reload","sublabel":"Existing validation","width":130},
+    {"id":"result","lane":"cms","col":4,"type":"frontend","label":"See changed record","sublabel":"Status and next action","width":145}
+  ],
+  "edges": [{"id":"e1","from":"open","to":"detail"},{"id":"e2","from":"detail","to":"action"},{"id":"e3","from":"action","to":"save"},{"id":"e4","from":"save","to":"result"}]
+}

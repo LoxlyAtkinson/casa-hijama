@@ -1,0 +1,30 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Casa mobile product edit handoff",
+    "animation": "trace",
+    "visual_preset": "signal-flow",
+    "quality_profile": "standard",
+    "output": ".experience/casa-staff-mobile-20261229/product-edit.workflow.html"
+  },
+  "lanes": [
+    {"id":"staff","label":"Staff on phone"},
+    {"id":"cms","label":"CMS interface"},
+    {"id":"server","label":"Product save"}
+  ],
+  "mainPath": ["open","choose","edit","save","verify"],
+  "nodes": [
+    {"id":"open","lane":"staff","col":0,"type":"frontend","label":"Open Products","sublabel":"Find item in list","width":135},
+    {"id":"choose","lane":"cms","col":1,"type":"frontend","label":"Select product","sublabel":"Show chosen editor","width":145},
+    {"id":"edit","lane":"staff","col":2,"type":"frontend","label":"Edit details","sublabel":"Name, price, stock, image","width":155},
+    {"id":"save","lane":"server","col":3,"type":"backend","label":"Save product","sublabel":"Existing API and validation","width":145},
+    {"id":"verify","lane":"cms","col":4,"type":"frontend","label":"Confirm result","sublabel":"Selected product stays clear","width":145}
+  ],
+  "edges": [
+    {"id":"e1","from":"open","to":"choose"},
+    {"id":"e2","from":"choose","to":"edit"},
+    {"id":"e3","from":"edit","to":"save"},
+    {"id":"e4","from":"save","to":"verify"}
+  ]
+}

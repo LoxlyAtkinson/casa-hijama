@@ -541,7 +541,7 @@ export function initAdmin() {
     const shown = state.productStockOnly ? items.filter(needsStockReview) : items;
     const selected = shown.find(item => item.id === state.selectedProductId) || shown[0];
     state.selectedProductId = selected?.id ?? null;
-    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">THE WELLNESS EDIT</span><h1>Your collection.</h1><p>Keep prices and product details accurate for every visitor.</p></div><button class="admin-outline" type="button" data-admin-action="new-product">+ Add product</button></section>${productRecoveryBanner()}${categoryManager()}${spotlightSummary(items)}<div class="admin-split"><section class="admin-list-panel"><div class="admin-list-head"><strong>${items.length} products</strong><span>Choose an item to edit</span></div><div class="admin-product-list">${items.map(item => `<button type="button" class="admin-product-row${state.selectedProductId === item.id ? ' is-selected' : ''}" data-product-id="${item.id}"><span class="admin-product-thumb">${item.image ? `<img src="${escapeHtml(item.image)}" alt="">` : '✳'}</span><span class="admin-product-meta"><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml((state.payload.productCategories || []).find(category => category.slug === item.cat)?.label || item.cat)} · ${money(item.price)}</small></span><span class="admin-product-state ${item.active === false ? 'is-off' : ''}">${item.active === false ? 'Hidden' : item.stockStatus === 'out' ? 'Sold out' : 'Live'}</span></button>`).join('')}</div></section><section class="admin-detail-panel">${productForm(selected)}</section></div>`);
+    shell(`<section class="admin-page-heading"><div><span class="admin-kicker">THE WELLNESS EDIT</span><h1>Your collection.</h1><p>Keep prices and product details accurate for every visitor.</p></div><button class="admin-outline" type="button" data-admin-action="new-product">+ Add product</button></section>${productRecoveryBanner()}${categoryManager()}${spotlightSummary(items)}<div class="admin-split"><section class="admin-list-panel"><div class="admin-list-head"><strong>${items.length} products</strong><span>Choose an item to edit</span></div><div class="admin-product-list">${items.map(item => `<button type="button" class="admin-product-row${state.selectedProductId === item.id ? ' is-selected' : ''}" data-product-id="${item.id}" aria-pressed="${state.selectedProductId === item.id}"><span class="admin-product-thumb">${item.image ? `<img src="${escapeHtml(item.image)}" alt="" loading="lazy" decoding="async">` : '✳'}</span><span class="admin-product-meta"><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml((state.payload.productCategories || []).find(category => category.slug === item.cat)?.label || item.cat)} · ${money(item.price)}</small></span><span class="admin-product-state ${item.active === false ? 'is-off' : ''}">${item.active === false ? 'Hidden' : item.stockStatus === 'out' ? 'Sold out' : 'Live'}</span></button>`).join('')}</div></section><section class="admin-detail-panel">${productForm(selected)}</section></div>`);
     if (state.productStockOnly) {
       const heading = root.querySelector('.admin-page-heading');
       const title = heading.querySelector('h1');
@@ -918,6 +918,22 @@ export function initAdmin() {
     queue.innerHTML = `<div><span class="admin-kicker">NEEDS CONFIRMATION</span><h2 id="admin-requested-title">Requested appointments.</h2><p>Open a date to review each request in the calendar.</p></div>${requested.length ? `<ol>${requested.map(booking => `<li><button type="button" data-calendar-day="${escapeHtml(booking.date)}"><time datetime="${escapeHtml(booking.date)}">${escapeHtml(booking.date)} · ${escapeHtml(booking.time)}</time><strong>${escapeHtml(booking.name || 'Client')}</strong><span>${escapeHtml(booking.serviceName || 'Treatment')}</span></button></li>`).join('')}</ol>` : '<p class="admin-upcoming-empty">No appointment requests await confirmation.</p>'}`;
     root.querySelector('.admin-upcoming-queue')?.before(queue);
     appendListPager('bookings', 'requested', requested.length, requestedNextOffset, '.admin-requested-queue');
+  }
+
+  function focusSavedBooking(id) {
+    const record = root.querySelector(`#admin-booking-${Number(id)}`);
+    if (record) {
+      record.closest('details')?.setAttribute('open', '');
+      record.scrollIntoView({ block: 'start', behavior: 'instant' });
+      record.querySelector('h2')?.focus({ preventScroll: true });
+      return;
+    }
+    const feedback = root.querySelector('.admin-feedback');
+    if (feedback) {
+      feedback.tabIndex = -1;
+      feedback.scrollIntoView({ block: 'start', behavior: 'instant' });
+      feedback.focus({ preventScroll: true });
+    }
   }
 
   function renderClosedDatesList() {
@@ -1491,7 +1507,18 @@ export function initAdmin() {
     const product = event.target.closest('[data-product-id]');
     const galleryButton = event.target.closest('[data-gallery-action]');
     if (galleryButton) { changeGallery(galleryButton.closest('form'), galleryButton.dataset.galleryAction, Number(galleryButton.dataset.index)); return; }
-    if (product) { keepResumedProductDraft(); state.selectedProductId = Number(product.dataset.productId); renderProducts(state.payload.products || []); return; }
+    if (product) {
+      keepResumedProductDraft();
+      state.selectedProductId = Number(product.dataset.productId);
+      renderProducts(state.payload.products || []);
+      const heading = root.querySelector('.admin-detail-panel .admin-form-head h2');
+      if (heading) {
+        heading.tabIndex = -1;
+        if (matchMedia('(max-width: 800px)').matches) heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+        heading.focus({ preventScroll: true });
+      }
+      return;
+    }
     const action = event.target.closest('[data-admin-action]')?.dataset.adminAction;
     if (action === 'show-all-queue') {
       const section = event.target.closest('[data-queue-view]')?.dataset.queueView;
@@ -1813,14 +1840,18 @@ export function initAdmin() {
         const updated = await api(`/api/admin/bookings/${form.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ status: new FormData(form).get('status') }) });
         state.rescheduledBookingId = null;
         state.bookingCommunication = { bookingId: Number(form.dataset.id), message: updated.communication?.customer ? 'Client status email queued; delivery is not yet verified. Review Notifications for failures and contact the client if needed.' : 'No client status email was queued. Contact the client directly and record the outcome.' };
+        calendarUi.status = 'all';
         await load('bookings'); notice(`Appointment status saved. ${state.bookingCommunication.message}`);
+        focusSavedBooking(form.dataset.id);
       } else if (kind === 'booking-schedule') {
         const data = new FormData(form);
         const updated = await api(`/api/admin/bookings/${form.dataset.id}/schedule`, { method: 'PATCH', body: JSON.stringify({ serviceId: Number(data.get('serviceId')), therapistId: Number(data.get('therapistId')), date: String(data.get('date')), time: String(data.get('time')) }) });
         if (updated.changed === false) { notice('No appointment details changed.'); return; }
         state.rescheduledBookingId = Number(form.dataset.id);
         state.bookingCommunication = { bookingId: Number(form.dataset.id), message: updated.communication?.customer ? 'Revised appointment email queued; delivery is not yet verified. Confirm the new request and review Notifications.' : 'No revised appointment email was queued. Contact the client directly before confirming the new request.' };
+        calendarUi.view = 'day'; calendarUi.anchor = String(data.get('date')); calendarUi.status = 'all';
         await load('bookings'); notice(`Appointment changed and returned to Requested. ${state.bookingCommunication.message}`);
+        focusSavedBooking(form.dataset.id);
       } else if (kind === 'therapist-create') {
         const otherDraft = root.querySelector('.admin-booking-section[data-dirty="true"]:not([data-admin-form="therapist-create"])');
         if (otherDraft) { showBookingSectionError(form, new Error('Save the other Booking setup changes before adding this therapist.')); return; }

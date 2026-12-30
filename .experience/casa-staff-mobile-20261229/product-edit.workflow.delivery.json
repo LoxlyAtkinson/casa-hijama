@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "65750639-02fa-453d-a9e8-37c5946eaaf5",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "D:\\casa-staff-mobile-20261229\\.experience\\casa-staff-mobile-20261229\\product-edit.workflow.json",
+  "output": "D:\\casa-staff-mobile-20261229\\.experience\\casa-staff-mobile-20261229\\product-edit.workflow.html",
+  "specification": {
+    "sha256": "d3c1cbc12b05945dcfb5d47b64db5258b1bed0cead82c822269f2779c7ca50ff",
+    "bytes": 1382
+  },
+  "artifact": {
+    "sha256": "e679c955cd4d871f2e1ba80f19573b0ad16f4ec3d6edbebbe0a5db81c9d49b3e",
+    "bytes": 748068
+  }
+}

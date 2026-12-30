@@ -273,6 +273,8 @@
 @media(max-width:390px){.admin-product-recovery-actions{grid-template-columns:1fr}}
 @media(max-width:800px){.admin-split{grid-template-columns:minmax(0,1fr)}.admin-list-panel,.admin-detail-panel{min-width:0}}
 @media(max-width:390px){.admin-list-head{flex-wrap:wrap;padding:16px}.admin-list-head span{min-width:0}}
+@media(max-width:800px){.admin-detail-panel .admin-form-head h2{scroll-margin-top:152px}}
+.admin-detail-panel .admin-form-head h2:focus{outline:2px solid var(--teal-dark);outline-offset:5px;border-radius:3px}
 
 /* Put the existing sign-in task within the first phone screen for both roles. */
 @media(max-width:560px){
