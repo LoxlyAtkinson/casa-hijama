@@ -1,0 +1,30 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Casa mobile Home image loading journey",
+    "quality_profile": "standard",
+    "output": ".experience/casa-mobile-2026-12-29/archify-performance/intro-image.html"
+  },
+  "lanes": [
+    { "id": "visitor", "label": "Visitor on phone" },
+    { "id": "page", "label": "Home page" },
+    { "id": "media", "label": "Image loader" }
+  ],
+  "mainPath": ["entry", "hero", "approach", "observe", "load", "visible"],
+  "nodes": [
+    { "id": "entry", "lane": "visitor", "col": 0, "type": "frontend", "label": "Open Home", "sublabel": "320 or 390 px", "width": 125 },
+    { "id": "hero", "lane": "page", "col": 1, "type": "frontend", "label": "Read hero", "sublabel": "book action ready", "width": 130 },
+    { "id": "approach", "lane": "visitor", "col": 2, "type": "frontend", "label": "Scroll toward intro", "sublabel": "below the fold", "width": 140 },
+    { "id": "observe", "lane": "media", "col": 3, "type": "backend", "label": "Near viewport", "sublabel": "800 px preload", "width": 130 },
+    { "id": "load", "lane": "media", "col": 4, "type": "backend", "label": "Fetch chosen image", "sublabel": "CMS value or default", "width": 145 },
+    { "id": "visible", "lane": "page", "col": 5, "type": "frontend", "label": "Intro image visible", "sublabel": "alt text retained", "width": 145 }
+  ],
+  "edges": [
+    { "id": "e1", "from": "entry", "to": "hero" },
+    { "id": "e2", "from": "hero", "to": "approach" },
+    { "id": "e3", "from": "approach", "to": "observe" },
+    { "id": "e4", "from": "observe", "to": "load" },
+    { "id": "e5", "from": "load", "to": "visible" }
+  ]
+}

@@ -1,0 +1,150 @@
+[
+  {
+    "width": 320,
+    "documentScrollWidth": 320,
+    "viewportWidth": 320,
+    "calendarClientWidth": 218,
+    "calendarScrollWidth": 314,
+    "calendarLeft": 51,
+    "calendarRight": 269,
+    "dialogLeft": 12,
+    "dialogRight": 308,
+    "dayWidth": 44,
+    "dayHeight": 45,
+    "dialogOpen": true,
+    "calendarHintVisible": true,
+    "boxes": [
+      [
+        "booking-calendar-scroll",
+        51,
+        269,
+        218,
+        314,
+        "auto"
+      ],
+      [
+        "booking-month-card",
+        42,
+        278,
+        234,
+        234,
+        "visible"
+      ],
+      [
+        "booking-availability",
+        28,
+        292,
+        262,
+        262,
+        "visible"
+      ],
+      [
+        "booking-form",
+        13,
+        307,
+        294,
+        294,
+        "visible"
+      ],
+      [
+        "booking-dialog-form-slot",
+        13,
+        307,
+        294,
+        294,
+        "visible"
+      ],
+      [
+        "booking-dialog-main",
+        13,
+        307,
+        294,
+        294,
+        "visible"
+      ],
+      [
+        "booking-dialog-shell",
+        13,
+        307,
+        294,
+        294,
+        "auto"
+      ]
+    ],
+    "slotVisible": true
+  },
+  {
+    "width": 390,
+    "documentScrollWidth": 390,
+    "viewportWidth": 390,
+    "calendarClientWidth": 288,
+    "calendarScrollWidth": 314,
+    "calendarLeft": 51,
+    "calendarRight": 339,
+    "dialogLeft": 12,
+    "dialogRight": 378,
+    "dayWidth": 44,
+    "dayHeight": 45,
+    "dialogOpen": true,
+    "calendarHintVisible": true,
+    "boxes": [
+      [
+        "booking-calendar-scroll",
+        51,
+        339,
+        288,
+        314,
+        "auto"
+      ],
+      [
+        "booking-month-card",
+        42,
+        348,
+        304,
+        304,
+        "visible"
+      ],
+      [
+        "booking-availability",
+        28,
+        362,
+        332,
+        332,
+        "visible"
+      ],
+      [
+        "booking-form",
+        13,
+        377,
+        364,
+        364,
+        "visible"
+      ],
+      [
+        "booking-dialog-form-slot",
+        13,
+        377,
+        364,
+        364,
+        "visible"
+      ],
+      [
+        "booking-dialog-main",
+        13,
+        377,
+        364,
+        364,
+        "visible"
+      ],
+      [
+        "booking-dialog-shell",
+        13,
+        377,
+        364,
+        364,
+        "auto"
+      ]
+    ],
+    "slotVisible": true
+  }
+]

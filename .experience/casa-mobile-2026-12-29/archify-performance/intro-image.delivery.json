@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "8d678e1a-24d0-4d24-892a-eb14da8ded07",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "D:\\casa-mobile-release-20261229\\.experience\\casa-mobile-2026-12-29\\archify-performance\\candidate.json",
+  "output": "D:\\casa-mobile-release-20261229\\.experience\\casa-mobile-2026-12-29\\archify-performance\\intro-image.html",
+  "specification": {
+    "sha256": "41aeebf56ed8d9723ac166d2e0f14eefbe0cc815d7e3a1d89938b0868e3a5d9c",
+    "bytes": 1656
+  },
+  "artifact": {
+    "sha256": "ec034886530a7e5caeffddad38781313f45cdc7622ee436b1ebee14ef7d18e59",
+    "bytes": 749023
+  }
+}
