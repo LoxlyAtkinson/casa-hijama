@@ -1,0 +1,16 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": { "title": "Mobile booking entry and deferred Home image", "quality_profile": "standard", "output": ".experience/casa-mobile-2026-12-29/archify-booking-image/booking-image.html" },
+  "lanes": [{"id":"visitor","label":"Visitor on phone"},{"id":"booking","label":"Booking on Home"},{"id":"media","label":"Intro image"}],
+  "mainPath": ["entry","book","defer","scroll","near","visible"],
+  "nodes": [
+    {"id":"entry","lane":"visitor","col":0,"type":"frontend","label":"Open booking","sublabel":"treatment first","width":125},
+    {"id":"book","lane":"booking","col":1,"type":"frontend","label":"Choose time","sublabel":"calendar usable","width":130},
+    {"id":"defer","lane":"media","col":2,"type":"backend","label":"Keep image deferred","sublabel":"reduced motion entry","width":150},
+    {"id":"scroll","lane":"visitor","col":3,"type":"frontend","label":"Explore intro","sublabel":"after booking or close","width":130},
+    {"id":"near","lane":"media","col":4,"type":"backend","label":"Fetch image nearby","sublabel":"300 px lead","width":150},
+    {"id":"visible","lane":"media","col":5,"type":"frontend","label":"Image shown","sublabel":"alt text retained","width":130}
+  ],
+  "edges": [{"id":"e1","from":"entry","to":"book"},{"id":"e2","from":"book","to":"defer"},{"id":"e3","from":"defer","to":"scroll"},{"id":"e4","from":"scroll","to":"near"},{"id":"e5","from":"near","to":"visible"}]
+}
