@@ -1758,11 +1758,21 @@ export function initAdmin() {
         const saved = await saveProductWithPhotos(form, photos, images => api(id ? `/api/admin/products/${id}` : '/api/admin/products', { method: id ? 'PATCH' : 'POST', body: JSON.stringify({ ...payload, images }) }));
         if (form.dataset.productRecoveryDraft === 'true' || (state.productRecovery?.checked && state.productRecovery.draft.id && Number(saved.id) === Number(state.productRecovery.draft.id))) state.productRecovery = null;
         state.selectedProductId = Number(saved.id); await load('products');
-        notice(saved.spotlightCleared || (wasFeatured && !payload.featured)
+        const savedMessage = saved.spotlightCleared || (wasFeatured && !payload.featured)
           ? 'Product saved. The Shop spotlight returned to an automatic eligible choice.'
           : saved.spotlightSelected
           ? 'Product saved. This is now the single Shop spotlight choice.'
-          : 'Product saved. The public collection will use the updated details.');
+          : 'Product saved. The public collection will use the updated details.';
+        notice(savedMessage);
+        const heading = root.querySelector('.admin-detail-panel .admin-form-head h2');
+        if (heading) {
+          const feedback = document.createElement('p');
+          feedback.className = 'admin-product-saved'; feedback.setAttribute('role', 'status'); feedback.textContent = savedMessage;
+          heading.after(feedback);
+          heading.tabIndex = -1;
+          if (matchMedia('(max-width: 800px)').matches) heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+          heading.focus({ preventScroll: true });
+        }
       } else if (kind === 'order') {
         const data = new FormData(form);
         const paymentEvidence = data.get('status') === 'PAID' && form.dataset.currentStatus !== 'PAID'

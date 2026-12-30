@@ -1,0 +1,40 @@
+failed-save 320 {
+  name: 'Oil B revised',
+  price: '125',
+  description: 'Updated product description',
+  feedback: 'Please review the price.',
+  focusedFeedback: true,
+  retryEnabled: true,
+  documentWidth: 320
+}
+saved 320 {
+  name: 'Oil B revised',
+  price: '125',
+  description: 'Updated product description',
+  selected: 'Oil B revised',
+  localSaved: 'Product saved. The public collection will use the updated details.',
+  editorHeadingTop: 152,
+  focus: 'Edit product',
+  documentWidth: 320
+}
+errors 320 [] attempts 2
+failed-save 390 {
+  name: 'Oil B revised',
+  price: '125',
+  description: 'Updated product description',
+  feedback: 'Please review the price.',
+  focusedFeedback: true,
+  retryEnabled: true,
+  documentWidth: 390
+}
+saved 390 {
+  name: 'Oil B revised',
+  price: '125',
+  description: 'Updated product description',
+  selected: 'Oil B revised',
+  localSaved: 'Product saved. The public collection will use the updated details.',
+  editorHeadingTop: 152,
+  focus: 'Edit product',
+  documentWidth: 390
+}
+errors 390 [] attempts 2

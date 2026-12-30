@@ -275,6 +275,7 @@
 @media(max-width:390px){.admin-list-head{flex-wrap:wrap;padding:16px}.admin-list-head span{min-width:0}}
 @media(max-width:800px){.admin-detail-panel .admin-form-head h2{scroll-margin-top:152px}}
 .admin-detail-panel .admin-form-head h2:focus{outline:2px solid var(--teal-dark);outline-offset:5px;border-radius:3px}
+.admin-product-saved{margin:10px 0 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--teal-dark) 55%,var(--line));border-radius:8px;background:var(--surface-alt);color:var(--ink);font-size:.78rem;line-height:1.5}
 
 /* Put the existing sign-in task within the first phone screen for both roles. */
 @media(max-width:560px){
