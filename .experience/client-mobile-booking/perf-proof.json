@@ -1,0 +1,58 @@
+[
+  {
+    "version": "baseline",
+    "width": 320,
+    "lcpMs": 1140,
+    "initialTransferBytes": 2194817,
+    "throughBookingTransferBytes": 2209031,
+    "bookingClickToUsableMs": 1125,
+    "threeBeforeBooking": [
+      "/src/skeleton-scene.js"
+    ],
+    "threeThroughBooking": [
+      "/src/skeleton-scene.js"
+    ]
+  },
+  {
+    "version": "baseline",
+    "width": 390,
+    "lcpMs": 408,
+    "initialTransferBytes": 2209031,
+    "throughBookingTransferBytes": 2209031,
+    "bookingClickToUsableMs": 271,
+    "threeBeforeBooking": [
+      "/src/skeleton-scene.js"
+    ],
+    "threeThroughBooking": [
+      "/src/skeleton-scene.js"
+    ]
+  },
+  {
+    "version": "final",
+    "width": 320,
+    "lcpMs": 408,
+    "initialTransferBytes": 2196757,
+    "throughBookingTransferBytes": 2210971,
+    "bookingClickToUsableMs": 1004,
+    "threeBeforeBooking": [
+      "/src/skeleton-scene.js"
+    ],
+    "threeThroughBooking": [
+      "/src/skeleton-scene.js"
+    ]
+  },
+  {
+    "version": "final",
+    "width": 390,
+    "lcpMs": 408,
+    "initialTransferBytes": 2210971,
+    "throughBookingTransferBytes": 2210971,
+    "bookingClickToUsableMs": 288,
+    "threeBeforeBooking": [
+      "/src/skeleton-scene.js"
+    ],
+    "threeThroughBooking": [
+      "/src/skeleton-scene.js"
+    ]
+  }
+]
