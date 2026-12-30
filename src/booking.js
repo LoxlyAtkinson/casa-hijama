@@ -150,6 +150,9 @@ export function initBooking({ whatsapp }) {
   const livePanel = form.querySelector('.booking-availability');
   const slotStatus = form.querySelector('.booking-availability-status');
   const dayGrid = form.querySelector('.booking-day-grid');
+  dayGrid.addEventListener('focusin', event => {
+    if (event.target.closest('.booking-day-choice')) event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
   const timeGrid = form.querySelector('.booking-time-grid');
   const rangeLabel = form.querySelector('.booking-date-range');
   const timeHeading = form.querySelector('.booking-time-heading .eyebrow');
@@ -495,7 +498,8 @@ export function initBooking({ whatsapp }) {
       const result = await response.json();
       if (!response.ok || !Array.isArray(result.data?.slots) || result.data.publicFactsRevision !== publicFactsRevision) {
         const error = new Error(result.error?.message || 'Times are unavailable or treatment details changed.');
-        error.code = result.error?.code || (result.data?.publicFactsRevision !== publicFactsRevision ? 'SCHEDULE_STALE' : 'AVAILABILITY_UNAVAILABLE');
+        const revisionChanged = response.ok && Number.isSafeInteger(result.data?.publicFactsRevision) && result.data.publicFactsRevision !== publicFactsRevision;
+        error.code = result.error?.code || (revisionChanged ? 'SCHEDULE_STALE' : 'AVAILABILITY_UNAVAILABLE');
         throw error;
       }
       if (version !== slotsVersion) return;

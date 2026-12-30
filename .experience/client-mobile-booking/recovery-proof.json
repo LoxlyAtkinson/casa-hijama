@@ -1,0 +1,42 @@
+[
+  {
+    "width": 320,
+    "failureVisible": true,
+    "optionCalls": 2,
+    "availabilityCalls": 2,
+    "postCount": 1,
+    "keyboard": {
+      "focusedLabel": "Saturday, 02 January",
+      "scrollLeft": 96,
+      "withinScroller": true
+    },
+    "failureStatus": "We cannot check live times right now. Choose a preferred arrival window; it is not treatment duration and holds no slot.",
+    "receiptHasReference": true,
+    "receiptPending": true,
+    "receiptSpan": true,
+    "postedDate": "2027-01-14",
+    "postedTime": "08:00",
+    "postedServiceId": 1,
+    "postedRevision": 20
+  },
+  {
+    "width": 390,
+    "failureVisible": true,
+    "optionCalls": 2,
+    "availabilityCalls": 2,
+    "postCount": 1,
+    "keyboard": {
+      "focusedLabel": "Saturday, 02 January",
+      "scrollLeft": 26,
+      "withinScroller": true
+    },
+    "failureStatus": "We cannot check live times right now. Choose a preferred arrival window; it is not treatment duration and holds no slot.",
+    "receiptHasReference": true,
+    "receiptPending": true,
+    "receiptSpan": true,
+    "postedDate": "2027-01-14",
+    "postedTime": "08:00",
+    "postedServiceId": 1,
+    "postedRevision": 20
+  }
+]
