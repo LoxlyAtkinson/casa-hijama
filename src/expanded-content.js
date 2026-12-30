@@ -243,7 +243,8 @@ export function applyExtendedContent(content, route, root = document) {
           image.alt = field.key === 'treatment_hero_image' ? treatmentHeroAltForImage(field.fallback)
             : extendedContentFields.find(item => item.key === `${field.key}_alt`)?.fallback || 'Casa Hijama studio';
         };
-        image.src = value;
+        if (field.key === 'home_intro_image' && image.hasAttribute('data-src')) image.dataset.src = value;
+        else image.src = value;
         image.alt = field.key === 'treatment_hero_image' ? treatmentHeroAltForImage(value) : String(content?.[`${field.key}_alt`] || option?.[1] || '').trim();
       }
       continue;
